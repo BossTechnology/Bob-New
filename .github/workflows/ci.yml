@@ -77,6 +77,13 @@ jobs:
           repository: BossTechnology/BOb-engine
           ref: ${{ env.BOB_ENGINE_REF }}
           path: engine
+      # El feeder de BOb-engine, para lib/bob/caja-feeder-vars.test.ts (npm test corre aquí también).
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          repository: BossTechnology/BOb-engine
+          ref: ${{ env.BOB_FEEDER_ENGINE_REF }}
+          path: engine-feeder
+          sparse-checkout: feeder
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: engine/package.json
