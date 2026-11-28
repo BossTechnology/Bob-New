@@ -2,6 +2,7 @@
 //          PUT /api/config/thresholds/:metricId — upsert on (org_id, metric_id).
 import { NextRequest } from 'next/server'
 import { configDb } from '@/lib/bob/config-db.ts'
+import { isBox } from '@/lib/bob/runtime.ts'
 import { requireAuth } from '@/lib/auth'
 import { ok, badReq, handle } from '@/lib/api-response'
 
@@ -12,12 +13,15 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ metricId: 
     const { org_id } = await requireAuth(['admin', 'analyst', 'viewer'])
     const { metricId } = await ctx.params
     const sb = await configDb(org_id)
-    const { data: cfg, error } = await sb
+    // Since Slice 5 (F-48) a metric may hold one threshold per scope; the
+    // simulator's editor is the company-wide one.
+    let one = sb
       .from('threshold_configs')
       .select('id, metric_id, upper_bound, lower_bound, peak_mode, peak_windows')
       .eq('org_id', org_id)
       .eq('metric_id', metricId)
-      .maybeSingle()
+    if (isBox()) one = one.eq('scope_kind', 'company')
+    const { data: cfg, error } = await one.maybeSingle()
     if (error) throw error
     if (!cfg) return ok(null)
     const { data: responses, error: rErr } = await sb
