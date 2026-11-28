@@ -3,6 +3,7 @@
 Una línea por cambio entregado, en lenguaje de usuario.
 
 ## Sin publicar
+- Runbook de la primera puesta: Febor instala BOb-engine `d235954` (Slice 5 y las correcciones de su revisión de seguridad), no `00f79b7`. B7 lista las doce migraciones que aplica `resto` y B7b ajusta lo que se espera del paso REVOKE de F-58.
 - Runbook de la primera puesta: tres órdenes corregidas tras el ensayo de cero en model-01 del 27 nov. B3 clona bien el bundle del paquete de Febor, B8 enseña los permisos de `secrets/` sin fallar, y B7 lista las cinco migraciones que aplica `resto`.
 - Runbook de la primera puesta: paso nuevo B7b, justo después de `resto` y antes de abrir el acceso. Henry copia a la caja dos guiones de BOb-engine, comprueba sus sumas y los corre: quitan a los usuarios con sesión los permisos de más sobre las tablas de BOb. Trae la salida esperada y qué hacer si falla.
 - Pantallas de BOb (Rendimiento, Interacciones, Calidad): un viewer ya no ve el id de la organización, nombres de tablas o capacidades, el watermark ni la jerga del Slice 3. Ve un título simple, el periodo en su hora local, «No activo en este canal» donde falta configuración, los estados de ánimo con sus nombres (Enojado … Feliz) y una leyenda en lenguaje de cliente con una palabra para cada cosa. Admin y analyst siguen viendo la versión técnica. Las cifras no cambian.

@@ -39,7 +39,7 @@ Se apunta antes de empezar. El resto de la secuencia es igual en las tres.
 | Herramientas del servidor (B0) | instaladas el 25 nov: CLI de Supabase 2.120.0 y `postgresql-client-16`; `git`, `setpriv` y `flock` ya estaban | ni CLI ni psql (medido el 25 nov): se instalan como en B0; `git`, `setpriv` y `flock` ya están | ni CLI ni psql (medido el 25 nov); `git`, `setpriv` y `flock` ya están. **Se instalan dentro de la ventana (B0b), no antes:** apt y needrestart pueden reiniciar servicios |
 | Pendiente del servidor (B0b) | apt dejó diferido `systemctl restart docker.service`; el kernel **ya está en `6.8.0-151`** (medido el 26 nov): en B0b solo se comprueba | lo mismo: Docker diferido y kernel 147 → 151, aún sin reiniciar | kernel `7.0.0-1014-gcp` corriendo con `7.0.0-1018-gcp` instalado y `/var/run/reboot-required` presente (medido el 26 nov; no es 147 → 151); además «System restart required», swap al 27 % y 2 procesos zombi (25 nov): el reinicio de B0b |
 | Almacén de imágenes de Docker | **containerd** (medido el 25 nov: `29.7.2 overlayfs [["driver-type","io.containerd.snapshotter.v1"]]`): B12 y B13 llevan la parte de containerd | **containerd** (medido el 25 nov: Docker 29.6.1, `overlayfs` con `io.containerd.snapshotter.v1`): lo mismo que lab-02 | **containerd** (medido el 25 nov: Docker 29.7.2, `overlayfs` con `io.containerd.snapshotter.v1`): lo mismo que lab-02 |
-| El BOb viejo (`bzzz-bob`) | no corre (medido el 25 nov): B2 no aplica, pero el primer alta sigue necesitando `--reiniciar` (B6) | no corre (medido el 25 nov): B2 no aplica; el primer alta necesita `--reiniciar` (B6) | no hay (medido el 25 nov): `docker ps -a | grep -i bob` vacío y sin `compose/l7-bob.yml`, al contrario de lo que suponía la auditoría (B4). B2 y B14 no aplican; el primer alta necesita `--reiniciar` (B6) |
+| El BOb viejo (`bzzz-bob`) | no corre (medido el 25 nov): B2 no aplica, pero el primer alta sigue necesitando `--reiniciar` (B6) | no corre (medido el 25 nov): B2 no aplica; el primer alta necesita `--reiniciar` (B6); en una reinstalación tras la desinstalación, B6 da `rc=0` sin `--reiniciar` | no hay (medido el 25 nov): `docker ps -a | grep -i bob` vacío y sin `compose/l7-bob.yml`, al contrario de lo que suponía la auditoría (B4). B2 y B14 no aplican; el primer alta necesita `--reiniciar` (B6); en una reinstalación tras la desinstalación, B6 da `rc=0` sin `--reiniciar` |
 | La cadena de BOb en la base | ya está, aplicada en `5e5b9be` | no está (medido el 25 nov): sin esquema `bob` y sin `supabase_migrations.schema_migrations`, así que sin historia del CLI. B5 (`cadena`) la crea | no está (medido el 25 nov): sin esquema `bob` y sin `supabase_migrations.schema_migrations`. B5 (`cadena`) la crea |
 | `<base>` de `instalacion-firmada` | la huella de `5e5b9be` | **la base vacía** (BossTechnology/BOb-engine#54) | **la base vacía** (BossTechnology/BOb-engine#54), la misma que model-01: comparten aprobación (A5) |
 | Dónde está Bzzz | `/opt/bzzz` (`docs/OPERACION_bob.md` de Bzzz) | `/opt/bzzz` (sin medir: la sonda del `working_dir` en B0) | `/opt/bzzz`, con el compose en `/opt/bzzz/compose` (medido el 25 nov: l1 a l5, y el `working_dir` de `bzzz-supabase-db` es ese) |
@@ -76,6 +76,8 @@ nada comprueba en la base de datos que de verdad no hay BOb. Si `cadena` falla a
 | BOb-engine | — | la llave de Henry en `supabase/provision/firmantes_instalacion` **[llave-fido]** | en `main` (`8af7da7`, retocada en `8378591`); medido en las cajas el 26 nov: la firma se valida |
 | BOb-engine | BossTechnology/BOb-engine#58 | `cadena` hace el `db push` con `sslmode=disable` (sin esto B5 falla con «server does not support SSL») | en `main` (`0b2e9bc`) |
 | BOb-engine | BossTechnology/BOb-engine#67 | el paso REVOKE de F-58 (B7b): se copia solo `scripts/f58/`, fuera de la cadena firmada y del bundle | en `main` (`ed00dd2`) |
+| BOb-engine | BossTechnology/BOb-engine#63 | el Slice 5 (umbrales, niveles de respuesta, estado de evaluación y alertas): seis migraciones que aplica `resto` (B7) | en `main` (`8ab846e`) |
+| BOb-engine | BossTechnology/BOb-engine#66 | las correcciones de la revisión de seguridad del Slice 5: la migración `20261127110000`, que incluye F-58. Es el `<C_ENG>` de Febor, `d235954` | en `main` (`d235954`) |
 
 ## A. Una vez, en el portátil
 
@@ -174,6 +176,8 @@ No hay diff: el guion dice que firma `d → d` para esa caja sola. Sin `--caja`,
 
 **A6. Lo que se lleva a cada caja.** Los tres ficheros de A4, la aprobación de A5 y dos copias de código: el paquete
 de Bob-New en `<C_WEB>` y un clon de BOb-engine en `<C_ENG>`. Ambas desde git, no desde el árbol de trabajo.
+
+Para Febor, con el paquete de entrega (`bob-engine-main.bundle`, `bob-new-deploy-caja-<sha>.tar`, `f58/`): con el paquete de entrega se usan sus ficheros, ya comprobados con SHA256SUMS.
 
 ```bash
 scp /tmp/bob-entrega/bob-web-<12>.* <dir de la aprobación>/<base>-<nueva>.aprobacion* bzzz-<caja>:entrega-bob/
@@ -611,24 +615,36 @@ sudo /opt/bob/bin/firma-instalacion caja ~/bob-engine <C_ENG> resto POSTGRES_ENV
 y `docker inspect` enseña las dos.
 
 Escribir `instalo`. Lo esperado: aplica, como `bob_migrador`, las migraciones de `<C_ENG>` que no están en la cadena.
-Con `00f79b7` son cinco (medido en model-01 el 27 nov: «5 applied, 0 already recorded»): las dos del Slice 3, la de
-`organizations` y las dos del alta sola como viewer:
+Con `d235954` son doce, las cinco de antes y las siete del Slice 5. Medido en model-01 el 28 nov:
+«12 applied, 0 already recorded.», las doce como `bob_migrador`, y la caja quedó en la huella `8853363b`. Con `00f79b7` eran cinco (medido en model-01 el 27 nov:
+«5 applied, 0 already recorded»): las dos del Slice 3, la de `organizations` y las dos del alta sola como viewer:
 - `20261121200000_slice3_catalog_and_feeder_map.sql`;
 - `20261121200100_slice3_cell_state.sql`;
 - `20261121200200_organizations_read_only_for_bob_app.sql`;
 - `20261126100000_claim_viewer_seat.sql`;
-- `20261126110000_claim_viewer_seat_lower_email.sql`.
+- `20261126110000_claim_viewer_seat_lower_email.sql`;
+
+y las siete del Slice 5 (BossTechnology/BOb-engine#63 y #66):
+- `20261127100000_slice5_threshold_durations.sql`;
+- `20261127100100_slice5_response_levels.sql`;
+- `20261127100200_slice5_threshold_status.sql`;
+- `20261127100300_slice5_evaluation_state_and_alerts.sql`;
+- `20261127100400_slice5_outbox_suppressed.sql`;
+- `20261127100500_slice5_evaluate.sql`;
+- `20261127110000_slice5_review_fixes.sql`.
 
 Quedan apuntadas en `bob.schema_migrations`. Sin ellas, bob-web arranca y pinta «Estados del Slice 3 pendientes», que no
 es v1.
 
 ### B7b. El paso REVOKE de F-58, justo después de B7 y antes de abrir el acceso (lo corre Henry)
 
-`<C_ENG>` de esta puesta es `00f79b7` (la aprobación `544fe970`). Deja a `authenticated` con TRIGGER, REFERENCES y
-MAINTAIN sobre las tablas de `bob` (F-58): un usuario con sesión podría colgar un trigger en `bob.alert_log`. La cadena
-firmada y el bundle de A no se tocan. Este paso lo corrige en la caja con dos guiones de BOb-engine,
+`<C_ENG>` de esta puesta es `d235954` (la aprobación `8853363b`). Las tablas de `bob` nacieron con TRIGGER, REFERENCES y
+MAINTAIN para `authenticated` (F-58): un usuario con sesión podría colgar un trigger en `bob.alert_log`. La migración
+`20261127110000`, que aplica B7, ya quita todo lo que no es SELECT, INSERT, UPDATE y DELETE (lo mismo que los guiones de
+abajo, descubierto del ACL). Este paso se queda igual, después de B7: es idempotente, y comprueba y corrige en la caja con
+dos guiones de BOb-engine,
 `scripts/f58/revocar.sh` y `scripts/f58/revocar.sql`, en `d15ac7ef76a7be733908c05a5ff4a964be31b2c5`
-(BossTechnology/BOb-engine#67). No es una migración y no cambia la huella de lo instalado. Solo se copian esos dos
+(BossTechnology/BOb-engine#67; en `d235954` los dos ficheros son los mismos, con las mismas sumas). No es una migración y no cambia la huella de lo instalado. Solo se copian esos dos
 ficheros, como `scripts/demo/` en lab-02.
 
 Las sumas esperadas, en ese commit:
@@ -642,6 +658,8 @@ falta o algo no cuadra, se para sin copiar nada:
 C=d15ac7ef76a7be733908c05a5ff4a964be31b2c5; d=$(mktemp -d); for f in revocar.sh revocar.sql; do git -C <checkout de BOb-engine> show "${C}:scripts/f58/${f}" > "$d/$f" || exit 1; done; (cd "$d" && printf '%s  revocar.sh\n%s  revocar.sql\n' b9621ca3c29a407800350559b107ad241c819f126b28d5382610202ff21d1db5 0de98c36440bf639f13e005a6a0a5116651d87a9b4557cc5db8411dd2562328c | shasum -a 256 -c -) && ssh bzzz-<caja> 'mkdir -p entrega-bob/f58' && scp "$d"/revocar.sh "$d"/revocar.sql bzzz-<caja>:entrega-bob/f58/
 ```
 
+Con el paquete de entrega se usan sus ficheros (`f58/`), ya comprobados con SHA256SUMS.
+
 El README de `scripts/f58/` no se copia: su sección «Cómo correrlo» usa `~/bob-engine` y no aplica a esta puesta.
 
 En la caja, comprobar otra vez las sumas, instalar como root y correr:
@@ -654,12 +672,14 @@ Si `sha256sum -c` no da `OK` en los dos, no se corre nada: parar y avisar. Root 
 que nadie más puede escribir.
 
 Lo esperado, entre otras líneas, y `rc=0`:
-- `F-58 before: N grants beyond SELECT, INSERT, UPDATE and DELETE held by application roles`. En lab-02, el 27 nov: 84.
-- `F-58 after: 0 grants left on M relations of bob; SELECT, INSERT, UPDATE and DELETE unchanged. OK`. En lab-02: 65.
+- `F-58 before: N grants beyond SELECT, INSERT, UPDATE and DELETE held by application roles`. En lab-02, el 27 nov, con `00f79b7`: 84. Con `d235954`, B7 ya quitó todo: medido en model-01 el 28 nov: `before: 0`.
+- `F-58 after: 0 grants left on M relations of bob; SELECT, INSERT, UPDATE and DELETE unchanged. OK`. En lab-02, con `00f79b7`: 65. En model-01, el 28 nov, con `d235954`: `0 grants left on 50 relations`, y la noche anterior, con `00f79b7`: 49.
 - `F-58 default privileges: none beyond SELECT, INSERT, UPDATE and DELETE for new tables in bob`.
 - `F-58: done`.
 
 Apuntar `N` y `M` en el registro de la puesta. Correr otra vez la última orden tiene que dar `before: 0` y `rc=0`.
+Medido en model-01 el 28 nov, con `d235954`: `before: 0`, `after: 0 grants left on 50 relations`, OK, sin default
+privileges de más, `F-58: done` y `rc=0`; una segunda pasada dio lo mismo. La noche anterior, con `00f79b7`, fueron 84 y 49.
 
 Si sale `WARNING: F-58 default privileges: …` con `rc=0`, no es un fallo: el REVOKE se hizo, pero las tablas nuevas que se
 creen después volverían a tener esos permisos. Se sigue con la puesta, se apunta y se avisa. Cualquier otro `rc` distinto
@@ -726,7 +746,7 @@ Quien entra a BOb necesita fila activa en `bob.users` de esa organización; sin 
 
 ### B9. El paquete de Bob-New en `/opt/bob`
 
-Del MISMO commit `<C_WEB>` que la imagen, el que se copió en A6 a `~/bob-new`:
+Del MISMO commit `<C_WEB>` que la imagen, el que se copió en A6 a `~/bob-new`. Con el paquete de entrega se usan sus ficheros, ya comprobados con SHA256SUMS. El tar de `deploy/caja` puede ser de un commit posterior al de la imagen si los seis ficheros de despliegue (`deploy.sh`, `rollback.sh`, `lib.sh`, `fijos.sh`, `comprobar-aislamiento.sh` y `compose.yml`) son idénticos: entre `78f605a` y `982955b` lo son, solo cambia el runbook.
 
 ```bash
 sudo install -d -o root -g root -m 755 /opt/bob/config
@@ -877,9 +897,9 @@ imagen, igual en los dos almacenes. Con containerd, lo que Docker enseña es otr
 - **En `verify-deployment.sh`:** pasa el `.Image` del contenedor a `comprobar-atestacion-bob.sh`, que lo normaliza
   con `id-de-imagen.sh` antes de compararlo.
 
-**Lo que no está medido.** Esta rama solo la ha recorrido el banco local con `BANCO_CONTAINERD=1`, un `docker` falso
-que se porta como containerd. En una caja de verdad no se ha corrido nunca. En lab-02 se mira a mano, justo después de
-B12.
+**Medido en cajas de verdad.** El banco local con `BANCO_CONTAINERD=1` usa un `docker` falso que se porta como
+containerd. En una caja de verdad se midió en lab-02 el 26 nov y en model-01 el 28 nov, y todo coincidió. En lab-02 se
+mira a mano, justo después de B12.
 
 La línea `config … · objetivo …` del paso 1 de `deploy.sh` (por stderr) da los dos números. Apuntarlos como
 `<config>` y `<objetivo>`. `<config>` tiene que ser el `imagen_id` de la atestación:
