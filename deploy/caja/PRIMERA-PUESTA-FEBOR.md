@@ -76,6 +76,8 @@ nada comprueba en la base de datos que de verdad no hay BOb. Si `cadena` falla a
 | BOb-engine | — | la llave de Henry en `supabase/provision/firmantes_instalacion` **[llave-fido]** | en `main` (`8af7da7`, retocada en `8378591`); medido en las cajas el 26 nov: la firma se valida |
 | BOb-engine | BossTechnology/BOb-engine#58 | `cadena` hace el `db push` con `sslmode=disable` (sin esto B5 falla con «server does not support SSL») | en `main` (`0b2e9bc`) |
 | BOb-engine | BossTechnology/BOb-engine#67 | el paso REVOKE de F-58 (B7b): se copia solo `scripts/f58/`, fuera de la cadena firmada y del bundle | en `main` (`ed00dd2`) |
+| BOb-engine | BossTechnology/BOb-engine#63 | el Slice 5 (umbrales, niveles de respuesta, estado de evaluación y alertas): seis migraciones que aplica `resto` (B7) | en `main` (`8ab846e`) |
+| BOb-engine | BossTechnology/BOb-engine#66 | las correcciones de la revisión de seguridad del Slice 5: la migración `20261127110000`, que incluye F-58. Es el `<C_ENG>` de Febor, `d235954` | en `main` (`d235954`) |
 
 ## A. Una vez, en el portátil
 
@@ -611,24 +613,36 @@ sudo /opt/bob/bin/firma-instalacion caja ~/bob-engine <C_ENG> resto POSTGRES_ENV
 y `docker inspect` enseña las dos.
 
 Escribir `instalo`. Lo esperado: aplica, como `bob_migrador`, las migraciones de `<C_ENG>` que no están en la cadena.
-Con `00f79b7` son cinco (medido en model-01 el 27 nov: «5 applied, 0 already recorded»): las dos del Slice 3, la de
-`organizations` y las dos del alta sola como viewer:
+Con `d235954` son doce, las cinco de antes y las siete del Slice 5. Lo esperado es «12 applied, 0 already recorded»;
+es lo esperado, no medido: se mide en el ensayo de model-01. Con `00f79b7` eran cinco (medido en model-01 el 27 nov:
+«5 applied, 0 already recorded»): las dos del Slice 3, la de `organizations` y las dos del alta sola como viewer:
 - `20261121200000_slice3_catalog_and_feeder_map.sql`;
 - `20261121200100_slice3_cell_state.sql`;
 - `20261121200200_organizations_read_only_for_bob_app.sql`;
 - `20261126100000_claim_viewer_seat.sql`;
-- `20261126110000_claim_viewer_seat_lower_email.sql`.
+- `20261126110000_claim_viewer_seat_lower_email.sql`;
+
+y las siete del Slice 5 (BossTechnology/BOb-engine#63 y #66):
+- `20261127100000_slice5_threshold_durations.sql`;
+- `20261127100100_slice5_response_levels.sql`;
+- `20261127100200_slice5_threshold_status.sql`;
+- `20261127100300_slice5_evaluation_state_and_alerts.sql`;
+- `20261127100400_slice5_outbox_suppressed.sql`;
+- `20261127100500_slice5_evaluate.sql`;
+- `20261127110000_slice5_review_fixes.sql`.
 
 Quedan apuntadas en `bob.schema_migrations`. Sin ellas, bob-web arranca y pinta «Estados del Slice 3 pendientes», que no
 es v1.
 
 ### B7b. El paso REVOKE de F-58, justo después de B7 y antes de abrir el acceso (lo corre Henry)
 
-`<C_ENG>` de esta puesta es `00f79b7` (la aprobación `544fe970`). Deja a `authenticated` con TRIGGER, REFERENCES y
-MAINTAIN sobre las tablas de `bob` (F-58): un usuario con sesión podría colgar un trigger en `bob.alert_log`. La cadena
-firmada y el bundle de A no se tocan. Este paso lo corrige en la caja con dos guiones de BOb-engine,
+`<C_ENG>` de esta puesta es `d235954` (la aprobación `8853363b`). Las tablas de `bob` nacieron con TRIGGER, REFERENCES y
+MAINTAIN para `authenticated` (F-58): un usuario con sesión podría colgar un trigger en `bob.alert_log`. La migración
+`20261127110000`, que aplica B7, ya quita todo lo que no es SELECT, INSERT, UPDATE y DELETE (lo mismo que los guiones de
+abajo, descubierto del ACL). Este paso se queda igual, después de B7: es idempotente, y comprueba y corrige en la caja con
+dos guiones de BOb-engine,
 `scripts/f58/revocar.sh` y `scripts/f58/revocar.sql`, en `d15ac7ef76a7be733908c05a5ff4a964be31b2c5`
-(BossTechnology/BOb-engine#67). No es una migración y no cambia la huella de lo instalado. Solo se copian esos dos
+(BossTechnology/BOb-engine#67; en `d235954` los dos ficheros son los mismos, con las mismas sumas). No es una migración y no cambia la huella de lo instalado. Solo se copian esos dos
 ficheros, como `scripts/demo/` en lab-02.
 
 Las sumas esperadas, en ese commit:
@@ -654,8 +668,8 @@ Si `sha256sum -c` no da `OK` en los dos, no se corre nada: parar y avisar. Root 
 que nadie más puede escribir.
 
 Lo esperado, entre otras líneas, y `rc=0`:
-- `F-58 before: N grants beyond SELECT, INSERT, UPDATE and DELETE held by application roles`. En lab-02, el 27 nov: 84.
-- `F-58 after: 0 grants left on M relations of bob; SELECT, INSERT, UPDATE and DELETE unchanged. OK`. En lab-02: 65.
+- `F-58 before: N grants beyond SELECT, INSERT, UPDATE and DELETE held by application roles`. En lab-02, el 27 nov, con `00f79b7`: 84. Con `d235954`, B7 ya quitó todo: lo esperado es `before: 0` (esperado, sin medir; se mide en el ensayo de model-01).
+- `F-58 after: 0 grants left on M relations of bob; SELECT, INSERT, UPDATE and DELETE unchanged. OK`. En lab-02, con `00f79b7`: 65.
 - `F-58 default privileges: none beyond SELECT, INSERT, UPDATE and DELETE for new tables in bob`.
 - `F-58: done`.
 
