@@ -79,7 +79,7 @@ test('the feeder mounts the three files cert-vecina.sh leaves in secrets/vecinos
       '/run/secrets/bob/vecinos-ca.crt': '/opt/bob/secrets/vecinos/ca.crt',
     },
   )
-  for (const k of ['BOB_VECINOS_CERT', 'BOB_VECINOS_CLAVE', 'BOB_VECINOS_CA']) {
+  for (const k of ['BOB_VECINOS_CERT_FILE', 'BOB_VECINOS_KEY_FILE', 'BOB_VECINOS_CA_FILE']) {
     const v = f.environment?.[k]
     assert.ok(v && mounts[v], `${k} (${v}) is not the target of one of the feeder's mounts`)
   }

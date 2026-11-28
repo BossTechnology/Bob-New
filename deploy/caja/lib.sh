@@ -41,6 +41,16 @@ exigir_secretos() {
   done
 }
 
+# El tenant propio de la caja, de config/caja.env: BOB_VECINOS_TENANT. El feeder no arranca sin él (sale con código 2)
+# y es lo que deja fuera de las proyecciones el evento de otro tenant. Solo `--feeder` lo llama: bob-web no lo usa. Se
+# exporta para que lo tome la interpolación del compose; con «:-» en el compose, parar o leer el compose sin él no falla.
+tenant_del_feeder() {
+  local t; t=$(clave_de BOB_VECINOS_TENANT "$BOB_RAIZ/config/caja.env")
+  [[ "$t" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$ ]] \
+    || no_empieza "falta BOB_VECINOS_TENANT en $BOB_RAIZ/config/caja.env (el bzzz.tenant de esta caja, letras, cifras, «.», «_» o «-»)"
+  export BOB_VECINOS_TENANT=$t
+}
+
 compose() { docker compose -p "$BOB_PROYECTO" -f "$BOB_COMPOSE" --env-file "$BOB_ENV" "${PERFIL[@]}" "$@"; }
 
 # Lee una clave de un fichero KEY=VALUE (la última gana). Sin eval: no son guiones.

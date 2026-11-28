@@ -31,6 +31,7 @@ for c in docker python3 curl; do command -v "$c" >/dev/null || no_empieza "falta
 [ -f "$BOB_ENV" ] || no_empieza "no está $BOB_ENV"
 [ -f "$BOB_RAIZ/secrets/app.env" ] || no_empieza "falta $BOB_RAIZ/secrets/app.env"
 comprobar_raiz_y_secretos
+[ "$COMP" = feeder ] && tenant_del_feeder
 [ "$COMP" = web ] && fijar_url_salud
 
 ANT=$(leer "${CLAVE}_IMAGEN_ANTERIOR"); ANT_AT=$(leer "${CLAVE}_ATESTACION_ANTERIOR")
