@@ -26,7 +26,7 @@ env:
   # Same CLI version as BOb-engine's own CI.
   SUPABASE_CLI_VERSION: 2.120.0
   # El commit de BOb-engine de cuyo feeder/main.mjs lee lib/bob/caja-feeder-vars.test.ts las variables del feeder.
-  BOB_FEEDER_ENGINE_REF: 6fac70df53ed3da895c2a4f7963ac5d5fb2b2e50
+  BOB_FEEDER_ENGINE_REF: b7e2358b6187a590158d8fdef87d7b6076ca8f9d
 
 jobs:
   static:
