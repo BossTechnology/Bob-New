@@ -1,0 +1,34 @@
+/* Thresholds and alerts (Slice 5). Reuses the three screens' variables: the
+   page wrapper is performance/matrix.module.css's .page, which defines them. */
+.card { border: 1px solid var(--gray-border); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px }
+.cardHead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap }
+.cardTitle { font-size: 13px; font-weight: 700 }
+.dim { color: var(--gray-mid); font-size: 11px }
+.warn { color: #8a5a00; font-size: 11px; font-weight: 600 }
+.critical { color: var(--red); font-weight: 700 }
+.warning { color: #8a5a00; font-weight: 700 }
+.near { color: #5a4a00; background: #FFF4C2; border-radius: 4px; padding: 0 4px; font-weight: 600 }
+.ok { color: #1c6b3a; font-weight: 600 }
+.notEvaluated { color: var(--gray-light); font-style: italic }
+.kind { font-size: 10px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; padding: 1px 6px; border-radius: 4px; background: var(--gray-bg); color: var(--gray-dark); white-space: nowrap }
+.kindFired { background: #FDE3E3; color: var(--red) }
+.kindEscalated { background: var(--red); color: var(--white) }
+.kindRecovered { background: #DDF3E4; color: #1c6b3a }
+.kindSuppressed { background: #FFF4C2; color: #5a4a00 }
+.form { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 12px; align-items: end }
+.field { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--gray-dark) }
+.field input, .field select { font: inherit; padding: 4px 6px; border: 1px solid var(--gray-border); border-radius: 4px; background: var(--white); color: var(--black) }
+.field .hint { font-size: 10px; color: var(--gray-mid) }
+.windows { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 4px }
+.windowRow { display: flex; gap: 6px; align-items: center }
+.actions { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; flex-wrap: wrap }
+.button { font: inherit; font-weight: 600; padding: 4px 12px; border-radius: 6px; border: 1px solid var(--black); background: var(--black); color: var(--white); cursor: pointer }
+.button.quiet { background: var(--white); color: var(--black); border-color: var(--gray-border) }
+.button:disabled { opacity: .5; cursor: default }
+.saved { color: #1c6b3a; font-weight: 600; font-size: 11px }
+.refused { color: var(--red); font-weight: 600; font-size: 11px; white-space: pre-wrap }
+.list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none }
+.clock { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; font-size: 12px }
+.clock dt { color: var(--gray-mid) }
+.clock dd { margin: 0 }
+.link { color: var(--black); text-decoration: underline }

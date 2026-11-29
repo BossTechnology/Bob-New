@@ -15,13 +15,13 @@ concurrency:
 
 env:
   # The BOb-engine commit whose schema `bob` and fixture the live tests read.
-  # Bump it by hand when the contract moves. BOb-engine main with #59 and #60
-  # merged (bob.claim_viewer_seat, «Alta sola, como viewer», the email in lower case).
-  BOB_ENGINE_REF: 00f79b7a1d85f69a3c8a1770897da9d27bf3f3d2
+  # Bump it by hand when the contract moves. BOb-engine main with Slice 5 and
+  # its security fixes (F-52 to F-55, F-58, F-59: `d235954`): thresholds, cooldown,
+  # escalation and the evaluator, and `bob_app` with no write on `alert_log`. The
+  # thresholds write now targets Slice 5's scoped unique index (F-48).
+  BOB_ENGINE_REF: d235954f4df9eb062e5982d4d1a42244addbb5ed
   # The BOb-engine commit with Slice 7 (the drill-downs): the merge of #70 on
-  # main. Only the drill-down job reads it. The job above stays on the commit
-  # before Slice 5, because the thresholds write (onConflict org_id,metric_id)
-  # does not fit Slice 5's scoped unique key yet.
+  # main. Only the drill-down job reads it.
   BOB_ENGINE_REF_SLICE7: 9e5db68756eaa6b2c0b271e3874bdd9eb7e22a3d
   # Same CLI version as BOb-engine's own CI.
   SUPABASE_CLI_VERSION: 2.120.0

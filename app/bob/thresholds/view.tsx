@@ -1,0 +1,167 @@
+// The thresholds screen (Slice 5): each threshold with its limits, its three
+// durations (set or inherited), its peak windows, the status of every subject it
+// reaches and the level of each response. Painting only: "is it breaching" is
+// bob_threshold_status, the floors and the sides are the base's.
+import { ACTOR_LABEL, type Channel } from '@/lib/bob/matrix.ts'
+import {
+  durationLabel, metricLabel, statusPaint, subjectStatuses, type StatusRow, type StatusTone,
+} from '@/lib/bob/thresholds.ts'
+import type { ResponseLevelRow, ThresholdRow, ThresholdsScreen } from '@/lib/bob/thresholds-db.ts'
+import type { Audience } from '@/lib/bob/screen-copy.ts'
+import { ChannelPicker, NoteLine, ScreenNav, windowQs } from '../screen-parts'
+import { BucketClock } from '../bucket-clock'
+import { LevelEditor, NewThreshold, ThresholdEditor } from './threshold-editor'
+import matrix from '../performance/matrix.module.css'
+import styles from '../umbrales.module.css'
+
+const TONE: Record<StatusTone, string> = {
+  critical: styles.critical, warning: styles.warning, near: styles.near, ok: styles.ok, notEvaluated: styles.notEvaluated,
+}
+const RESPONSE_TYPE: Record<string, string> = { alert: 'Alerta', alarm: 'Alarma', action: 'Acción' }
+const SCOPE: Record<string, string> = { company: 'Toda la organización', metric: 'Métrica', entity: 'Canal', actor: 'Actor' }
+
+const num = (n: number | null) => (n === null ? '—' : String(n))
+
+function scopeText(t: ThresholdRow, channels: Channel[], a: Audience): string {
+  if (t.scope_kind === 'company') return SCOPE.company
+  if (t.scope_kind === 'entity') return `Canal: ${channels.find((c) => c.id === t.scope_ref)?.name ?? (a === 'technical' ? t.scope_ref : 'otro canal')}`
+  if (t.scope_kind === 'actor') return `Actor: ${ACTOR_LABEL[t.scope_ref as keyof typeof ACTOR_LABEL] ?? (a === 'technical' ? t.scope_ref : '—')}`
+  return SCOPE[t.scope_kind] ?? t.scope_kind
+}
+
+function Duration({ label, set, effective, a }: { label: string; set: number | null; effective: number; a: Audience }) {
+  return (
+    <span>
+      {label} {durationLabel(effective)}
+      {set === null ? <span className={styles.dim}>{a === 'technical' ? ' (hereda del sistema)' : ' (valor del sistema)'}</span> : null}
+    </span>
+  )
+}
+
+function StatusTable({ rows, channels, a }: { rows: StatusRow[]; channels: Channel[]; a: Audience }) {
+  const subjects = subjectStatuses(rows).sort((x, y) => x.subject_key.localeCompare(y.subject_key))
+  if (subjects.length === 0) {
+    return <p className={styles.dim}>{a === 'technical' ? 'Ningún sujeto: el umbral no alcanza ningún canal ni actor de la selección.' : 'Este umbral no alcanza nada de lo seleccionado.'}</p>
+  }
+  const tech = a === 'technical'
+  return (
+    <table className={matrix.table}>
+      <thead><tr><th>Canal</th><th>Actor</th><th>Estado</th><th>Valor / límite</th><th>Último bucket evaluado</th></tr></thead>
+      <tbody>
+        {subjects.map((s) => {
+          const shown = s.lastEvaluated ?? s.latest
+          const latest = statusPaint(s.latest, a)
+          const last = s.lastEvaluated ? statusPaint(s.lastEvaluated, a) : null
+          // The newest bucket may be absent: absent neither ends a breach nor is a zero.
+          const stale = s.lastEvaluated !== null && s.latest.status === 'not_evaluated'
+          return (
+            <tr key={s.subject_key}>
+              <td>{channels.find((c) => c.id === s.channel_id)?.name ?? (tech ? s.channel_id : '—')}</td>
+              <td>{s.actor_type ? ACTOR_LABEL[s.actor_type as keyof typeof ACTOR_LABEL] ?? s.actor_type : 'Canal'}</td>
+              <td>
+                <span className={TONE[(last ?? latest).tone]} title={(last ?? latest).title}>{(last ?? latest).text}</span>
+                {stale ? <div className={styles.dim} title={latest.title}>{tech ? `Último bucket: ${latest.text}` : 'El último bucket no tiene dato'}</div> : null}
+              </td>
+              <td>{shown.value === null ? '—' : shown.value} / {shown.bound === null ? '—' : shown.bound}</td>
+              <td><BucketClock start={shown.bucket_start.getTime()} technical={tech} /></td>
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
+  )
+}
+
+function ResponseLine({ r, canEdit }: { r: ResponseLevelRow; canEdit: boolean }) {
+  const buckets = r.sustained_for_seconds === null ? null : Math.ceil(r.sustained_for_seconds / 300)
+  return (
+    <li>
+      <strong>{RESPONSE_TYPE[r.type] ?? r.type}</strong>{r.name ? ` · ${r.name}` : ''}{' — '}
+      Nivel {r.trigger_level === null ? 'el límite' : r.trigger_level}
+      {' · '}
+      {buckets === null ? 'dispara en el primer bucket sellado' : `sostenido ${durationLabel(r.sustained_for_seconds!)} (${buckets} ${buckets === 1 ? 'bucket' : 'buckets'})`}
+      {canEdit ? <LevelEditor responseId={r.id} level={r.trigger_level} sustained={r.sustained_for_seconds} /> : null}
+    </li>
+  )
+}
+
+export type ThresholdsViewProps = {
+  a: Audience
+  canEdit: boolean
+  read: ThresholdsScreen
+  currentChannel?: string
+}
+
+export function ThresholdsView({ a, canEdit, read, currentChannel }: ThresholdsViewProps) {
+  const tech = a === 'technical'
+  const { from, to } = read.window
+  const catalog = read.metrics.map((id) => ({ id, label: metricLabel(id, a) }))
+  return (
+    <main className={matrix.page}>
+      <ScreenNav current="thresholds" />
+      <div className={matrix.sectionLabel}>{tech ? 'Umbrales · estado y configuración' : 'Umbrales'}</div>
+      <p className={matrix.meta}>
+        Estado en la última hora sellada: <BucketClock start={from.getTime()} end={to.getTime()} technical={tech} />
+      </p>
+      <ChannelPicker channels={read.channels} current={currentChannel} qs={windowQs(from, to)} />
+
+      {read.thresholds.length === 0
+        ? <p className={matrix.legend}>No hay umbrales configurados.{canEdit ? ' Crea el primero abajo.' : ''}</p>
+        : read.thresholds.map((t) => {
+          const rows = read.status.filter((r) => r.threshold_id === t.id)
+          const responses = read.responses.filter((r) => r.threshold_id === t.id)
+          return (
+            <section className={styles.card} key={t.id}>
+              <div className={styles.cardHead}>
+                <span className={styles.cardTitle}>{metricLabel(t.metric_id, a)}</span>
+                <span className={styles.dim}>{scopeText(t, read.channels, a)}</span>
+              </div>
+              {!t.in_catalog
+                ? <NoteLine note={{ tone: 'notConfigured', text: tech
+                  ? `La métrica «${t.metric_id}» no está en el catálogo: la base evalúa por el nombre del catálogo, así que nada evalúa este umbral.`
+                  : 'Este umbral no se evalúa.' }} />
+                : null}
+              <p className={matrix.meta}>
+                Límite superior {num(t.upper_bound)} · inferior {num(t.lower_bound)}
+                {' · '}<Duration label="Enfriamiento" set={t.cooldown_seconds} effective={t.effective.cooldown_seconds} a={a} />
+                {' · '}<Duration label="Escalamiento" set={t.escalation_after_seconds} effective={t.effective.escalation_after_seconds} a={a} />
+                {' · '}<Duration label="Recuperación" set={t.recovery_dwell_seconds} effective={t.effective.recovery_dwell_seconds} a={a} />
+              </p>
+              <p className={matrix.meta}>
+                Horas pico: {t.peak_mode === 'off' ? 'sin ventanas' : t.peak_mode === 'observed' ? 'observado (todavía no soportado: no se evalúa)'
+                  : t.peak_windows.length === 0 ? 'manual, sin ventanas' : `manual · ${t.peak_windows.map((w) => `${w.start}–${w.end}`).join(', ')} UTC`}
+              </p>
+              <StatusTable rows={rows} channels={read.channels} a={a} />
+              {responses.length > 0
+                ? <ul className={styles.list}>{responses.map((r) => <ResponseLine key={r.id} r={r} canEdit={canEdit} />)}</ul>
+                : <p className={styles.dim}>Sin respuestas: el umbral se pinta, pero no escribe alertas.</p>}
+              {canEdit && t.scope_kind === 'company' && t.in_catalog ? (
+                <details>
+                  <summary>Editar umbral</summary>
+                  <ThresholdEditor technical={tech} t={{
+                    metricId: t.metric_id, upper: t.upper_bound, lower: t.lower_bound, peakMode: t.peak_mode,
+                    windows: t.peak_windows, cooldown: t.cooldown_seconds, escalation: t.escalation_after_seconds,
+                    dwell: t.recovery_dwell_seconds, defaults: read.defaults,
+                  }} />
+                </details>
+              ) : null}
+            </section>
+          )
+        })}
+
+      {canEdit ? (
+        <section className={styles.card}>
+          <div className={styles.cardTitle}>Nuevo umbral</div>
+          <NewThreshold metrics={catalog} defaults={read.defaults} />
+        </section>
+      ) : null}
+
+      <p className={matrix.legend}>
+        Cerca del límite: dentro del 20 % y del 10 % del límite, solo se pinta aquí, no genera alerta.
+        {' · '}Una ventana pico se evalúa, pero no escribe alertas.
+        {' · '}Un bucket sin dato no es un cero: no cuenta como incumplimiento ni como recuperación.
+        {tech ? ' · Los mínimos de 300 s y las reglas de las ventanas y del nivel los valida la base: su mensaje es el que se muestra.' : ''}
+      </p>
+    </main>
+  )
+}

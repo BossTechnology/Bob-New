@@ -40,6 +40,13 @@ export const TABLES: Record<string, { columns: string[]; jsonb?: string[]; numer
   },
 }
 
+// F-48 (BOb-engine, Slice 5): UNIQUE (org_id, metric_id) is gone. A threshold is
+// unique per metric and scope, through an index on an expression, and an
+// ON CONFLICT (org_id, metric_id) no longer matches anything. The routes still
+// name the old key; here it is the index's, so one upsert still means "this
+// metric's threshold", of the scope the row carries (company by default).
+const SCOPE_TARGET = `"org_id", "metric_id", "scope_kind", (coalesce("scope_ref", ''))`
+
 export type TableError = BobDbError
 export type TableResult = { data: any; error: TableError | null } // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -170,7 +177,9 @@ export class TableQuery implements PromiseLike<TableResult> {
         const vals = keys.map((k) => param(k, this.row![k])).join(', ')
         let text = `INSERT INTO ${t} (${cols}) VALUES (${vals})`
         if (this.op === 'upsert') {
-          const target = this.conflict.map(col).join(', ')
+          const scoped = this.table === 'threshold_configs'
+            && this.conflict.join(',') === 'org_id,metric_id'
+          const target = scoped ? SCOPE_TARGET : this.conflict.map(col).join(', ')
           const set = keys.filter((k) => !this.conflict.includes(k)).map((k) => `${col(k)} = EXCLUDED.${col(k)}`)
           text += set.length ? ` ON CONFLICT (${target}) DO UPDATE SET ${set.join(', ')}` : ` ON CONFLICT (${target}) DO NOTHING`
         }
