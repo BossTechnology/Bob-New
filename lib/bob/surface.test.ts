@@ -70,7 +70,7 @@ test('every route in app/ resolves to one access, and new ones default to off', 
     '/api/config/thresholds', '/api/config/thresholds/x',
     '/api/health',
     '/auth/logout', '/auth/me', '/auth/portal', '/auth/refresh',
-    '/bob/interactions', '/bob/performance', '/bob/quality',
+    '/bob/drilldown', '/bob/drilldown/bucket', '/bob/interactions', '/bob/performance', '/bob/quality',
     '/entrar',
     '/login',
   ])

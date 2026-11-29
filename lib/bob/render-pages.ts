@@ -9,8 +9,8 @@
 // - CSS modules export their class names as themselves;
 // - next/link is a plain <a>, next/navigation throws;
 // - lib/bob/screen-gate.ts answers what the test puts in globalThis.__bobGate,
-//   and the three reads of lib/bob/projection-reader.ts answer
-//   globalThis.__bobRead; everything else of the reader is the real module.
+//   and the three reads of lib/bob/projection-reader.ts, and the two of
+//   lib/bob/drilldown-reader.ts, answer globalThis.__bobRead; everything else of the reader is the real module.
 //   The pages themselves run unchanged.
 import { existsSync, readFileSync } from 'node:fs'
 import { registerHooks } from 'node:module'
@@ -21,6 +21,7 @@ const ROOT = new URL('../../', import.meta.url)
 const STUB = new URL('.render-stub/', ROOT)
 const GATE = new URL('lib/bob/screen-gate.ts', ROOT).href
 const READER = new URL('lib/bob/projection-reader.ts', ROOT).href
+const DRILL = new URL('lib/bob/drilldown-reader.ts', ROOT).href
 
 const STUBS: Record<string, string> = {
   'next-link.mjs': `import { createElement } from 'react'
@@ -32,6 +33,11 @@ export function redirect(to) { throw new Error('NEXT_REDIRECT ' + to) }`,
 export async function readPerformance() { return globalThis.__bobRead }
 export async function readInteractions() { return globalThis.__bobRead }
 export async function readQuality() { return globalThis.__bobRead }`,
+  // Slice 7: the two drill-down reads answer globalThis.__bobRead too; the
+  // checks on what is asked stay the real ones.
+  'drilldown-reader.mjs': `export * from '${DRILL}?real'
+export async function readDrilldown() { return globalThis.__bobRead }
+export async function readBucket() { return globalThis.__bobRead }`,
   'css-module.mjs': `export default new Proxy({}, { get: (_, k) => (typeof k === 'string' ? k : undefined) })`,
 }
 
@@ -58,6 +64,7 @@ export function registerPageHooks() {
       const r = next(spec, context)
       if (r.url === GATE) return stub('screen-gate.mjs')
       if (r.url === READER && !parent?.startsWith(STUB.href)) return stub('projection-reader.mjs')
+      if (r.url === DRILL && !parent?.startsWith(STUB.href)) return stub('drilldown-reader.mjs')
       return r
     },
     load(url, context, next) {
@@ -65,6 +72,7 @@ export function registerPageHooks() {
         return { format: 'module', source: STUBS[url.slice(STUB.href.length)], shortCircuit: true }
       }
       if (url === `${READER}?real`) return next(READER, context)
+      if (url === `${DRILL}?real`) return next(DRILL, context)
       if (url.endsWith('.tsx')) {
         const src = readFileSync(fileURLToPath(url), 'utf8')
         const out = ts.transpileModule(src, {

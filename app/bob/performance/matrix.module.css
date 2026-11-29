@@ -35,3 +35,22 @@
 .table { border-collapse: collapse; font-size: 11px; width: 100% }
 .table th, .table td { border: 1px solid var(--gray-border); padding: 4px 8px; text-align: left }
 .table th { background: var(--gray-bg); font-weight: 700 }
+
+/* Slice 7: drill-downs. The markers are discreet on purpose (D-33). */
+.drillLink { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px }
+.drillLink:hover { text-decoration: underline }
+.back { font-size: 11px; color: var(--gray-mid) }
+.subLabel { font-size: 11.5px; font-weight: 700; color: var(--gray-dark); margin-top: 6px }
+.dTable { border-collapse: collapse; font-size: 12px; width: 100% }
+.dTable th, .dTable td { border-bottom: 1px solid var(--gray-border); padding: 5px 8px; text-align: left; vertical-align: top }
+.dTable th { font-size: 10px; letter-spacing: .6px; text-transform: uppercase; color: var(--gray-mid); font-weight: 700 }
+.dTable td.num { text-align: right; font-weight: 700; white-space: nowrap }
+.dTable .sub { display: block; font-size: 9.5px; color: var(--gray-light); font-weight: 400 }
+.remainder { font-size: 12px; color: var(--gray-dark); padding: 4px 8px }
+.marker { display: inline-block; margin-left: 6px; padding: 0 6px; border: 1px solid var(--gray-border); border-radius: 8px; font-size: 9.5px; font-weight: 500; color: var(--gray-mid); white-space: nowrap }
+.alertBox { border: 1px solid var(--gray-border); border-radius: 8px; padding: 8px 12px; font-size: 12px; display: flex; flex-direction: column; gap: 2px }
+.alertNote { font-size: 10.5px; color: var(--gray-mid) }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 3px 14px; font-size: 12px }
+.facts dt { color: var(--gray-mid) }
+.facts dd { margin: 0 }
+.bigFigure { font-size: 26px; font-weight: 800 }

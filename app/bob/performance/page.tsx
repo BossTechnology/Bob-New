@@ -6,6 +6,7 @@
 // In the box (BOB_CAJA=1) it is one of the three screens, behind the box's
 // GoTrue session. Outside the box it is off unless BOB_PERF_MATRIX=1, never in
 // Vercel production, and only with Supabase auth configured (screen-gate.ts).
+import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { requireScreen } from '@/lib/bob/screen-gate.ts'
 import {
@@ -51,6 +52,14 @@ export default async function PerformanceMatrixPage({ searchParams }: { searchPa
   const matrix = buildMatrix(read.counts, read.responseTimes, read.selected, read.cells)
   const { from, to } = read.window
   const n = read.selected.length
+  // Slice 7: a per-actor cell opens its drill-down. Only the counts have one
+  // (a duration has no per-actor cell), and only once the states exist.
+  const drill = (row: MatrixRow, actor: ActorType): string | null => {
+    if (read.cells === null || row.spec.table !== 'proj_metric_counts' || !row.spec.metric) return null
+    const p = new URLSearchParams({ metric: row.spec.metric, actor_type: actor, from: from.toISOString(), to: to.toISOString() })
+    if (q.channel) p.set('channel', q.channel)
+    return `/bob/drilldown?${p}`
+  }
 
   return (
     <main className={styles.page}>
@@ -60,7 +69,7 @@ export default async function PerformanceMatrixPage({ searchParams }: { searchPa
 
       <div className={styles.rendGrid}>
         <Head actors={matrix.actors} title="Stats" />
-        {matrix.rows.map((r) => <Row key={r.spec.id} row={r} actors={matrix.actors} a={a} n={n} />)}
+        {matrix.rows.map((r) => <Row key={r.spec.id} row={r} actors={matrix.actors} a={a} n={n} drill={drill} />)}
       </div>
 
       <div className={styles.sectionLabel}>{labelFailuresTitle(a)}</div>
@@ -93,7 +102,9 @@ function Head({ actors, title }: { actors: ActorType[]; title: string }) {
   )
 }
 
-function Row({ row, actors, a, n }: { row: MatrixRow; actors: ActorType[]; a: Audience; n: number }) {
+function Row({ row, actors, a, n, drill }: {
+  row: MatrixRow; actors: ActorType[]; a: Audience; n: number; drill?: (row: MatrixRow, actor: ActorType) => string | null
+}) {
   const isTime = row.spec.table === 'proj_durations'
   const name = <div className={styles.mName}>{row.spec.label}<NoteLine note={rowSource(row, a, n)} /></div>
   if (row.spec.table === null && !row.total.state) {
@@ -113,7 +124,9 @@ function Row({ row, actors, a, n }: { row: MatrixRow; actors: ActorType[]; a: Au
       <div className={styles.mTotal}><CellText cell={row.total} a={a} unit={isTime ? ' resp.' : ''} /></div>
       {actors.map((x) => (
         <div key={x} className={styles.mPct + (x === 'asa' ? ' ' + styles.ai : '')}>
-          <CellText cell={row.cells[x]} a={a} format={isTime ? seconds : undefined} pct={!isTime} />
+          {drill?.(row, x)
+            ? <Link href={drill(row, x)!} className={styles.drillLink}><CellText cell={row.cells[x]} a={a} pct /></Link>
+            : <CellText cell={row.cells[x]} a={a} format={isTime ? seconds : undefined} pct={!isTime} />}
         </div>
       ))}
     </div>
