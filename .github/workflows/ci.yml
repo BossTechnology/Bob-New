@@ -15,9 +15,11 @@ concurrency:
 
 env:
   # The BOb-engine commit whose schema `bob` and fixture the live tests read.
-  # Bump it by hand when the contract moves. BOb-engine main with #59 and #60
-  # merged (bob.claim_viewer_seat, «Alta sola, como viewer», the email in lower case).
-  BOB_ENGINE_REF: 00f79b7a1d85f69a3c8a1770897da9d27bf3f3d2
+  # Bump it by hand when the contract moves. BOb-engine main with Slice 5 and
+  # its security fixes (F-52 to F-55, F-58, F-59: `d235954`): thresholds, cooldown,
+  # escalation and the evaluator, and `bob_app` with no write on `alert_log`. Slice 7
+  # (`20261128…`) is not in it: its changes to the cell functions are for its own PR.
+  BOB_ENGINE_REF: d235954f4df9eb062e5982d4d1a42244addbb5ed
   # Same CLI version as BOb-engine's own CI.
   SUPABASE_CLI_VERSION: 2.120.0
 
