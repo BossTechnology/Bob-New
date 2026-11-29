@@ -20,6 +20,12 @@ Términos del proyecto y su significado exacto. Úsalos en código, commits, doc
 | Proximidad | «Cerca del límite» al 20 % y al 10 % dentro del límite. Solo se pinta en pantalla: no escribe alerta | `statusPaint` |
 | Alerta suprimida | Alerta cuya intención de acción rechazaron los límites de salida (D-31): la fila existe en el outbox como `suppressed` con su motivo. No es una infracción en ventana pico, que no escribe nada | `lib/bob/alerts-db.ts` |
 | Evaluador | `bob.bob_evaluate`: la única que escribe `alert_log` y `evaluation_state`. La web no escribe en ellas | `lib/bob/evaluator-tables.test.ts` |
+| Detalle por actor | Segundo nivel del drill-down (Slice 7): canal → actor → bucket. Cada celda por actor la resuelve `bob_actor_cell_state`; el total de un actor es la suma de sus buckets observados, y sin ninguno no hay total | `lib/bob/drilldown.ts`, `app/bob/drilldown` |
+| Cero derivado | Un 0 que la base deriva al leer, nunca lo escribe nadie: un humano de turno, con habilidad en el canal, sin fila, bajo un bucket del canal observado desde una fila (`liveness_source = 'shift'`) | `lib/bob/drilldown.ts` |
+| Fuera de turno | Estado de un humano sin fila que no estaba de turno en ese bucket. No es cero ni «no observado» | `lib/bob/drilldown.ts` |
+| No atribuido | Lo que la celda del canal cuenta y ningún actor reclama (`bob_actor_unattributed`). Se muestra con su cifra; si los actores suman de más sale negativo, sin recortar | `lib/bob/drilldown.ts` |
+| Reconstruido | Un bucket sellado cuya fila se volvió a escribir pasado su plazo más un ciclo del alimentador (D-33, Q1 a). Sigue `observed`; solo lleva un marcador | `lib/bob/drilldown.ts` |
+| Unvouched | Un bucket con cifras en un canal que declara la capacidad `coverage_records` y sin registro de cobertura que lo respalde (D-33, Q2 a). Sigue `observed`; solo lleva un marcador | `lib/bob/drilldown.ts` |
 
 ## Fuera de alcance
 Lo que este proyecto explícitamente NO hace.

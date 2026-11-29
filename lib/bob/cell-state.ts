@@ -113,6 +113,11 @@ const REASON_TEXT: Record<string, string> = {
   no_liveness: 'Sin fila y sin evidencia de que el canal estuviera vivo.',
   none_observed: 'Observado: ninguno.',
   no_channels_selected: 'No hay canales seleccionados.',
+  // Slice 7 (BOb-engine, docs/slice-7-drilldowns.md §3, §4).
+  not_on_shift: 'El agente no estaba de turno en ese bucket.',
+  no_actor_row: 'Sin fila de este actor, y nada permite derivar un cero.',
+  unattributed: 'Eventos del tipo de actor que no se pudieron atribuir a un agente.',
+  actor_sum_exceeds_channel: 'Los actores suman más que la celda del canal: defecto del alimentador.',
 }
 
 export function reasonText(reason: string): string {
