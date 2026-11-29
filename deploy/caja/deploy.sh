@@ -48,6 +48,7 @@ for c in docker python3 curl; do command -v "$c" >/dev/null || no_empieza "falta
 CAJA_ENV=$BOB_RAIZ/config/caja.env
 [ -f "$CAJA_ENV" ] || no_empieza "no está $CAJA_ENV"
 exigir_secretos
+[ "$COMP" = feeder ] && tenant_del_feeder
 comprobar_raiz_y_secretos
 [ "$COMP" = web ] && fijar_url_salud
 

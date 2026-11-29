@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // BOb-engine's feeder/, checked out by CI for lib/bob/caja-feeder-vars.test.ts. Not ours to lint.
+    "engine-feeder/**",
   ]),
 ]);
 
