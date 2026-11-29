@@ -26,6 +26,9 @@ Términos del proyecto y su significado exacto. Úsalos en código, commits, doc
 | No atribuido | Lo que la celda del canal cuenta y ningún actor reclama (`bob_actor_unattributed`). Se muestra con su cifra; si los actores suman de más sale negativo, sin recortar | `lib/bob/drilldown.ts` |
 | Reconstruido | Un bucket sellado cuya fila se volvió a escribir pasado su plazo más un ciclo del alimentador (D-33, Q1 a). Sigue `observed`; solo lleva un marcador | `lib/bob/drilldown.ts` |
 | Unvouched | Un bucket con cifras en un canal que declara la capacidad `coverage_records` y sin registro de cobertura que lo respalde (D-33, Q2 a). Sigue `observed`; solo lleva un marcador | `lib/bob/drilldown.ts` |
+| Peso mecánico | El peso de MECA en la mezcla de ORGA y MECA, de 0 a 1, uno por organización en `bob.sentiment_config` (Slice 4, U1). NULL (o sin fila) es «sin mezcla»; 0 es un peso (solo ORGA). Se aplica al leer: cambiarlo no reescribe lecturas | `lib/bob/sentiment.ts`, `app/bob/sentiment` |
+| Mezcla | La fila `blended` de `bob_sentiment_panel`: `(1 − w)·ORGA + w·MECA` sobre porcentajes. Solo existe con un peso; sin las dos fuentes observadas y con lecturas no tiene cifra y dice cuál falta | `lib/bob/sentiment.ts` |
+| Sin lecturas | Una fuente de sentimiento observada con `labelled = 0`: un cero real, que no es una distribución y no tiene porcentajes. No es «—» (no observado) | `lib/bob/sentiment.ts` |
 
 ## Fuera de alcance
 Lo que este proyecto explícitamente NO hace.

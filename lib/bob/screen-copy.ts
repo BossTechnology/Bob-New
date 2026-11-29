@@ -147,12 +147,13 @@ export const techNote = (text: string, a: Audience): Note | null => (a === 'tech
 
 // ── Header ───────────────────────────────────────────────────────────────────
 
-export type Screen = 'performance' | 'interactions' | 'quality'
+export type Screen = 'performance' | 'interactions' | 'quality' | 'sentiment'
 
 const TITLE: Record<Screen, Record<Audience, string>> = {
   performance: { technical: 'RENDIMIENTO · proyecciones reales (bob_app)', viewer: 'Rendimiento' },
   interactions: { technical: 'INTERACCIONES · proyecciones reales (bob_app)', viewer: 'Interacciones' },
   quality: { technical: 'CALIDAD Y EXPERIENCIA · proyecciones reales (bob_app)', viewer: 'Calidad y experiencia' },
+  sentiment: { technical: 'SENTIMIENTO · bob_sentiment_panel y bob_sentiment_rollup (bob_app)', viewer: 'Sentimiento' },
 }
 
 export const screenTitle = (s: Screen, a: Audience) => TITLE[s][a]

@@ -118,13 +118,18 @@ const REASON_TEXT: Record<string, string> = {
   no_actor_row: 'Sin fila de este actor, y nada permite derivar un cero.',
   unattributed: 'Eventos del tipo de actor que no se pudieron atribuir a un agente.',
   actor_sum_exceeds_channel: 'Los actores suman más que la celda del canal: defecto del alimentador.',
+  // Slice 4 (BOb-engine, docs/slice-4-sentiment.md §5, §13).
+  accounting_gap: 'Las cuentas no cuadran: etiquetados + abstenciones + clasificador caído + etiqueta perdida no da los turnos del cliente. No se ajusta nada.',
 }
+
+const BLEND_SOURCE: Record<string, string> = { orga: 'ORGA (lo que dijo el cliente)', meca: 'MECA (lo que mostró la interfaz)' }
 
 export function reasonText(reason: string): string {
   if (REASON_TEXT[reason]) return REASON_TEXT[reason]
   const [code, arg] = reason.split(':', 2)
   if (code === 'capability_not_declared') return `Ningún canal declara la capacidad ${CAPABILITY_LABEL[arg] ?? arg}.`
   if (code === 'no_definition') return `La cifra no tiene definición hasta que se decida ${arg}.`
+  if (code === 'blend_source_absent') return `Sin mezcla: falta ${BLEND_SOURCE[arg] ?? arg} observada y con lecturas.`
   return reason
 }
 

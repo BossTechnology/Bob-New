@@ -12,7 +12,7 @@ import { LocalWindow } from './local-window'
 
 const SCREENS = [
   ['performance', 'Rendimiento'], ['interactions', 'Interacciones'], ['quality', 'Calidad'],
-  ['thresholds', 'Umbrales'], ['alerts', 'Alertas'],
+  ['sentiment', 'Sentimiento'], ['thresholds', 'Umbrales'], ['alerts', 'Alertas'],
 ] as const
 
 export function ScreenNav({ current }: { current: (typeof SCREENS)[number][0] }) {
