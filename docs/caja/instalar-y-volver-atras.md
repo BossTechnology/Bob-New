@@ -156,6 +156,41 @@ en `bzzz-vecinos` (P-F1). Cuando existan los tres:
 
 Antes de eso, el perfil `feeder` no se levanta.
 
+**El feeder no se queda en marcha: corre cada 15 minutos desde el crontab de `bzzzops`** (Henry, 2026-11-29). El feeder
+de BOb-engine hace una pasada y sale (`feeder/main.mjs`: 0 completó, 1 falló un paso, 2 configuración). Con
+`restart: unless-stopped`, docker lo relanzaría en bucle; por eso `bob-feeder` va con `restart: "no"`. Lo que hace
+`deploy.sh --feeder` en el paso 5:
+1. quita la línea del feeder del crontab de `bzzzops`, si la hay;
+2. escribe en `.env` la imagen, `BOB_VECINOS_TENANT` y `BOB_FEEDER_DB_HOST`, que cron necesita para interpolar el
+   compose, porque no tiene el entorno de `deploy.sh`;
+3. crea el contenedor sin arrancarlo, lo pasa por `comprobar-aislamiento.sh` y lo borra;
+4. corre una pasada como `bzzzops` y con el entorno de cron (`docker compose run --rm`, bajo `flock -w`). Tiene que
+   salir con 0;
+5. solo entonces pone **una** línea en el crontab de `bzzzops`, con la marca `# bob-feeder, de Bob-New deploy/caja`
+   al final:
+
+```
+*/15 * * * * PATH=/usr/bin:/bin flock -n <casa>/.bob-feeder.lock docker compose -p bob -f /opt/bob/compose.yml --env-file /opt/bob/.env --profile feeder run --rm -T --name bob-feeder bob-feeder >> <casa>/bob-feeder.log 2>&1 # bob-feeder, de Bob-New deploy/caja
+```
+
+`<casa>` es la casa de `bzzzops` en `/etc/passwd`. Ahí van el cerrojo y el registro: ya existe y es suya.
+- **`flock -n`:** si la pasada anterior sigue, la de cron no empieza. `deploy.sh` espera con `flock -w` hasta
+  `BOB_ESPERA_SALUD` segundos.
+- **Correrlo dos veces deja una línea:** la marca sustituye la línea; no se añade otra. Las demás líneas del crontab
+  de `bzzzops` (las de Bzzz) no se tocan.
+- **Sin línea:** si la pasada no sale con 0, o el aislamiento falla, el crontab se queda sin línea del feeder.
+  `parar_todo` también la quita: un fallo de seguridad no vuelve solo a los 15 minutos.
+
+**La respuesta a la objeción de P5 del 19 nov** (BOb-engine `docs/p5-application-layer.md`, Q6). P5 descartó un
+temporizador del host porque sería «un lector más de `bob/app.env`». Este no lo es:
+- la línea de cron solo llama a `docker compose run`. No lee `app.env`, `feeder.env` ni ningún otro secreto;
+- los ficheros de `secrets/` los monta el demonio de docker dentro del contenedor;
+- el cliente de compose que corre `bzzzops` lee solo `compose.yml`, `.env` (imágenes y configuración, sin secretos) y
+  `config/caja.env` (configuración). Por eso esos tres tienen que ser legibles para `bzzzops`.
+
+`deploy.sh --feeder` y `rollback.sh --feeder` no empiezan sin `flock`, `getent`, `runuser`, `crontab` y la casa de
+`bzzzops`.
+
 ## Volver atrás
 
 ```bash
@@ -168,6 +203,8 @@ cd /opt/bob
   salud, la puerta por Traefik y el aislamiento igual que el deploy. La que corría pasa a ser la anterior, así que
   correrlo dos veces deja todo como estaba.
 - **Si falla la seguridad**, para todo lo de BOb.
+- **Con `--feeder`**, lo primero es quitar la línea del feeder del crontab de `bzzzops`. Vuelve solo si la pasada de
+  la imagen anterior sale con 0.
 - **Lo que sale:** `vuelta-atras: …` con rc 0, `fallo: …` con rc 1 o `no-empieza: …` con rc 2.
 - **No toca la base** (ver «Riesgos de v1»).
 

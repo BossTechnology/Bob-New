@@ -32,6 +32,11 @@ fijo() {
 fijo BOB_RAIZ /opt/bob
 fijo BOB_COMPROBAR_ATESTACION /opt/bzzz/scripts/comprobar-atestacion-bob.sh
 fijo BOB_FIRMANTES /opt/bzzz/config/bob/firmantes_imagen
+# El feeder lo corre el crontab de bzzzops (el operador de la caja, dueño de /opt/bzzz, en cuyo crontab pone Bzzz sus
+# propias tareas: scripts/bootstrap.sh), con el PATH de cron y con el crontab de la caja. Henry, 2026-11-29.
+fijo BOB_CRON_USUARIO bzzzops
+fijo BOB_CRONTAB crontab
+fijo BOB_CRON_PATH /usr/bin:/bin
 BOB_COMPOSE=$BOB_RAIZ/compose.yml
 BOB_ENV=$BOB_RAIZ/.env
 BOB_PROYECTO=bob

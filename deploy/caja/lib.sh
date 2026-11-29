@@ -237,7 +237,6 @@ esperar_salud() {
     if [ "$img" = "$id" ]; then
       case "$est" in
         healthy) return 0 ;;
-        running) [ "$SERVICIO" = bob-feeder ] && return 0 ;;   # el feeder no declara healthcheck todavía
         unhealthy|exited|dead) say "  $SERVICIO: $est"; return 1 ;;
       esac
     fi
@@ -286,17 +285,20 @@ bob_en_marcha() {
 parar_todo() {
   say "  se para todo lo de BOb"
   PARAR_RESTOS=
+  # Primero el crontab: si no, el feeder volvería solo en 15 minutos.
+  quitar_cron || PARAR_RESTOS="la línea del feeder en el crontab de $BOB_CRON_USUARIO "
   docker compose -p "$BOB_PROYECTO" -f "$BOB_COMPOSE" --env-file "$BOB_ENV" --profile feeder stop >&2 || true
   local ids
   ids=$(bob_en_marcha 2>/dev/null) || true
   [ -z "$ids" ] || docker stop $ids >&2 || true
   if ! ids=$(bob_en_marcha 2>/dev/null); then
-    PARAR_RESTOS="docker ps no contesta"; say "  no sé si quedó parado: $PARAR_RESTOS"; return 2
+    PARAR_RESTOS="${PARAR_RESTOS}docker ps no contesta"; say "  no sé si quedó parado: $PARAR_RESTOS"; return 2
   fi
   if [ -n "$ids" ]; then
-    PARAR_RESTOS=$(docker inspect -f '{{.Name}}' $ids 2>/dev/null | tr -d / | tr '\n' ' ')
-    PARAR_RESTOS=${PARAR_RESTOS:-$ids}; say "  siguen en marcha: $PARAR_RESTOS"; return 2
+    local nombres; nombres=$(docker inspect -f '{{.Name}}' $ids 2>/dev/null | tr -d / | tr '\n' ' ')
+    PARAR_RESTOS="${PARAR_RESTOS}${nombres:-$ids}"; say "  siguen en marcha: $PARAR_RESTOS"; return 2
   fi
+  [ -z "$PARAR_RESTOS" ] || { say "  sigue: $PARAR_RESTOS"; return 2; }
   return 0
 }
 # La línea final de un fallo que para todo: dice si de verdad quedó parado.
@@ -392,6 +394,7 @@ comprobar_raiz_y_secretos() {
 #   4 aislamiento roto o sin puerta y NO se pudo parar todo (PARAR_RESTOS dice qué sigue)
 poner() {
   local id=$1 at=$2 ais rc
+  [ "$SERVICIO" = bob-feeder ] && { poner_feeder "$id" "$at"; return; }
   escribir "${CLAVE}_IMAGEN" "$id" "${CLAVE}_ATESTACION" "$at"
   compose up -d --no-build --pull never "$SERVICIO" >&2 || { say "  compose up falló"; return 1; }
   esperar_salud "$id" || return 1
@@ -403,4 +406,114 @@ poner() {
   [ "$rc" = 0 ] && return 0
   parar_todo || return 4
   return 3
+}
+
+# ============================================================================
+# EL FEEDER EN EL CRONTAB (Henry, 2026-11-29: opción (a), cada 15 minutos, desde el crontab de bzzzops).
+#
+# El feeder hace una pasada y sale (BOb-engine feeder/main.mjs: 0 completó, 1 falló un paso, 2 configuración). No es
+# un servicio que se queda en marcha, así que no se levanta con `up -d`: se corre con `docker compose run --rm`, una
+# vez aquí y después cada 15 minutos desde cron. La línea es UNA, con la marca al final, y deploy.sh la pone solo
+# después de una pasada con código 0. Mientras no se sabe si la pasada sale bien, no hay línea: poner_feeder la quita
+# antes de empezar, y parar_todo también.
+#
+# La línea solo llama a `docker compose run`. No lee app.env ni ningún secreto: los ficheros de secrets/ los monta el
+# demonio de docker en el contenedor, y el cliente de compose que corre bzzzops lee compose.yml, .env (imágenes y
+# configuración, sin secretos) y config/caja.env. Esa es la respuesta a la objeción de P5 del 19 nov a un temporizador
+# del host («un lector más de bob/app.env», BOb-engine docs/p5-application-layer.md).
+#
+# flock: el cron con -n (si la pasada anterior sigue, esta no empieza) y deploy.sh con -w (espera a que acabe hasta
+# BOB_ESPERA_SALUD segundos). El cerrojo y el registro van en la casa de bzzzops, que ya existe y es suya.
+# ============================================================================
+CRON_MARCA='# bob-feeder, de Bob-New deploy/caja'
+
+# Lo que el feeder necesita en la caja para quedar en el crontab. Solo `--feeder` lo pide.
+exigir_cron() {
+  local c
+  for c in flock getent runuser "$BOB_CRONTAB"; do command -v "$c" >/dev/null || no_empieza "falta $c (el feeder va en el crontab de $BOB_CRON_USUARIO)"; done
+  casa_de_cron >/dev/null || no_empieza "no encuentro la casa de $BOB_CRON_USUARIO, donde van el cerrojo y el registro del feeder"
+}
+
+# La casa de bzzzops, de /etc/passwd. Solo el banco la cambia (BOB_CRON_CASA). Va escrita tal cual en la línea de cron:
+# solo caracteres que ni sh ni cron leen de otra forma («%» es un salto de línea en un crontab).
+casa_de_cron() {
+  local c
+  if bob_banco && [ -n "${BOB_CRON_CASA:-}" ]; then c=$BOB_CRON_CASA
+  else c=$(getent passwd "$BOB_CRON_USUARIO" 2>/dev/null | cut -d: -f6); fi
+  [[ "$c" =~ ^/[A-Za-z0-9._/-]+$ ]] && [ -d "$c" ] || { say "  no encuentro la casa de $BOB_CRON_USUARIO («${c:-nada}»)"; return 1; }
+  printf '%s\n' "$c"
+}
+
+# La orden de una pasada, sin redirección. $1: lo que hace flock si el cerrojo está cogido (-n o «-w N»).
+orden_feeder() {
+  local casa; casa=$(casa_de_cron) || return 1
+  local r
+  for r in "$BOB_COMPOSE" "$BOB_ENV"; do
+    [[ "$r" =~ ^/[A-Za-z0-9._/-]+$ ]] || { say "  ruta que no va en una línea de cron: $r"; return 1; }
+  done
+  printf 'PATH=%s flock %s %s/.bob-feeder.lock docker compose -p %s -f %s --env-file %s --profile feeder run --rm -T --name bob-feeder bob-feeder' \
+    "$BOB_CRON_PATH" "$1" "$casa" "$BOB_PROYECTO" "$BOB_COMPOSE" "$BOB_ENV"
+}
+
+linea_cron() {
+  local o casa; o=$(orden_feeder -n) && casa=$(casa_de_cron) || return 1
+  printf '*/15 * * * * %s >> %s/bob-feeder.log 2>&1 %s\n' "$o" "$casa" "$CRON_MARCA"
+}
+
+# El crontab de bzzzops. «Está vacío» y «no pude leerlo» no son lo mismo: `crontab -l` sale con 1 en los dos casos, y
+# solo los separa lo que dice por stderr (como verify-deployment.sh de Bzzz).
+crontab_actual() {
+  local e rc; e=$(mktemp)
+  "$BOB_CRONTAB" -u "$BOB_CRON_USUARIO" -l 2>"$e"; rc=$?
+  if [ "$rc" != 0 ] && ! grep -qi 'no crontab for' "$e"; then
+    say "  no pude leer el crontab de $BOB_CRON_USUARIO: $(head -c 160 "$e")"; rm -f "$e"; return 1
+  fi
+  rm -f "$e"
+}
+
+# Escribe el crontab (stdin) y lo vuelve a leer: se mira el efecto, no que el comando saliera con 0.
+escribir_crontab() {
+  local nuevo; nuevo=$(cat)
+  printf '%s\n' "$nuevo" | "$BOB_CRONTAB" -u "$BOB_CRON_USUARIO" - >&2 || { say "  crontab - falló"; return 1; }
+  [ "$(crontab_actual)" = "$nuevo" ] || { say "  el crontab de $BOB_CRON_USUARIO no quedó como se escribió"; return 1; }
+}
+
+quitar_cron() {
+  local t; t=$(crontab_actual) || return 1
+  printf '%s\n' "$t" | grep -qF "$CRON_MARCA" || return 0
+  printf '%s\n' "$t" | grep -vF "$CRON_MARCA" | escribir_crontab
+}
+
+instalar_cron() {
+  local t l; t=$(crontab_actual) && l=$(linea_cron) || return 1
+  { [ -z "$t" ] || printf '%s\n' "$t" | grep -vF "$CRON_MARCA"; printf '%s\n' "$l"; } | escribir_crontab || return 1
+  say "  en el crontab de $BOB_CRON_USUARIO: $l"
+}
+
+# Lo corre como bzzzops y con el entorno de cron (env -i): si la pasada de aquí sale bien, la de cron también.
+como_cron() {
+  if [ "$(id -un)" = "$BOB_CRON_USUARIO" ]; then env -i HOME="$CASA_CRON" sh -c "$1"
+  else runuser -u "$BOB_CRON_USUARIO" -- env -i HOME="$CASA_CRON" sh -c "$1"; fi
+}
+
+# Pone una imagen (ya atestada) del feeder. Los códigos, los de poner.
+poner_feeder() {
+  local id=$1 at=$2 ais rc o
+  quitar_cron || return 1
+  CASA_CRON=$(casa_de_cron) && o=$(orden_feeder "-w $BOB_ESPERA_SALUD") || return 1
+  # Lo que cron necesita para interpolar el compose va en .env: cron no tiene el entorno de deploy.sh.
+  escribir "${CLAVE}_IMAGEN" "$id" "${CLAVE}_ATESTACION" "$at" \
+    BOB_VECINOS_TENANT "${BOB_VECINOS_TENANT:-}" BOB_FEEDER_DB_HOST "${BOB_FEEDER_DB_HOST:-}"
+  # El contenedor, creado y sin arrancar, pasa por el aislamiento (que mira también los parados), y después se borra:
+  # la pasada es `run --rm`, la misma definición del compose.
+  compose rm -fs "$SERVICIO" >&2 || true
+  compose create --no-build --pull never "$SERVICIO" >&2 || { say "  compose create falló"; return 1; }
+  ais=$("$BOB_AISLAMIENTO"); rc=$?
+  say "  aislamiento: $ais"
+  compose rm -f "$SERVICIO" >&2 || true
+  [ "$rc" = 0 ] || { parar_todo || return 4; return 3; }
+  say "  una pasada: $o"
+  como_cron "$o" >&2; rc=$?
+  [ "$rc" = 0 ] || { say "  $SERVICIO: la pasada salió con $rc (sin línea en el crontab)"; return 1; }
+  instalar_cron
 }

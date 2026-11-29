@@ -9,6 +9,7 @@
 # contra la imagen (que siga en el disco y que siga casando); la pone, levanta y comprueba la salud, la puerta por
 # Traefik y el aislamiento igual que deploy.sh. La que corría pasa a ser la anterior: correrlo dos veces vuelve
 # adonde estaba. Si lo que falla es la seguridad (aislamiento roto o sin la puerta delante), para todo lo de BOb.
+# Con --feeder, lo primero es quitar su línea del crontab de bzzzops; vuelve solo si la pasada de la anterior sale con 0.
 #
 # NO toca la base: las migraciones no se deshacen aquí. Tras una migración, esto pone la imagen vieja sobre el
 # esquema nuevo; si no casan, la vuelta atrás es del esquema `bob` (D77 77.14), y eso es otro procedimiento.
@@ -28,6 +29,7 @@ case "${1:-}" in
 esac
 componente "$COMP"
 for c in docker python3 curl; do command -v "$c" >/dev/null || no_empieza "falta $c"; done
+[ "$COMP" = feeder ] && exigir_cron
 [ -f "$BOB_ENV" ] || no_empieza "no está $BOB_ENV"
 [ -f "$BOB_RAIZ/secrets/app.env" ] || no_empieza "falta $BOB_RAIZ/secrets/app.env"
 comprobar_raiz_y_secretos
@@ -44,7 +46,8 @@ LINEA=$(atestar "$ANT_AT" "${ANT_CFG:-sin-config}"); RC=$?
 say "   atestación de la anterior: $LINEA"
 [ "$RC" = 0 ] || no_empieza "la imagen anterior no está atestada: $LINEA"
 
-ACT=$(docker inspect -f '{{.Image}}' "$SERVICIO" 2>/dev/null || leer "${CLAVE}_IMAGEN")
+if [ "$COMP" = feeder ]; then ACT=$(leer "${CLAVE}_IMAGEN")   # el feeder no deja contenedor (`run --rm`)
+else ACT=$(docker inspect -f '{{.Image}}' "$SERVICIO" 2>/dev/null || leer "${CLAVE}_IMAGEN"); fi
 ACT_AT=$(leer "${CLAVE}_ATESTACION")
 [ "$ACT" != "$ANT" ] || no_empieza "ya corre la imagen anterior ($ANT)"
 

@@ -17,7 +17,9 @@
 #   3. carga la imagen (docker load) y busca su referencia local: con overlay2 es la config; con el almacén de
 #      containerd, el digest al que apunta el index.json del tar. Esa referencia es la que corre y la que se guarda;
 #   4. guarda la imagen que corre como anterior, pone la nueva y levanta;
-#   5. comprueba: el contenedor sano, la puerta por Traefik (obligatoria para bob-web) y el aislamiento;
+#   5. comprueba: el contenedor sano, la puerta por Traefik (obligatoria para bob-web) y el aislamiento. El feeder
+#      no se queda en marcha: se crea, pasa el aislamiento, corre una pasada (`docker compose run --rm`, como bzzzops)
+#      que tiene que salir con 0 y solo entonces queda en el crontab de bzzzops, cada 15 minutos (lib.sh, poner_feeder);
 #   6. si la nueva no queda sana, vuelve a la anterior, con su atestación comprobada otra vez. Si lo que falla es
 #      la seguridad (aislamiento roto o Traefik sin la puerta delante), NO vuelve atrás: para todo lo de BOb.
 #   La vuelta atrás es solo de la imagen: si `resto` aplicó migraciones antes, la imagen vieja corre sobre el esquema
@@ -43,6 +45,7 @@ componente "$COMP"
 [ -f "$TAR" ] || no_empieza "falta --imagen <tar> (o no existe)"
 [ -f "$AT" ] && [ -f "$AT.sig" ] || no_empieza "falta --atestacion <fichero> con su .sig al lado"
 for c in docker python3 curl; do command -v "$c" >/dev/null || no_empieza "falta $c"; done
+[ "$COMP" = feeder ] && exigir_cron
 [ -f "$BOB_COMPOSE" ] || no_empieza "no está $BOB_COMPOSE"
 [ -f "$BOB_ENV" ] || no_empieza "no está $BOB_ENV (BOB_HOST y, después del primer deploy, las imágenes)"
 CAJA_ENV=$BOB_RAIZ/config/caja.env
@@ -85,7 +88,9 @@ cp "$AT" "$GUARDADA" && cp "$AT.sig" "$GUARDADA.sig" || no_empieza "no pude guar
 
 say "== 4. poner $ID"
 # Sin contenedor es la primera instalación; cualquier otro error de docker no se toma por eso.
-ANT_ID=$(docker inspect -f '{{.Image}}' "$SERVICIO" 2>"$P/err.inspect"); RC=$?
+# El feeder no deja contenedor (`run --rm`): la imagen que corre es la de .env.
+if [ "$COMP" = feeder ]; then ANT_ID=$(leer "${CLAVE}_IMAGEN"); RC=0
+else ANT_ID=$(docker inspect -f '{{.Image}}' "$SERVICIO" 2>"$P/err.inspect"); RC=$?; fi
 if [ "$RC" != 0 ]; then
   grep -qi 'no such' "$P/err.inspect" || no_empieza "docker inspect $SERVICIO falló: $(head -c 160 "$P/err.inspect")"
   ANT_ID=
