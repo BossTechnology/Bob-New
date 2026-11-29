@@ -32,8 +32,15 @@ test('an upsert updates every column outside the conflict target', () => {
   const s = q('threshold_configs')
     .upsert({ org_id: TENANT_A, metric_id: 'm', peak_windows: [{ a: 1 }] }, { onConflict: 'org_id,metric_id' })
     .select('id').compile()
-  assert.match(s.text, /ON CONFLICT \("org_id", "metric_id"\) DO UPDATE SET "peak_windows" = EXCLUDED\."peak_windows" RETURNING "id"$/)
+  // F-48: since Slice 5 a threshold is unique per metric AND scope, through an index
+  // on an expression. The old key (org_id, metric_id) no longer matches a constraint.
+  assert.match(s.text, /ON CONFLICT \("org_id", "metric_id", "scope_kind", \(coalesce\("scope_ref", ''\)\)\) DO UPDATE SET "peak_windows" = EXCLUDED\."peak_windows" RETURNING "id"$/)
   assert.equal(s.values[2], '[{"a":1}]', 'jsonb goes as JSON, not as a Postgres array')
+})
+
+test('other tables keep the conflict target they name', () => {
+  const s = q('notification_channels').upsert({ id: 'x', label: 'l' }, { onConflict: 'id' }).compile()
+  assert.match(s.text, /ON CONFLICT \("id"\) DO UPDATE/)
 })
 
 test('contains compiles to the array operator', () => {
@@ -65,14 +72,14 @@ test('an update or a delete with no filter is refused', () => {
 test('a threshold round-trips through bob as bob_app', { skip }, async () => {
   const t = bobTables(TENANT_A, pool!)
   const row = { org_id: TENANT_A, metric_id: METRIC, upper_bound: 5, lower_bound: null, peak_mode: 'off',
-    peak_windows: [{ from: '09:00', to: '11:00' }] }
+    peak_windows: [{ start: '09:00', end: '11:00' }] }
   const up = await t.from('threshold_configs').upsert(row, { onConflict: 'org_id,metric_id' })
     .select('id, metric_id, upper_bound, peak_windows').single()
   assert.equal(up.error, null)
   // numeric comes back as a JSON number, as PostgREST gives it to the
   // simulator outside the box (pg alone would give the string "5").
   assert.strictEqual(up.data.upper_bound, 5)
-  assert.deepEqual(up.data.peak_windows, [{ from: '09:00', to: '11:00' }])
+  assert.deepEqual(up.data.peak_windows, [{ start: '09:00', end: '11:00' }])
   const again = await t.from('threshold_configs').upsert({ ...row, upper_bound: 7 }, { onConflict: 'org_id,metric_id' })
     .select('id, upper_bound').single()
   assert.equal(again.data.id, up.data.id)
@@ -82,6 +89,25 @@ test('a threshold round-trips through bob as bob_app', { skip }, async () => {
 
   const got = await t.from('threshold_configs').select('id').eq('org_id', TENANT_A).eq('metric_id', METRIC).maybeSingle()
   assert.equal(got.data.id, up.data.id)
+})
+
+test('a scoped threshold of the same metric coexists, and the company upsert leaves it alone (F-48)', { skip }, async () => {
+  const t = bobTables(TENANT_A, pool!)
+  const company = { org_id: TENANT_A, metric_id: METRIC, upper_bound: 5, peak_mode: 'off', peak_windows: [] }
+  await t.from('threshold_configs').upsert(company, { onConflict: 'org_id,metric_id' })
+  const scoped = await t.from('threshold_configs')
+    .upsert({ ...company, upper_bound: 9, scope_kind: 'actor', scope_ref: 'user' }, { onConflict: 'org_id,metric_id' })
+    .select('id, scope_kind').single()
+  assert.equal(scoped.error, null)
+  const again = await t.from('threshold_configs').upsert({ ...company, upper_bound: 6 }, { onConflict: 'org_id,metric_id' })
+    .select('id, scope_kind, upper_bound').single()
+  assert.equal(again.error, null)
+  assert.equal(again.data.scope_kind, 'company')
+  assert.notEqual(again.data.id, scoped.data.id)
+  const all = await t.from('threshold_configs').select('scope_kind, upper_bound').eq('metric_id', METRIC).order('scope_kind')
+  assert.deepEqual(all.data.map((r: { scope_kind: string; upper_bound: number }) => [r.scope_kind, r.upper_bound]), [['actor', 9], ['company', 6]])
+  // The other tests read this metric as one row.
+  await t.from('threshold_configs').delete().eq('metric_id', METRIC)
 })
 
 test('the claim scopes writes and reads: tenant B neither sees nor touches A', { skip }, async () => {
