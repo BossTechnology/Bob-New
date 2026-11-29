@@ -4,7 +4,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  blendPartialText, failureCells, parseWeight, sourceView, weightLine, PANEL_COLUMNS, ROLLUP_COLUMNS,
+  blendPartialText, failureCells, parseWeight, sourceView, weightLine, weightRefusal, PANEL_COLUMNS, ROLLUP_COLUMNS,
   type SentimentCounts, type SourceRow,
 } from './sentiment.ts'
 
@@ -107,6 +107,30 @@ test('the weight form: blank is NULL (no blend), 0 is a weight, a comma is a dec
   assert.equal(parseWeight({}).ok, false)
   // the range is the base's CHECK: the form does not repeat it
   assert.deepEqual(parseWeight({ weight: '1.5' }), { ok: true, value: 1.5 })
+})
+
+test('the weight form: a value that is not a number says so; a missing one says it is missing', () => {
+  for (const weight of [true, false, {}, [], { x: 1 }]) {
+    assert.deepEqual(parseWeight({ weight }), { ok: false, error: 'El peso tiene que ser un número.' }, JSON.stringify(weight))
+  }
+  assert.deepEqual(parseWeight({}), { ok: false, error: 'Falta el peso.' })
+})
+
+test('the weight form: a thousands separator is refused, not read as a decimal', () => {
+  for (const t of ['1,000', '12,500', '1,000,000', '-1,000']) assert.equal(parseWeight({ weight: t }).ok, false, t)
+  assert.deepEqual(parseWeight({ weight: '0,250' }), { ok: true, value: 0.25 })
+  assert.deepEqual(parseWeight({ weight: '1,5' }), { ok: true, value: 1.5 })
+  assert.deepEqual(parseWeight({ weight: '1.000' }), { ok: true, value: 1 })
+})
+
+test('the base\'s refusal of the range is said in plain words, without the constraint\'s name', () => {
+  const pgErr = Object.assign(new Error('new row for relation "sentiment_config" violates check constraint "sentiment_config_mechanical_weight_check"'),
+    { code: '23514', constraint: 'sentiment_config_mechanical_weight_check' })
+  assert.deepEqual(weightRefusal(pgErr), { status: 422, error: 'El peso tiene que estar entre 0 y 1, o en blanco.' })
+  // any other refusal is not this one
+  assert.equal(weightRefusal(Object.assign(new Error('x'), { code: '23514', constraint: 'threshold_configs_cooldown_floor' })), null)
+  assert.equal(weightRefusal(new Error('boom')), null)
+  assert.equal(weightRefusal(null), null)
 })
 
 test('the weight line: NULL says the sources are shown apart; 0 is all ORGA, not «no weight»', () => {

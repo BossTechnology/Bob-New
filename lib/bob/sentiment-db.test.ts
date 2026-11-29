@@ -14,8 +14,7 @@ import pg from 'pg'
 import { rollbackPool, type RollbackPool } from './rollback-pool.ts'
 import { asBobApp } from './db.ts'
 import { hasSentimentPanel, readSentimentScreen, saveSentimentWeight } from './sentiment-db.ts'
-import { PANEL_COLUMNS, ROLLUP_COLUMNS, type PanelRow } from './sentiment.ts'
-import { dbRefusal } from './thresholds.ts'
+import { PANEL_COLUMNS, ROLLUP_COLUMNS, weightRefusal, type PanelRow } from './sentiment.ts'
 
 const URL = process.env.BOB_TEST_DATABASE_URL
 const A = 'aaaaaaaa-0000-4000-8000-000000000001'
@@ -37,8 +36,12 @@ await probe?.end()
 
 const live = () => (!URL ? 'BOB_TEST_DATABASE_URL not set' : !present ? 'the database has no Slice 4' : false)
 
-test('the database has Slice 4 when CI says it must', { skip: !URL ? 'BOB_TEST_DATABASE_URL not set' : false }, () => {
-  if (process.env.BOB_REQUIRE_SLICE4 === '1') assert.equal(present, true, 'BOB_REQUIRE_SLICE4=1 but the database has no Slice 4')
+// With BOB_REQUIRE_SLICE4=1 a missing database is a failure too, not a skip.
+const required = process.env.BOB_REQUIRE_SLICE4 === '1'
+test('the database has Slice 4 when CI says it must', { skip: !URL && !required ? 'BOB_TEST_DATABASE_URL not set' : false }, () => {
+  if (!required) return
+  assert.ok(URL, 'BOB_REQUIRE_SLICE4=1 but BOB_TEST_DATABASE_URL is not set')
+  assert.equal(present, true, 'BOB_REQUIRE_SLICE4=1 but the database has no Slice 4')
 })
 
 let rb: RollbackPool
@@ -178,14 +181,12 @@ test('weight 0 is a weight (all ORGA); NULL is no blend at all', { skip: live() 
   assert.deepEqual(s.panel.filter((r) => r.source === 'blended'), [])
 })
 
-test('a weight out of range is refused by the base, and the screen gets its message (422)', { skip: live() }, async () => {
+test('a weight out of range is refused by the base, and the screen says so in plain words (422)', { skip: live() }, async () => {
   for (const w of [1.5, -0.1]) {
     let err: unknown
     try { await saveSentimentWeight(A, w, rb.pool) } catch (e) { err = e }
     assert.ok(err, `${w} was accepted`)
-    const r = dbRefusal(err)
-    assert.equal(r?.status, 422, String(err))
-    assert.match(r!.error, /sentiment_config/)
+    assert.deepEqual(weightRefusal(err), { status: 422, error: 'El peso tiene que estar entre 0 y 1, o en blanco.' }, String(err))
   }
   assert.strictEqual((await screen()).weight, null)
 })

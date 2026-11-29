@@ -184,17 +184,33 @@ export function failureCells(f: Failures, a: Audience): FailureCell[] {
 
 export type ParsedWeight = { ok: true; value: number | null } | { ok: false; error: string }
 
-// Types only. Whether 1.5 is allowed is the base's CHECK.
+// Types only. Whether 1.5 is allowed is the base's CHECK. A comma is a
+// decimal point («0,25»), but a group of three digits after it is a thousands
+// separator («1,000»), which is refused rather than read as 1.
+const NOT_A_NUMBER = 'El peso tiene que ser un número.'
+const THOUSANDS = /^-?[1-9]\d{0,2}(?:,\d{3})+$/
+
 export function parseWeight(body: unknown): ParsedWeight {
-  const w = body && typeof body === 'object' ? (body as { weight?: unknown }).weight : undefined
+  if (!body || typeof body !== 'object' || !('weight' in body)) return { ok: false, error: 'Falta el peso.' }
+  const w = (body as { weight: unknown }).weight
   if (w === null) return { ok: true, value: null }
-  if (typeof w === 'number') return Number.isFinite(w) ? { ok: true, value: w } : { ok: false, error: 'El peso tiene que ser un número.' }
-  if (typeof w !== 'string') return { ok: false, error: 'Falta el peso.' }
-  const t = w.trim().replace(',', '.')
-  if (t === '') return { ok: true, value: null }
-  const n = Number(t)
-  if (!Number.isFinite(n) || !/^-?\d*\.?\d+$/.test(t)) return { ok: false, error: 'El peso tiene que ser un número entre 0 y 1, o en blanco para no mezclar.' }
-  return { ok: true, value: n }
+  if (typeof w === 'number') return Number.isFinite(w) ? { ok: true, value: w } : { ok: false, error: NOT_A_NUMBER }
+  if (typeof w !== 'string') return { ok: false, error: NOT_A_NUMBER }
+  const raw = w.trim()
+  if (raw === '') return { ok: true, value: null }
+  if (THOUSANDS.test(raw)) return { ok: false, error: 'El peso tiene que ser un número entre 0 y 1 (con coma o punto decimal), o en blanco para no mezclar.' }
+  const t = raw.replace(',', '.')
+  if (!/^-?\d*\.?\d+$/.test(t)) return { ok: false, error: 'El peso tiene que ser un número entre 0 y 1, o en blanco para no mezclar.' }
+  return { ok: true, value: Number(t) }
+}
+
+// The base's CHECK on the weight, said without the names of the table and the
+// constraint. Any other refusal is not this one (null), and goes on to
+// dbRefusal as for the thresholds.
+const WEIGHT_CHECK = 'sentiment_config_mechanical_weight_check'
+export function weightRefusal(e: unknown): { status: 422; error: string } | null {
+  const constraint = e && typeof e === 'object' && 'constraint' in e ? (e as { constraint: unknown }).constraint : undefined
+  return constraint === WEIGHT_CHECK ? { status: 422, error: 'El peso tiene que estar entre 0 y 1, o en blanco.' } : null
 }
 
 const pct = (x: number) => `${Math.round(x * 100)} %`
