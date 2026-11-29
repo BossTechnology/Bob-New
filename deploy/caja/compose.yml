@@ -92,9 +92,9 @@ services:
   # EL FEEDER (D77 77.3). Al lado de la app, solo en la red de la vecina: escribe
   # en `bob` como bob_feeder y lee de BzzzBX por bzzz-vecinos con mTLS. Sin
   # etiquetas de Traefik y sin bzzz-edge.
-  # NO ARRANCA TODAVÍA (va después de v1): el adaptador (tarea 3.7 de BOb-engine),
-  # las vistas de bzzz-vecinos para BOb (P-F1) y el guion que construye y firma su
-  # imagen (P-H8) no existen. Por eso va en el perfil `feeder`.
+  # NO ARRANCA EN v1: va en el perfil `feeder` y `deploy.sh --feeder` lo pone a mano. El adaptador (tarea 3.7) y la
+  # lectura de la contraseña por fichero están fusionados en BOb-engine (#77 y #78) y el CI fija el feeder en el
+  # commit b7e2358 (BOB_FEEDER_ENGINE_REF). Faltan las vistas de bzzz-vecinos para BOb (P-F1) y su imagen en una caja.
   # Los nombres de las variables los fija el adaptador: son las que lee `feeder/main.mjs` de BOb-engine, y
   # lib/bob/caja-feeder-vars.test.ts las compara con ese fichero. Los secretos van como RUTA a un fichero montado
   # (P5 §3.4), nunca como valor. BOB_VECINOS_TENANT sale de config/caja.env: lo lee `deploy.sh --feeder`
