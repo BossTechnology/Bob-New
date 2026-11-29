@@ -1,7 +1,7 @@
 // The variables the box's compose gives bob-feeder against the ones the feeder reads (BOb-engine feeder/main.mjs).
 //
 // Nothing here lists the variables by hand. The required ones are found in main.mjs: whatever it asks of the
-// environment with need('X') or file('X'), and the «X (or Y) is not set» it throws for the database. What the
+// environment with need('X') or file('X'), and the `if (!env.X) throw` guards. What the
 // compose gives is what `docker compose config` resolves. A required variable the compose does not give fails;
 // so does one the compose gives and the feeder never reads (the old BOB_VECINOS_CERT / _CLAVE / _CA and
 // BOB_SECRETS_FILE did exactly that: the feeder exited with code 2 on the box); so does a *_FILE that is not the
@@ -25,17 +25,15 @@ const skip = !process.env.CI && (!hasDocker ? 'docker compose is not available h
 
 // Required by the feeder and not given by the compose yet, each with why. The test fails when one of these
 // starts being given (take it off the list) and when a new required variable is missing and is not listed.
-export const PENDING: Record<string, string> = {
-  BOB_FEEDER_DB_URL_FILE: 'the feeder wants a file holding the whole URL, password included, and comprobar-aislamiento.sh '
-    + 'refuses a mounted file with one; waits for BOb-engine to read the password like BOB_APP_CLAVE, or another decision',
-}
+// Empty since the feeder reads its database login the box's way (BOb-engine#76).
+export const PENDING: Record<string, string> = {}
 
 export function feederReads(source: string): { required: Set<string>; optional: Set<string> } {
   const required = new Set<string>()
   const optional = new Set<string>()
   for (const m of source.matchAll(/\b(?:need|file)\('([A-Z][A-Z0-9_]*)'\)/g)) required.add(m[1])
-  // «NAME (or OTHER) is not set»: one of the two is required; the one the feeder prefers is the first.
-  for (const m of source.matchAll(/'([A-Z][A-Z0-9_]*) \(or ([A-Z][A-Z0-9_]*)\) is not set/g)) required.add(m[1])
+  // `if (!env.X) throw …` and `if (!env.X) { throw …`: unset is a ConfigError, so it is required.
+  for (const m of source.matchAll(/\bif \(!env\.([A-Z][A-Z0-9_]*)\)\s*(?:\{\s*)?throw/g)) required.add(m[1])
   for (const m of source.matchAll(/\benv\.([A-Z][A-Z0-9_]*)/g)) optional.add(m[1])
   for (const m of source.matchAll(/\bint\(env, '([A-Z][A-Z0-9_]*)'/g)) optional.add(m[1])
   return { required, optional }
@@ -76,7 +74,7 @@ test('the compose gives the feeder what main.mjs requires, and nothing it does n
 
 test('the checker itself: it sees a missing, an unread and an unmounted variable', () => {
   const src = `need('A_URL'); file('A_CA_FILE'); file('A_KEY_FILE'); need('A_TENANT'); env.A_OPT
-    throw new ConfigError('A_DB_FILE (or A_DB) is not set')`
+    if (!env.A_DB_FILE) { throw new ConfigError('x') }`
   const ok: Svc = { environment: { A_URL: 'x', A_CA_FILE: '/m/ca', A_KEY_FILE: '/m/k', A_TENANT: '', A_OPT: '1' }, volumes: [{ target: '/m/ca' }, { target: '/m/k' }] }
   assert.deepEqual(problems(src, ok, { A_DB_FILE: 'later' }), [])
   const bad = problems(src, { environment: { A_URL: 'x', A_CA: '/m/ca', A_KEY_FILE: '/elsewhere', A_TENANT: '' }, volumes: [{ target: '/m/k' }] }, { A_DB_FILE: 'later' })

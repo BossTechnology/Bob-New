@@ -99,9 +99,10 @@ services:
   # lib/bob/caja-feeder-vars.test.ts las compara con ese fichero. Los secretos van como RUTA a un fichero montado
   # (P5 §3.4), nunca como valor. BOB_VECINOS_TENANT sale de config/caja.env: lo lee `deploy.sh --feeder`
   # (tenant_del_feeder, lib.sh) y lo pasa aquí; sin él el feeder sale con código 2.
-  # PENDIENTE: BOB_FEEDER_DB_URL_FILE. El feeder quiere un fichero con la URL entera (con la contraseña) y el chequeo
-  # de aislamiento rechaza un fichero montado así; hasta que BOb-engine lea la contraseña como BOB_APP_CLAVE (o se
-  # decida otra cosa) el feeder no llega a la base. Está nombrado en el guard como pendiente.
+  # La base: el feeder lee la contraseña (BOB_FEEDER_CLAVE) del feeder.env montado, que el chequeo de aislamiento
+  # acepta como el login propio de este contenedor, y arma la conexión con host, puerto, base y usuario (BOb-engine#76).
+  # El host sale de BOB_DB_HOST de config/caja.env, igual que el tenant. Puerto, base y usuario, los del feeder:
+  # 5432, postgres, bob_feeder.
   bob-feeder:
     <<: *endurecido
     profiles: [feeder]
@@ -116,6 +117,8 @@ services:
       BOB_VECINOS_KEY_FILE: /run/secrets/bob/vecinos.key
       BOB_VECINOS_CA_FILE: /run/secrets/bob/vecinos-ca.crt
       BOB_VECINOS_TENANT: "${BOB_VECINOS_TENANT:-}"
+      BOB_FEEDER_ENV_FILE: /run/secrets/bob/feeder.env
+      BOB_FEEDER_DB_HOST: "${BOB_FEEDER_DB_HOST:-}"
     volumes:
       - ${BOB_RAIZ:-/opt/bob}/secrets/feeder.env:/run/secrets/bob/feeder.env:ro
       # Los tres que deja `cert-vecina.sh --emitir bob` de Bzzz en secrets/vecinos/, sueltos: el directorio no se

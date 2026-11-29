@@ -41,7 +41,7 @@ exigir_secretos() {
   done
 }
 
-# El tenant propio de la caja, de config/caja.env: BOB_VECINOS_TENANT. El feeder no arranca sin él (sale con código 2)
+# El tenant propio de la caja (BOB_VECINOS_TENANT) y el host de la base (BOB_DB_HOST), de config/caja.env. El feeder no arranca sin él (sale con código 2)
 # y es lo que deja fuera de las proyecciones el evento de otro tenant. Solo `--feeder` lo llama: bob-web no lo usa. Se
 # exporta para que lo tome la interpolación del compose; con «:-» en el compose, parar o leer el compose sin él no falla.
 tenant_del_feeder() {
@@ -49,6 +49,11 @@ tenant_del_feeder() {
   [[ "$t" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$ ]] \
     || no_empieza "falta BOB_VECINOS_TENANT en $BOB_RAIZ/config/caja.env (el bzzz.tenant de esta caja, letras, cifras, «.», «_» o «-»)"
   export BOB_VECINOS_TENANT=$t
+  # El host de la base del feeder es el de bob-web: BOB_DB_HOST de la misma caja.env (BOb-engine#76).
+  local h; h=$(clave_de BOB_DB_HOST "$BOB_RAIZ/config/caja.env")
+  [[ "$h" =~ ^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$ ]] \
+    || no_empieza "falta BOB_DB_HOST en $BOB_RAIZ/config/caja.env (el host de la base, el mismo que usa bob-web)"
+  export BOB_FEEDER_DB_HOST=$h
 }
 
 compose() { docker compose -p "$BOB_PROYECTO" -f "$BOB_COMPOSE" --env-file "$BOB_ENV" "${PERFIL[@]}" "$@"; }

@@ -185,7 +185,7 @@ test('--feeder refuses without a usable BOB_VECINOS_TENANT in caja.env, and expo
   try {
     const dir = join(b.raiz, '..')
     const run = () => {
-      const r = spawnSync('bash', ['-c', '. "$1/lib.sh" && componente feeder && tenant_del_feeder && echo "tenant:$BOB_VECINOS_TENANT"', '_', CAJA], {
+      const r = spawnSync('bash', ['-c', '. "$1/lib.sh" && componente feeder && tenant_del_feeder && echo "tenant:$BOB_VECINOS_TENANT host:$BOB_FEEDER_DB_HOST"', '_', CAJA], {
         env: { PATH: process.env.PATH ?? '', BOB_BANCO: '1', BOB_BANCO_MARCA: join(dir, 'marca'), BOB_RAIZ: b.raiz } as unknown as NodeJS.ProcessEnv,
         encoding: 'utf8',
       })
@@ -198,8 +198,10 @@ test('--feeder refuses without a usable BOB_VECINOS_TENANT in caja.env, and expo
     writeFileSync(join(b.raiz, 'config', 'caja.env'), 'BOB_VECINOS_TENANT=a b;x\n')
     expectRefused(run(), /falta BOB_VECINOS_TENANT/, 'a value with a space and a semicolon')
     writeFileSync(join(b.raiz, 'config', 'caja.env'), 'BOB_ORG_ID=x\nBOB_VECINOS_TENANT=febor\n')
+    expectRefused(run(), /falta BOB_DB_HOST/, 'caja.env without the database host')
+    writeFileSync(join(b.raiz, 'config', 'caja.env'), 'BOB_ORG_ID=x\nBOB_VECINOS_TENANT=febor\nBOB_DB_HOST=bzzz-supabase-db\n')
     const ok = run()
     assert.equal(ok.rc, 0, ok.out)
-    assert.match(ok.out, /tenant:febor$/)
+    assert.match(ok.out, /tenant:febor host:bzzz-supabase-db$/)
   } finally { b.done() }
 })
