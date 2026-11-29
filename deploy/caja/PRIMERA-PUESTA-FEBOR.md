@@ -65,7 +65,7 @@ nada comprueba en la base de datos que de verdad no hay BOb. Si `cadena` falla a
 | Bzzz | — | la llave pública de imagen en `config/bob/firmantes_imagen` **[llave-img]** | en `main` (`188f2ee`); medido el 26 nov: `deploy.sh` dijo «firmada por henry» en lab-02 y model-01 |
 | Bzzz | BossTechnology/bzzz#467 | `bob.conf` declara los dos `EXECUTE` de `bob_app` fuera de `bob` (sin esto B6 se niega con dos hallazgos de V14) | en `main` (`f1fa719`) |
 | Bzzz | BossTechnology/bzzz#468 | D78: `bob-web` en `bzzz-edge` y en la lista de lo que sale (sin esto B13 falla en §7, «salen sin estar en ella: bob-web») | en `main` (`2cebc7d`) |
-| Bzzz | BossTechnology/bzzz#469 | §15 compara ids enteros: lo de `config/caja/fuera-del-repo.txt` deja de salir como vecina (el latido de lab-02, V4) | **abierto**: mientras no entre, B13 en lab-02 da 1 fallo (V4 y V5 del latido) y es el único que se acepta |
+| Bzzz | BossTechnology/bzzz#469 | §15 compara ids enteros: lo de `config/caja/fuera-del-repo.txt` deja de salir como vecina (el latido de lab-02, V4) | en `main` (`d5c5c66`), dentro de `70e5873` |
 | Bob-New | #55, #37 | el paquete de `/opt/bob`; las pantallas del Slice 3 | en `main` |
 | Bob-New | BossTechnology/Bob-New#56 | `deploy.sh` ya no migra; los chequeos de secretos descubren por patrón | en `main` |
 | BOb-engine | #48, #52 | O-3 firmado (`cadena` y `resto`); el texto de P5 por D77 | en `main` |
@@ -375,12 +375,21 @@ uname -r; cd /opt/bzzz && scripts/verify-deployment.sh
 Lo esperado: el kernel nuevo y 0 fallos. Si `verify-deployment.sh` falla, se arregla la caja antes de B1: el ensayo
 no empieza sobre una caja rota.
 
-### B1. Bzzz a `main`, con `generar-secretos.sh` primero (H2)
+### B1. Bzzz a `70e5873`, con `generar-secretos.sh` primero (H2)
 
-Enviar el árbol de `main` de Bzzz como siempre (`docs/OPERACION_actualizar.md`, la lista blanca de `lista-de-envio.sh`),
+**Febor recibe Bzzz `70e5873`, no la punta de `main`** (Henry, 28 nov). Es el merge de Bzzz#470 del 26 nov, el Bzzz con
+el que se ensayó la puesta en model-01. La punta de `main` (`26c32c9`) se probó en model-01 el 28 nov y no sirve todavía:
+- `actualizar.sh --plan` da 4 rutas `desconocido`: `.gitattributes` y tres del extractor de Twilio;
+- arrastra la migración `011` de ClickHouse y un cambio del broker de Kafka que deja la actualización incompleta sin un
+  paso a mano.
+
+Lo de después de `70e5873` (Bzzz#462, #500, #501…) va a Febor en otra ventana, con su propio ensayo.
+
+Enviar el árbol de Bzzz en `70e5873` como siempre (`docs/OPERACION_actualizar.md`, la lista blanca de `lista-de-envio.sh`),
 **a una carpeta nueva con el SHA**, no a `nuevo/`: esa carpeta ya existe en las cajas con un árbol viejo dentro y
 `rsync` no borra nada, así que lo viejo se mezclaría con lo nuevo. `<árbol>` es
-`/data/bzzz/misc/actualizaciones/main-<sha7>`, y es la ruta de todo B1. Desde el checkout de Bzzz en `main`:
+`/data/bzzz/misc/actualizaciones/main-70e5873`, y es la ruta de todo B1. Desde un checkout de Bzzz en ese commit
+(`git checkout 70e5873`; `git rev-parse HEAD` tiene que empezar por `70e5873`):
 
 ```bash
 git ls-files | scripts/lista-de-envio.sh > /tmp/bzzz-envio.txt
@@ -400,8 +409,9 @@ que ya existe:
 sudo bash <árbol>/scripts/generar-secretos.sh
 ```
 
-**Después, la llave de la puerta.** El `chown -R` de `generar-secretos.sh` deja `puerta.clave` de root, y `bzzz-puerta`
-entra en bucle con «no puedo leer la clave… Permission denied» (lab-02 y model-01, 26 nov). Mirarlo siempre:
+**Después, la llave de la puerta.** El `chown -R` de `generar-secretos.sh` deja `puerta.clave` con otro dueño: de root
+en lab-02 y model-01 el 26 nov, de `bzzzops` en model-01 el 28 nov. Con otro dueño, `bzzz-puerta` entra en bucle con
+«no puedo leer la clave… Permission denied». Mirarlo siempre:
 
 ```bash
 sudo stat -c '%U %a' /opt/bzzz/secrets/puerta.clave
