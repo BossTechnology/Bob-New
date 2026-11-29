@@ -47,7 +47,7 @@ export const VIEWER_WORD = {
   pending: 'Pendiente',
 } as const
 const VIEWER_NONE = 'No hay registros en este periodo.'
-const VIEWER_PROVISIONAL = 'Cifra provisional: el periodo aún no cierra.'
+export const VIEWER_PROVISIONAL ='Cifra provisional: el periodo aún no cierra.'
 
 export function paintCell(cell: Cell, a: Audience, f: CellFormat = {}): Paint {
   const unit = f.unit ?? ''

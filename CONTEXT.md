@@ -15,6 +15,12 @@ Términos del proyecto y su significado exacto. Úsalos en código, commits, doc
 | Modo caja | La app corriendo como BOb v1 dentro de una caja: lee `bob` como `bob_app`, sesión contra el GoTrue de la caja, sin service role ni PostgREST | `BOB_CAJA=1`, `lib/bob/runtime.ts` |
 | Superficie de la caja | La lista de rutas que el modo caja sirve; lo que no está en ella responde 404 | `lib/bob/surface.ts` |
 | Sin proyección | Cifra de la demo que ninguna de las ocho proyecciones lleva (Disponibles, Calidad de respuesta, Sesiones, NPS). No es «sin fila» | `lib/bob/screens.ts`, `lib/bob/matrix.ts` |
+| Detalle por actor | Segundo nivel del drill-down (Slice 7): canal → actor → bucket. Cada celda por actor la resuelve `bob_actor_cell_state`; el total de un actor es la suma de sus buckets observados, y sin ninguno no hay total | `lib/bob/drilldown.ts`, `app/bob/drilldown` |
+| Cero derivado | Un 0 que la base deriva al leer, nunca lo escribe nadie: un humano de turno, con habilidad en el canal, sin fila, bajo un bucket del canal observado desde una fila (`liveness_source = 'shift'`) | `lib/bob/drilldown.ts` |
+| Fuera de turno | Estado de un humano sin fila que no estaba de turno en ese bucket. No es cero ni «no observado» | `lib/bob/drilldown.ts` |
+| No atribuido | Lo que la celda del canal cuenta y ningún actor reclama (`bob_actor_unattributed`). Se muestra con su cifra; si los actores suman de más sale negativo, sin recortar | `lib/bob/drilldown.ts` |
+| Reconstruido | Un bucket sellado cuya fila se volvió a escribir pasado su plazo más un ciclo del alimentador (D-33, Q1 a). Sigue `observed`; solo lleva un marcador | `lib/bob/drilldown.ts` |
+| Unvouched | Un bucket con cifras en un canal que declara la capacidad `coverage_records` y sin registro de cobertura que lo respalde (D-33, Q2 a). Sigue `observed`; solo lleva un marcador | `lib/bob/drilldown.ts` |
 
 ## Fuera de alcance
 Lo que este proyecto explícitamente NO hace.

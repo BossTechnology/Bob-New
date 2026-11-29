@@ -18,6 +18,11 @@ env:
   # Bump it by hand when the contract moves. BOb-engine main with #59 and #60
   # merged (bob.claim_viewer_seat, «Alta sola, como viewer», the email in lower case).
   BOB_ENGINE_REF: 00f79b7a1d85f69a3c8a1770897da9d27bf3f3d2
+  # The BOb-engine commit with Slice 7 (the drill-downs): the merge of #70 on
+  # main. Only the drill-down job reads it. The job above stays on the commit
+  # before Slice 5, because the thresholds write (onConflict org_id,metric_id)
+  # does not fit Slice 5's scoped unique key yet.
+  BOB_ENGINE_REF_SLICE7: 9e5db68756eaa6b2c0b271e3874bdd9eb7e22a3d
   # Same CLI version as BOb-engine's own CI.
   SUPABASE_CLI_VERSION: 2.120.0
   # El commit de BOb-engine de cuyo feeder/main.mjs lee lib/bob/caja-feeder-vars.test.ts las variables del feeder.
@@ -115,3 +120,46 @@ jobs:
           BOB_REQUIRE_SLICE3: '1'
           BOB_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
         run: npm test
+
+  live-slice7:
+    name: Slice 7 drill-downs as bob_app (live tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          repository: BossTechnology/BOb-engine
+          ref: ${{ env.BOB_ENGINE_REF_SLICE7 }}
+          path: engine
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: engine/package.json
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: supabase/setup-cli@afb1b15109756ea5cf9d8985a359d9095235ca2b # v2.1.2
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - run: npm ci
+      - name: Install BOb-engine's test helpers
+        working-directory: engine
+        run: pnpm install --frozen-lockfile
+      - name: Start BOb-engine's stack and apply its migrations
+        working-directory: engine
+        run: |
+          supabase start
+          supabase db reset --no-seed
+      - name: Load the two-tenant fixture and run the reference feeder
+        env:
+          BOB_ENGINE_DIR: engine
+          SUPABASE_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: node scripts/ci/load-bob-world.mjs
+      - name: The drill-downs, and the Slice 3 readers against the same schema
+        env:
+          BOB_REQUIRE_LIVE: '1'
+          # The pinned engine has Slices 3 and 7: a missing function fails, it does not skip.
+          BOB_REQUIRE_SLICE3: '1'
+          BOB_REQUIRE_SLICE7: '1'
+          BOB_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: node --test --experimental-strip-types lib/bob/drilldown-live.test.ts lib/bob/projection-reader.test.ts

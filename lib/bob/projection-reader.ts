@@ -132,11 +132,11 @@ export type PerformanceRead = {
   cells: CellState[] | null
 }
 
-type Query = { from?: string; to?: string; channel?: string; range?: string; tz?: string }
-type Scope = { channels: Channel[]; selected: Channel[]; window: Window; watermark: Date | null }
+export type Query = { from?: string; to?: string; channel?: string; range?: string; tz?: string }
+export type Scope = { channels: Channel[]; selected: Channel[]; window: Window; watermark: Date | null }
 
 // Channels, the selection and the window, shared by the three screens.
-async function readScope(db: PoolClient, q: Query): Promise<Scope> {
+export async function readScope(db: PoolClient, q: Query): Promise<Scope> {
   const channels = await readChannels(db)
   const selected = q.channel ? channels.filter((c) => c.id === q.channel) : channels
   // An unknown id is not an empty selection: with nothing selected every row
