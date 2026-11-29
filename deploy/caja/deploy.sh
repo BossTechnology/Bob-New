@@ -114,6 +114,7 @@ say "== 5. comprobar"
 poner "$REF" "$GUARDADA"; RC=$?
 case "$RC" in
   0) echo "desplegada: $ID ($SERVICIO)"; exit 0 ;;
+  5) echo "fallo: $MOTIVO_CERROJO; no se tocó nada de lo que corre: ni la imagen del feeder ni el crontab (no se vuelve a la anterior)"; exit 1 ;;
   3) echo "fallo: $ID no es segura (aislamiento roto o sin la puerta delante); todo lo de BOb queda parado"; exit 1 ;;
   4) echo "fallo: $ID no es segura (aislamiento roto o sin la puerta delante) y NO se pudo parar todo lo de BOb (siguen: $PARAR_RESTOS): pararlo a mano"; exit 1 ;;
 esac

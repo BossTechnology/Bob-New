@@ -64,6 +64,9 @@ escribir "${CLAVE}_IMAGEN_ANTERIOR" "$ACT" "${CLAVE}_ATESTACION_ANTERIOR" "$ACT_
 poner "$ANT" "$ANT_AT"; RC=$?
 case "$RC" in
   0) echo "vuelta-atras: corre $ANT ($SERVICIO)"; exit 0 ;;
+  5) echo "fallo: $MOTIVO_CERROJO; no se tocó nada de lo que corre: sigue $ACT, y el feeder fuera del crontab"
+     # La anterior sigue siendo la anterior: rollback.sh otra vez la vuelve a probar.
+     escribir "${CLAVE}_IMAGEN_ANTERIOR" "$ANT" "${CLAVE}_ATESTACION_ANTERIOR" "$ANT_AT"; exit 1 ;;
   3) echo "fallo: $ANT no es segura (aislamiento roto o sin la puerta delante); todo lo de BOb queda parado"; exit 1 ;;
   4) echo "fallo: $ANT no es segura (aislamiento roto o sin la puerta delante) y NO se pudo parar todo lo de BOb (siguen: $PARAR_RESTOS): pararlo a mano"; exit 1 ;;
 esac

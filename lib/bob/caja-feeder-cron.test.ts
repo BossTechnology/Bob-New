@@ -52,11 +52,12 @@ exit 0
     writeFileSync(join(falso, 'bin', 'timeout'), `#!/usr/bin/env bash
 [ "$1" = -k ] && shift 2
 s=$1; shift
+m=$(mktemp -u)
 "$@" & p=$!
 ( i=0; while kill -0 $p 2>/dev/null && [ $i -lt $((s * 10)) ]; do sleep 0.1; i=$((i + 1)); done
-  kill -9 $p 2>/dev/null ) </dev/null >/dev/null 2>&1 &
+  kill -0 $p 2>/dev/null && : > "$m" && kill -9 $p 2>/dev/null ) </dev/null >/dev/null 2>&1 &
 wait $p; rc=$?
-[ $rc = 137 ] && exit 124; exit $rc
+[ -f "$m" ] && { rm -f "$m"; exit 124; }; exit $rc
 `)
     chmodSync(join(falso, 'bin', 'timeout'), 0o755)
   }
@@ -76,17 +77,20 @@ esac
   writeFileSync(join(falso, 'aislamiento'), '#!/usr/bin/env bash\necho "aislada: falso"; exit "${AIS_RC:-0}"\n')
   chmodSync(join(falso, 'aislamiento'), 0o755)
 
+  // An extra value of '__no__' removes that variable: the box's own value, from fijos.sh.
   const run = (script: string, extra: Record<string, string> = {}): Run => {
+    const env: Record<string, string> = {
+      PATH: `${join(falso, 'bin')}:${process.env.PATH ?? ''}`, BOB_BANCO: '1', BOB_BANCO_MARCA: marca, BOB_RAIZ: raiz,
+      BOB_COMPROBAR_ATESTACION: join(dir, 'no-hay'), BOB_FIRMANTES: join(dir, 'no-hay'),
+      BOB_CRON_USUARIO: userInfo().username, BOB_CRONTAB: join(falso, 'crontab'), BOB_CRON_CASA: casa,
+      BOB_CRON_PATH: `${join(falso, 'bin')}:${flock ? dirname(flock) : '/usr/bin'}:/usr/bin:/bin`,
+      BOB_VECINOS_TENANT: 'febor', BOB_FEEDER_DB_HOST: 'bzzz-supabase-db', BOB_ESPERA_SALUD: '1', BOB_ESPERA_CERROJO: '4',
+      BOB_PASADA_MAX: '2', BOB_PASADA_GRACIA: '1', BOB_PASADA_MARGEN: '1', ...extra,
+    }
+    for (const [k, v] of Object.entries(env)) if (v === '__no__') delete env[k]
     const r = spawnSync('bash', ['-c',
       `. "$1/lib.sh" && componente feeder && BOB_AISLAMIENTO="$2/aislamiento" && ${script}`, '_', CAJA, falso], {
-      env: {
-        PATH: `${join(falso, 'bin')}:${process.env.PATH ?? ''}`, BOB_BANCO: '1', BOB_BANCO_MARCA: marca, BOB_RAIZ: raiz,
-        BOB_COMPROBAR_ATESTACION: join(dir, 'no-hay'), BOB_FIRMANTES: join(dir, 'no-hay'),
-        BOB_CRON_USUARIO: userInfo().username, BOB_CRONTAB: join(falso, 'crontab'), BOB_CRON_CASA: casa,
-        BOB_CRON_PATH: `${join(falso, 'bin')}:${flock ? dirname(flock) : '/usr/bin'}:/usr/bin:/bin`,
-        BOB_VECINOS_TENANT: 'febor', BOB_FEEDER_DB_HOST: 'bzzz-supabase-db', BOB_ESPERA_SALUD: '1', BOB_ESPERA_CERROJO: '1', ...extra,
-      } as unknown as NodeJS.ProcessEnv,
-      encoding: 'utf8',
+      env: env as unknown as NodeJS.ProcessEnv, encoding: 'utf8',
     })
     return { rc: r.status, out: (r.stdout + r.stderr).trim() }
   }
@@ -208,8 +212,10 @@ test('past the bounded wait for the lock nothing is touched: no rm, no create, n
   try {
     const l = join(b.casa, '.bob-feeder.lock')
     b.ponerTabla(`${OTRAS}*/15 * * * * algo ${MARCA}\n`)
-    const r = b.run(`( flock "${l}" sleep 4 & ) ; sleep 0.5; ${poner}`)
-    assert.equal(r.rc, 1, r.out)
+    const r = b.run(`( flock "${l}" sleep 8 & ) ; sleep 0.5; ${poner}`)
+    // 5: nothing was touched. deploy.sh does not fall back to the old image for it.
+    assert.equal(r.rc, 5, r.out)
+    assert.match(r.out, /una pasada del feeder sigue después de 4s/)
     assert.doesNotMatch(b.docker(), / (rm|create|run) /)
     assert.equal(b.nuestras().length, 1)
     assert.doesNotMatch(readFileSync(join(b.raiz, '.env'), 'utf8'), /BOB_FEEDER_IMAGEN/)
@@ -317,5 +323,96 @@ test('parar_todo also takes the feeder off cron: a security failure does not com
     const r = b.run('parar_todo')
     assert.equal(r.rc, 0, r.out)
     assert.equal(b.tabla(), OTRAS)
+  } finally { b.done() }
+})
+
+test('the lock wait is longer than a pass can last: timeout, plus the kill grace, plus a margin; never below it', { skip }, () => {
+  const b = bench()
+  try {
+    const caja = '__no__'
+    const r = b.run('echo "$BOB_ESPERA_CERROJO $BOB_PASADA_MAX $BOB_PASADA_GRACIA $BOB_PASADA_MARGEN"',
+      { BOB_PASADA_MAX: caja, BOB_PASADA_GRACIA: caja, BOB_PASADA_MARGEN: caja, BOB_ESPERA_CERROJO: caja })
+    const [espera, max, gracia, margen] = r.out.split('\n')[0].split(' ').map(Number)
+    assert.equal(max, 600, r.out)
+    assert.ok(gracia > 0 && margen > 0, r.out)
+    assert.ok(espera >= max + gracia + margen, `lock wait ${espera} <= ${max} + ${gracia} + ${margen}`)
+    const bajo = b.run('echo "$BOB_ESPERA_CERROJO"',
+      { BOB_PASADA_MAX: caja, BOB_PASADA_GRACIA: caja, BOB_PASADA_MARGEN: caja, BOB_ESPERA_CERROJO: '5' })
+    assert.equal(Number(bajo.out.split('\n')[0]), max + gracia + margen, `a short wait is raised: ${bajo.out}`)
+    // The script cuts at the same numbers.
+    assert.match(readFileSync(join(CAJA, 'pasada-feeder.sh'), 'utf8'), /timeout -k "\$BOB_PASADA_GRACIA" "\$BOB_PASADA_MAX"/)
+  } finally { b.done() }
+})
+
+test('deploy.sh and rollback.sh do not fall back to the old image when the lock wait runs out (rc 5)', () => {
+  for (const f of ['deploy.sh', 'rollback.sh']) {
+    const t = readFileSync(join(CAJA, f), 'utf8')
+    assert.match(t, /^\s*5\) echo "fallo: .*no se tocó nada/m, `${f} has no case for 5`)
+  }
+})
+
+test('a lock that cannot be opened is said plainly, by deploy.sh and by the cron pass', { skip }, () => {
+  const b = bench()
+  try {
+    mkdirSync(join(b.casa, '.bob-feeder.lock'))
+    const r = b.run(poner)
+    assert.equal(r.rc, 5, r.out)
+    assert.match(r.out, /no pude abrir el cerrojo .*\.bob-feeder\.lock/)
+    const c = b.run(`env -i HOME="${b.casa}" PATH="$BOB_CRON_PATH" BOB_BANCO=1 BOB_BANCO_MARCA="$BOB_BANCO_MARCA" BOB_RAIZ="$BOB_RAIZ" "${join(CAJA, 'pasada-feeder.sh')}"`)
+    assert.equal(c.rc, 1, c.out)
+    assert.match(readFileSync(join(b.casa, 'bob-feeder.log'), 'utf8'), /no pude abrir el cerrojo/)
+    assert.doesNotMatch(b.docker(), / run /)
+  } finally { b.done() }
+})
+
+test('exit 137 is logged as killed (out of memory or SIGKILL), not as a timeout', { skip }, () => {
+  const b = bench()
+  try {
+    b.salida(137)
+    const c = b.run(`env -i HOME="${b.casa}" PATH="$BOB_CRON_PATH" BOB_BANCO=1 BOB_BANCO_MARCA="$BOB_BANCO_MARCA" BOB_RAIZ="$BOB_RAIZ" "${join(CAJA, 'pasada-feeder.sh')}"`)
+    assert.equal(c.rc, 137, c.out)
+    const t = readFileSync(join(b.casa, 'bob-feeder.log'), 'utf8')
+    assert.match(t, /"event":"pasada_matada"/)
+    assert.doesNotMatch(t, /pasada_cortada/)
+  } finally { b.done() }
+})
+
+// What the pass prints goes through `tachar` before the log. On the key name, any case, for password, passwd, pwd,
+// secret, token, key, clave and authorization; quoted, unquoted, JSON and YAML; DSN userinfo up to the last @.
+const TACHAR: [string, string][] = [
+  ['{"event":"fatal","password":"s3cr3t"}', '{"event":"fatal","password":"***"}'],
+  ['{"db_password": "s3 cr\\"3t", "step": 2}', '{"db_password": "***", "step": 2}'],
+  ['password: s3cr3t', 'password: ***'],
+  ['  Password:  s3cr3t', '  Password:  ***'],
+  ['password="s3cr3t" host=x', 'password="***" host=x'],
+  ["password='s3 cr3t' host=x", "password='***' host=x"],
+  ['PASSWD=s3cr3t', 'PASSWD=***'],
+  ['pwd=s3cr3t', 'pwd=***'],
+  ['Authorization: Bearer eyJabc.def-ghi', 'Authorization: ***'],
+  ['sent Bearer eyJabc.def-ghi to x', 'sent Bearer *** to x'],
+  ['SUPABASE_SERVICE_ROLE_KEY=eyJs3cr3t', 'SUPABASE_SERVICE_ROLE_KEY=***'],
+  ['api_key=s3cr3t&x=1', 'api_key=***&x=1'],
+  ['Secret=s3cr3t', 'Secret=***'],
+  ['Token=s3cr3t', 'Token=***'],
+  ['ToKeN: s3cr3t', 'ToKeN: ***'],
+  ['BOB_FEEDER_CLAVE=s3cr3t', 'BOB_FEEDER_CLAVE=***'],
+  ['connect postgresql://bob_feeder:s3cr3t@bzzz-supabase-db:5432/postgres', 'connect postgresql://bob_feeder:***@bzzz-supabase-db:5432/postgres'],
+  ['postgresql://bob_feeder:s3@cr@3t@bzzz-supabase-db/postgres', 'postgresql://bob_feeder:***@bzzz-supabase-db/postgres'],
+  ['{"message":"to postgresql://u:p@ss@h:5432/db failed"}', '{"message":"to postgresql://u:***@h:5432/db failed"}'],
+  // What must stay readable.
+  ['{"event":"step_done","step":1,"of":3}', '{"event":"step_done","step":1,"of":3}'],
+  ['{"event":"warning","source_key":"voice","message":"source voice is in no channel"}', '{"event":"warning","source_key":"voice","message":"source voice is in no channel"}'],
+  ['https://bzzz-vecinos:8443/v1/bob/eventos', 'https://bzzz-vecinos:8443/v1/bob/eventos'],
+]
+
+test('tachar strikes out every form of a secret and leaves the rest of the line', { skip }, () => {
+  const b = bench()
+  try {
+    b.poner('texto', TACHAR.map(([e]) => e).join('\n') + '\n')
+    const c = b.run(`env -i HOME="${b.casa}" PATH="$BOB_CRON_PATH" BOB_BANCO=1 BOB_BANCO_MARCA="$BOB_BANCO_MARCA" BOB_RAIZ="$BOB_RAIZ" "${join(CAJA, 'pasada-feeder.sh')}"`)
+    assert.equal(c.rc, 0, c.out)
+    const t = readFileSync(join(b.casa, 'bob-feeder.log'), 'utf8')
+    for (const [entra, sale] of TACHAR) assert.ok(t.includes(`${sale}\n`), `«${entra}» should come out as «${sale}»; the log:\n${t}`)
+    assert.doesNotMatch(t, /s3|cr3t|eyJabc/)
   } finally { b.done() }
 })

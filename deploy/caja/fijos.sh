@@ -37,6 +37,11 @@ fijo BOB_FIRMANTES /opt/bzzz/config/bob/firmantes_imagen
 fijo BOB_CRON_USUARIO bzzzops
 fijo BOB_CRONTAB crontab
 fijo BOB_CRON_PATH /usr/bin:/bin
+# Lo que puede durar una pasada: timeout la corta a los BOB_PASADA_MAX segundos (menos que los 15 minutos de cron) y la
+# mata BOB_PASADA_GRACIA segundos después si no para. deploy.sh espera el cerrojo al menos eso más BOB_PASADA_MARGEN.
+fijo BOB_PASADA_MAX 600
+fijo BOB_PASADA_GRACIA 30
+fijo BOB_PASADA_MARGEN 30
 BOB_COMPOSE=$BOB_RAIZ/compose.yml
 BOB_ENV=$BOB_RAIZ/.env
 BOB_PROYECTO=bob

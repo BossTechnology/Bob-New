@@ -162,8 +162,10 @@ de BOb-engine hace una pasada y sale (`feeder/main.mjs`: 0 completó, 1 falló u
 hace `pasada-feeder.sh`, que va en `/opt/bob` con los demás guiones, de root y sin escritura para otros.
 
 Lo que hace `deploy.sh --feeder` en el paso 5, todo con el cerrojo de las pasadas cogido (`flock` sobre
-`<casa>/.bob-feeder.lock`). Si una pasada de cron sigue, espera a que acabe, hasta `BOB_ESPERA_CERROJO` segundos (660
-por defecto, más que lo que puede durar una pasada). Pasado ese plazo no toca nada:
+`<casa>/.bob-feeder.lock`). Si una pasada de cron sigue, espera a que acabe, hasta `BOB_ESPERA_CERROJO` segundos. Nunca
+espera menos de lo que puede durar una pasada (600 + 30 de gracia + 30 de margen = 660; si se pide menos, sube a eso).
+Pasado ese plazo, o si el cerrojo no se puede abrir, no toca nada: ni la imagen ni el crontab. `deploy.sh` lo dice
+(`fallo: una pasada del feeder sigue después de 660s; no se tocó nada …`) y **no** vuelve a la imagen anterior:
 1. quita la línea del feeder del crontab de `bzzzops`, si la hay;
 2. escribe en `.env` la imagen, `BOB_VECINOS_TENANT` y `BOB_FEEDER_DB_HOST`, que cron necesita para interpolar el
    compose, porque no tiene el entorno de `deploy.sh`;
@@ -178,13 +180,21 @@ por defecto, más que lo que puede durar una pasada). Pasado ese plazo no toca n
 `<casa>` es la casa de `bzzzops` en `/etc/passwd`. Ahí van el cerrojo y el registro: ya existe y es suya.
 - **Una pasada a la vez.** Desde cron, `pasada-feeder.sh` pide el cerrojo con `flock -n`: si la anterior sigue, lo
   dice en el registro y no empieza.
-- **600 segundos por pasada** (`timeout`), menos que los 15 minutos de cron. Una pasada colgada se corta, queda en el
-  registro y su contenedor se borra: no hace que las siguientes se salten para siempre.
+- **600 segundos por pasada** (`timeout`, con 30 de gracia antes de matarla), menos que los 15 minutos de cron. Una
+  pasada colgada se corta (`pasada_cortada`, 124), queda en el registro y su contenedor se borra: no hace que las
+  siguientes se salten para siempre. Una pasada que matan con SIGKILL (137: sin memoria por el techo del compose, o
+  que no paró tras el tiempo) queda como `pasada_matada`, no como cortada.
 - **El registro, `<casa>/bob-feeder.log`.** Con `run --rm` docker no guarda el log del contenedor, así que el registro
   es la única copia. Tiene modo 600 y, pasados 5 MB, se queda con el último MB.
 - **Nada de contraseñas en el registro.** El feeder dice que no imprime credenciales, pero sus `fatal` y
   `step_failed` llevan el mensaje del error tal cual (BOb-engine `feeder/main.mjs`). Por eso `pasada-feeder.sh` tacha
-  antes de escribir una contraseña en una URL (`://usuario:***@`) y los `CLAVE=`, `PASSWORD=`, `SECRET=` y `TOKEN=`.
+  antes de escribir:
+  - por el nombre de la clave, sin mirar mayúsculas: `password`, `passwd`, `pwd`, `secret`, `token`, `key`, `clave` y
+    `authorization`, dentro de cualquier nombre (`BOB_FEEDER_CLAVE`, `SERVICE_ROLE_KEY`, `db_password`);
+  - el valor entre comillas o sin ellas, tras `=` o `:` (JSON y YAML también), y `Bearer …`;
+  - en una URL, la contraseña hasta la última `@` antes del host (`://usuario:***@`).
+
+  `source_key` (la fuente de un canal) no se tacha.
 - **Correrlo dos veces deja una línea:** la marca sustituye la línea; no se añade otra. Las demás líneas del crontab
   de `bzzzops` (las de Bzzz) no se tocan.
 - **Una pasada que no sale con 0 no para bob-web.** Que `bzzz-vecinos` esté caído o que falte configuración no es
@@ -222,7 +232,8 @@ cd /opt/bob
 - **Si falla la seguridad**, para todo lo de BOb.
 - **Con `--feeder`, lo primero es quitar la línea del feeder del crontab de `bzzzops`**, antes de cualquier
   comprobación: el feeder sale del crontab aunque después `rollback.sh` no empiece. Vuelve solo si la pasada de la
-  imagen anterior sale con 0. Si no sale con 0, bob-web no se toca.
+  imagen anterior sale con 0. Si no sale con 0, bob-web no se toca. Si una pasada sigue más de lo que se espera el
+  cerrojo, no cambia de imagen y la anterior se queda como anterior.
 - **Lo que sale:** `vuelta-atras: …` con rc 0, `fallo: …` con rc 1 o `no-empieza: …` con rc 2.
 - **No toca la base** (ver «Riesgos de v1»).
 

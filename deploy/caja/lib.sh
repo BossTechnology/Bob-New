@@ -422,11 +422,21 @@ poner() {
 #
 # EL CERROJO (flock, en la casa de bzzzops): cron lo pide con -n (si la pasada anterior sigue, esta no empieza).
 # deploy.sh lo coge ANTES de tocar el contenedor (rm y create) y lo suelta al final, y espera hasta BOB_ESPERA_CERROJO
-# segundos (660: más que los 600 s que puede durar una pasada). Sin cerrojo no toca nada.
+# segundos, nunca menos de BOB_PASADA_MAX + BOB_PASADA_GRACIA + BOB_PASADA_MARGEN (660). Sin cerrojo no toca nada y
+# devuelve 5 (MOTIVO_CERROJO dice por qué): deploy.sh y rollback.sh no vuelven a la imagen anterior por eso.
 # ============================================================================
 CRON_MARCA='# bob-feeder, de Bob-New deploy/caja'
-BOB_ESPERA_CERROJO=${BOB_ESPERA_CERROJO:-660}
+for v in BOB_PASADA_MAX BOB_PASADA_GRACIA BOB_PASADA_MARGEN; do
+  [[ "${!v}" =~ ^[1-9][0-9]{0,4}$ ]] || no_empieza "$v tiene que ser un número de segundos («${!v}»)"
+done
+# Nunca menos de lo que puede durar una pasada: si no, deploy.sh se rendiría con una pasada de cron que va a acabar.
+ESPERA_MINIMA=$((BOB_PASADA_MAX + BOB_PASADA_GRACIA + BOB_PASADA_MARGEN))
+BOB_ESPERA_CERROJO=${BOB_ESPERA_CERROJO:-$ESPERA_MINIMA}
 [[ "$BOB_ESPERA_CERROJO" =~ ^[1-9][0-9]{0,4}$ ]] || no_empieza "BOB_ESPERA_CERROJO tiene que ser un número de segundos («$BOB_ESPERA_CERROJO»)"
+if [ "$BOB_ESPERA_CERROJO" -lt "$ESPERA_MINIMA" ]; then
+  say "BOB_ESPERA_CERROJO=$BOB_ESPERA_CERROJO es menos de lo que puede durar una pasada: se espera ${ESPERA_MINIMA}s"
+  BOB_ESPERA_CERROJO=$ESPERA_MINIMA
+fi
 PASADA=$AQUI/pasada-feeder.sh
 
 # Lo que el feeder necesita en la caja para quedar en el crontab. Solo `--feeder` lo pide.
@@ -505,24 +515,31 @@ fallo_sin_sanar() {
 # Lo corre como bzzzops y con el entorno de cron (env -i): si la pasada de aquí sale bien, la de cron también.
 como_cron() {
   local banco=()
-  bob_banco && banco=(BOB_BANCO=1 "BOB_BANCO_MARCA=$BOB_BANCO_MARCA" "BOB_RAIZ=$BOB_RAIZ" "BOB_PASADA_MAX=${BOB_PASADA_MAX:-}")
+  bob_banco && banco=(BOB_BANCO=1 "BOB_BANCO_MARCA=$BOB_BANCO_MARCA" "BOB_RAIZ=$BOB_RAIZ"
+    "BOB_PASADA_MAX=$BOB_PASADA_MAX" "BOB_PASADA_GRACIA=$BOB_PASADA_GRACIA" "BOB_PASADA_MARGEN=$BOB_PASADA_MARGEN")
   if [ "$(id -un)" = "$BOB_CRON_USUARIO" ]; then env -i HOME="$CASA_CRON" PATH="$BOB_CRON_PATH" "${banco[@]}" "$@"
   else runuser -u "$BOB_CRON_USUARIO" -- env -i HOME="$CASA_CRON" PATH="$BOB_CRON_PATH" "${banco[@]}" "$@"; fi
 }
 
 # Pone una imagen (ya atestada) del feeder, con el cerrojo de las pasadas cogido de principio a fin. Los códigos, los
-# de poner.
+# de poner, y 5: sin cerrojo, no se tocó nada (MOTIVO_CERROJO).
 poner_feeder() {
   local rc cerrojo
+  MOTIVO_CERROJO=
   CASA_CRON=$(casa_de_cron) || return 1
   cerrojo=$CASA_CRON/.bob-feeder.lock
-  exec 9>>"$cerrojo" || { say "  no pude abrir $cerrojo"; return 1; }
+  # Se prueba antes: un `exec 9>>` que falla puede terminar el guion sin decir nada.
+  if ! { : >> "$cerrojo"; } 2>/dev/null; then
+    MOTIVO_CERROJO="no pude abrir el cerrojo $cerrojo"; say "  $MOTIVO_CERROJO"; return 5
+  fi
+  exec 9>>"$cerrojo"
   # De bzzzops: si lo crea root, cron no lo podría abrir.
   chown "$BOB_CRON_USUARIO" "$cerrojo" 2>/dev/null || true
   say "  esperando el cerrojo de las pasadas (hasta ${BOB_ESPERA_CERROJO}s)"
   if ! flock -w "$BOB_ESPERA_CERROJO" 9; then
     exec 9>&-
-    say "  una pasada del feeder sigue después de ${BOB_ESPERA_CERROJO}s: no se toca nada"; return 1
+    MOTIVO_CERROJO="una pasada del feeder sigue después de ${BOB_ESPERA_CERROJO}s"
+    say "  $MOTIVO_CERROJO: no se toca nada"; return 5
   fi
   poner_feeder_con_cerrojo "$@"; rc=$?
   exec 9>&-
