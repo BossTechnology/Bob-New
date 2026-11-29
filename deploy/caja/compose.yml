@@ -92,10 +92,17 @@ services:
   # EL FEEDER (D77 77.3). Al lado de la app, solo en la red de la vecina: escribe
   # en `bob` como bob_feeder y lee de BzzzBX por bzzz-vecinos con mTLS. Sin
   # etiquetas de Traefik y sin bzzz-edge.
-  # NO ARRANCA TODAVÍA (va después de v1): el adaptador (tarea 3.7 de BOb-engine),
-  # las vistas de bzzz-vecinos para BOb (P-F1) y el guion que construye y firma su
-  # imagen (P-H8) no existen. Por eso va en el perfil `feeder`.
-  # Los nombres de las variables los fija el adaptador.
+  # NO ARRANCA EN v1: va en el perfil `feeder` y `deploy.sh --feeder` lo pone a mano. El adaptador (tarea 3.7) y la
+  # lectura de la contraseña por fichero están fusionados en BOb-engine (#77 y #78) y el CI fija el feeder en el
+  # commit b7e2358 (BOB_FEEDER_ENGINE_REF). Faltan las vistas de bzzz-vecinos para BOb (P-F1) y su imagen en una caja.
+  # Los nombres de las variables los fija el adaptador: son las que lee `feeder/main.mjs` de BOb-engine, y
+  # lib/bob/caja-feeder-vars.test.ts las compara con ese fichero. Los secretos van como RUTA a un fichero montado
+  # (P5 §3.4), nunca como valor. BOB_VECINOS_TENANT sale de config/caja.env: lo lee `deploy.sh --feeder`
+  # (tenant_del_feeder, lib.sh) y lo pasa aquí; sin él el feeder sale con código 2.
+  # La base: el feeder lee la contraseña (BOB_FEEDER_CLAVE) del feeder.env montado, que el chequeo de aislamiento
+  # acepta como el login propio de este contenedor, y arma la conexión con host, puerto, base y usuario (BOb-engine#76).
+  # El host sale de BOB_DB_HOST de config/caja.env, igual que el tenant. Puerto, base y usuario, los del feeder:
+  # 5432, postgres, bob_feeder.
   bob-feeder:
     <<: *endurecido
     profiles: [feeder]
@@ -105,11 +112,13 @@ services:
     env_file:
       - ${BOB_RAIZ:-/opt/bob}/config/caja.env
     environment:
-      BOB_SECRETS_FILE: /run/secrets/bob/feeder.env
       BOB_VECINOS_URL: "https://bzzz-vecinos:8443"
-      BOB_VECINOS_CERT: /run/secrets/bob/vecinos.crt
-      BOB_VECINOS_CLAVE: /run/secrets/bob/vecinos.key
-      BOB_VECINOS_CA: /run/secrets/bob/vecinos-ca.crt
+      BOB_VECINOS_CERT_FILE: /run/secrets/bob/vecinos.crt
+      BOB_VECINOS_KEY_FILE: /run/secrets/bob/vecinos.key
+      BOB_VECINOS_CA_FILE: /run/secrets/bob/vecinos-ca.crt
+      BOB_VECINOS_TENANT: "${BOB_VECINOS_TENANT:-}"
+      BOB_FEEDER_ENV_FILE: /run/secrets/bob/feeder.env
+      BOB_FEEDER_DB_HOST: "${BOB_FEEDER_DB_HOST:-}"
     volumes:
       - ${BOB_RAIZ:-/opt/bob}/secrets/feeder.env:/run/secrets/bob/feeder.env:ro
       # Los tres que deja `cert-vecina.sh --emitir bob` de Bzzz en secrets/vecinos/, sueltos: el directorio no se
