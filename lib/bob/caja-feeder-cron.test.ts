@@ -8,7 +8,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir, userInfo } from 'node:os'
 import { dirname, join } from 'node:path'
 
@@ -33,11 +33,33 @@ function bench() {
   writeFileSync(join(raiz, '.env'), 'BOB_HOST=bob.example.test\n')
   writeFileSync(join(raiz, 'compose.yml'), 'name: bob\n')
   // docker: records each call; `compose … run` exits with the code in run-rc (0 if there is none).
+  // docker: records each call. While «ocupado» exists a pass started by cron holds the name bob-feeder, so create and
+  // run fail as docker does. «colgar» makes the pass hang; «texto» is what the pass prints.
   writeFileSync(join(falso, 'bin', 'docker'), `#!/usr/bin/env bash
 echo "$*" >> "${falso}/docker.log"
-case " $* " in *" run "*) [ -f "${falso}/run-rc" ] && exit "$(cat "${falso}/run-rc")"; exit 0 ;; esac
+case " $* " in
+  *" create "*|*" run "*)
+    [ -f "${falso}/ocupado" ] && { echo 'Conflict. The container name "/bob-feeder" is already in use' >&2; exit 1; } ;;
+esac
+case " $* " in *" run "*)
+  [ -f "${falso}/texto" ] && cat "${falso}/texto"
+  [ -f "${falso}/colgar" ] && exec sleep 30
+  [ -f "${falso}/run-rc" ] && exit "$(cat "${falso}/run-rc")"; exit 0 ;; esac
 exit 0
 `)
+  // timeout: the real one where there is one (the box, CI); a small stand-in on a laptop without coreutils.
+  if (!spawnSync('bash', ['-c', 'command -v timeout']).stdout?.toString().trim()) {
+    writeFileSync(join(falso, 'bin', 'timeout'), `#!/usr/bin/env bash
+[ "$1" = -k ] && shift 2
+s=$1; shift
+"$@" & p=$!
+( i=0; while kill -0 $p 2>/dev/null && [ $i -lt $((s * 10)) ]; do sleep 0.1; i=$((i + 1)); done
+  kill -9 $p 2>/dev/null ) </dev/null >/dev/null 2>&1 &
+wait $p; rc=$?
+[ $rc = 137 ] && exit 124; exit $rc
+`)
+    chmodSync(join(falso, 'bin', 'timeout'), 0o755)
+  }
   // crontab -u U -l / crontab -u U -: the file is the crontab; «ilegible» stands for a crontab that cannot be read.
   writeFileSync(join(falso, 'crontab'), `#!/usr/bin/env bash
 f="${falso}/tabla"
@@ -62,7 +84,7 @@ esac
         BOB_COMPROBAR_ATESTACION: join(dir, 'no-hay'), BOB_FIRMANTES: join(dir, 'no-hay'),
         BOB_CRON_USUARIO: userInfo().username, BOB_CRONTAB: join(falso, 'crontab'), BOB_CRON_CASA: casa,
         BOB_CRON_PATH: `${join(falso, 'bin')}:${flock ? dirname(flock) : '/usr/bin'}:/usr/bin:/bin`,
-        BOB_VECINOS_TENANT: 'febor', BOB_FEEDER_DB_HOST: 'bzzz-supabase-db', BOB_ESPERA_SALUD: '1', ...extra,
+        BOB_VECINOS_TENANT: 'febor', BOB_FEEDER_DB_HOST: 'bzzz-supabase-db', BOB_ESPERA_SALUD: '1', BOB_ESPERA_CERROJO: '1', ...extra,
       } as unknown as NodeJS.ProcessEnv,
       encoding: 'utf8',
     })
@@ -72,9 +94,10 @@ esac
   const docker = () => existsSync(join(falso, 'docker.log')) ? readFileSync(join(falso, 'docker.log'), 'utf8') : ''
   const nuestras = () => tabla().split('\n').filter((l) => l.includes(MARCA))
   return {
-    dir, raiz, casa, falso, run, tabla, docker, nuestras,
+    dir, raiz, casa, falso, run, tabla, docker, nuestras, marca,
     ponerTabla: (t: string) => writeFileSync(join(falso, 'tabla'), t),
     salida: (rc: number) => writeFileSync(join(falso, 'run-rc'), String(rc)),
+    poner: (f: string, t = '') => writeFileSync(join(falso, f), t),
     done: () => rmSync(dir, { recursive: true, force: true }),
   }
 }
@@ -82,7 +105,7 @@ esac
 const ID = 'sha256:' + 'b'.repeat(64)
 const poner = `poner ${ID} /opt/bob/atestaciones/x.atestacion`
 
-test('the line: every 15 minutes, flock -n, only docker compose run, logged in the home of bzzzops, tagged', { skip }, () => {
+test('the line: every 15 minutes, only the pass script of /opt/bob, tagged', { skip }, () => {
   const b = bench()
   try {
     const r = b.run('linea_cron')
@@ -90,14 +113,19 @@ test('the line: every 15 minutes, flock -n, only docker compose run, logged in t
     const lineas = r.out.split('\n')
     assert.equal(lineas.length, 1, `one line, got: ${r.out}`)
     const l = lineas[0]
-    assert.ok(l.startsWith('*/15 * * * * '), l)
-    assert.ok(l.endsWith(` ${MARCA}`), l)
-    assert.ok(l.includes(`flock -n ${join(b.casa, '.bob-feeder.lock')} docker compose -p bob -f ${join(b.raiz, 'compose.yml')} --env-file ${join(b.raiz, '.env')} --profile feeder run --rm -T --name bob-feeder bob-feeder`), l)
-    assert.ok(l.includes(`>> ${join(b.casa, 'bob-feeder.log')} 2>&1`), l)
+    assert.ok(l.startsWith('*/15 * * * * PATH='), l)
+    assert.ok(l.endsWith(` ${join(CAJA, 'pasada-feeder.sh')} ${MARCA}`), l)
     // P5's 19 Nov objection to a host timer: one more reader of bob/app.env. This one names no secret.
     assert.doesNotMatch(l, /secrets|app\.env|feeder\.env|migrador|CLAVE/)
     assert.doesNotMatch(l, /%/, '% is a newline in a crontab')
   } finally { b.done() }
+})
+
+test('the pass script: only docker compose run (and rm after a timeout), and it reads no secret', () => {
+  const t = readFileSync(join(CAJA, 'pasada-feeder.sh'), 'utf8').split('\n').filter((l) => !/^\s*#/.test(l)).join('\n')
+  assert.doesNotMatch(t, /secrets|app\.env|feeder\.env|migrador/)
+  assert.deepEqual([...new Set(t.match(/\bdocker [a-z]+/g))].sort(), ['docker compose', 'docker rm'])
+  assert.match(t, /run --rm -T --name bob-feeder bob-feeder/)
 })
 
 test('a first pass that exits 0 installs ONE line and leaves the other lines of the crontab alone', { skip }, () => {
@@ -163,14 +191,107 @@ test('the container is checked for isolation before it runs; broken isolation st
   } finally { b.done() }
 })
 
-test('a pass in progress (the lock held) is waited for, and past the wait the deploy fails without running', { skip }, () => {
+test('a cron pass that holds the name bob-feeder is waited for: rm and create come after it, under the same lock', { skip }, () => {
   const b = bench()
   try {
     const l = join(b.casa, '.bob-feeder.lock')
+    b.ponerTabla(`${OTRAS}*/15 * * * * algo ${MARCA}\n`)
+    const r = b.run(`( flock "${l}" sh -c ': > "${b.falso}/ocupado"; sleep 2; rm -f "${b.falso}/ocupado"' & ) ; sleep 0.5; ${poner}`,
+      { BOB_ESPERA_CERROJO: '15' })
+    assert.equal(r.rc, 0, r.out)
+    assert.equal(b.nuestras().length, 1, b.tabla())
+  } finally { b.done() }
+})
+
+test('past the bounded wait for the lock nothing is touched: no rm, no create, no run, the line as it was', { skip }, () => {
+  const b = bench()
+  try {
+    const l = join(b.casa, '.bob-feeder.lock')
+    b.ponerTabla(`${OTRAS}*/15 * * * * algo ${MARCA}\n`)
     const r = b.run(`( flock "${l}" sleep 4 & ) ; sleep 0.5; ${poner}`)
     assert.equal(r.rc, 1, r.out)
-    assert.doesNotMatch(b.docker(), / run /)
+    assert.doesNotMatch(b.docker(), / (rm|create|run) /)
+    assert.equal(b.nuestras().length, 1)
+    assert.doesNotMatch(readFileSync(join(b.raiz, '.env'), 'utf8'), /BOB_FEEDER_IMAGEN/)
+  } finally { b.done() }
+})
+
+test('a hung pass is cut by timeout and its container removed', { skip }, () => {
+  const b = bench()
+  try {
+    b.poner('colgar')
+    const t0 = Date.now()
+    const r = b.run(poner, { BOB_PASADA_MAX: '1' })
+    assert.equal(r.rc, 1, r.out)
+    assert.ok(Date.now() - t0 < 20000, 'it did not wait for the hung pass')
+    assert.match(b.docker(), /rm -f bob-feeder/)
     assert.equal(b.nuestras().length, 0)
+  } finally { b.done() }
+})
+
+test('a failed feeder pass reports and leaves bob-web up; for bob-web it still stops everything', { skip }, () => {
+  const b = bench()
+  try {
+    b.ponerTabla(OTRAS)
+    const r = b.run('fallo_sin_sanar "la pasada salió con 1"')
+    assert.match(r.out, /^fallo: la pasada salió con 1; bob-web no se toca/m, r.out)
+    assert.match(r.out, /sin línea del feeder en el crontab/)
+    assert.doesNotMatch(b.docker(), / stop/, 'it must not stop bob-web')
+    const w = b.run('componente web && fallo_sin_sanar "no quedó sana"')
+    assert.match(w.out, /todo lo de BOb queda parado/, w.out)
+    assert.match(b.docker(), / stop/)
+  } finally { b.done() }
+})
+
+test('the cron log: past 5 MB it keeps a 1 MB tail, mode 600, and a password the pass prints is struck out', { skip }, () => {
+  const b = bench()
+  try {
+    const reg = join(b.casa, 'bob-feeder.log')
+    writeFileSync(reg, 'x'.repeat(6 * 1024 * 1024), { mode: 0o644 })
+    b.poner('texto', '{"event":"fatal","message":"connect postgresql://bob_feeder:s3cr3t-1@bzzz-supabase-db:5432/postgres"}\n' +
+      'BOB_FEEDER_CLAVE=s3cr3t-2\npassword=s3cr3t-3 host=x\n')
+    const r = b.run(`env -i HOME="${b.casa}" PATH="$BOB_CRON_PATH" BOB_BANCO=1 BOB_BANCO_MARCA="$BOB_BANCO_MARCA" BOB_RAIZ="$BOB_RAIZ" "${join(CAJA, 'pasada-feeder.sh')}"`)
+    assert.equal(r.rc, 0, r.out)
+    const t = readFileSync(reg, 'utf8')
+    assert.ok(t.length <= 1024 * 1024 + 4096, `the log is ${t.length} bytes`)
+    assert.doesNotMatch(t, /s3cr3t/)
+    assert.match(t, /bob_feeder:\*\*\*@bzzz-supabase-db/)
+    assert.equal(statSync(reg).mode & 0o777, 0o600)
+  } finally { b.done() }
+})
+
+test('caja.env, which compose hands bob-web and the feeder by env_file, holds only documented keys and no secret', { skip }, () => {
+  const b = bench()
+  try {
+    const f = join(b.raiz, 'config', 'caja.env')
+    mkdirSync(join(b.raiz, 'config'), { recursive: true })
+    const base = 'BOB_ORG_ID=00000000-0000-4000-8000-00000000b0b0\nBOB_GOTRUE_URL=http://bzzz-supabase-auth:9999\n' +
+      'BOB_DB_HOST=bzzz-supabase-db\nBOB_PORTAL_URL=https://portal.example.test\n'
+    const ok = (t: string, what: string) => { writeFileSync(f, t); const r = b.run('comprobar_caja_env && echo aceptado'); assert.match(r.out, /aceptado$/, `${what}: ${r.out}`) }
+    const no = (t: string, what: string) => { writeFileSync(f, t); const r = b.run('comprobar_caja_env && echo aceptado'); assert.equal(r.rc, 2, `${what}: ${r.out}`); assert.match(r.out, /^no-empieza: .*caja\.env/m) }
+    ok(base, 'the four keys of the runbook')
+    ok(`# comentario\n\n${base}BOB_DB_PORT=5432\nBOB_DB_NAME=postgres\nBOB_PROXY_HOPS=1\nBOB_VECINOS_TENANT=febor\n`, 'with the optional ones')
+    no(`${base}BOB_APP_CLAVE=x\n`, 'a password')
+    no(`${base}BOB_DATABASE_URL=postgresql://bob_app:x@h/db\n`, 'a DSN')
+    no(`${base}SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOi\n`, 'a token')
+    no(base.replace('http://bzzz-supabase-auth', 'http://u:clave@bzzz-supabase-auth'), 'a URL with a password in an allowed key')
+    no(`${base}BOB_PORTAL_URL=https://x/?token=abc\n`, 'a token in a parameter')
+    no(`${base}esto no es KEY=VALUE\n`, 'a line that is not KEY=VALUE')
+  } finally { b.done() }
+})
+
+test('rollback.sh --feeder takes the line off cron first, even when it then does not start', { skip }, () => {
+  const b = bench()
+  try {
+    b.ponerTabla(`${OTRAS}*/15 * * * * algo ${MARCA}\n`)
+    mkdirSync(join(b.raiz, 'config'), { recursive: true })
+    writeFileSync(join(b.raiz, 'config', 'caja.env'), 'BOB_DB_HOST=bzzz-supabase-db\nBOB_VECINOS_TENANT=febor\n')
+    writeFileSync(join(b.raiz, 'secrets', 'app.env'), 'X=1\n', { mode: 0o600 })
+    chmodSync(join(b.raiz, 'secrets'), 0o700)
+    const r = b.run(`"${join(CAJA, 'rollback.sh')}" --feeder`)
+    assert.equal(r.rc, 2, r.out)
+    assert.match(r.out, /no-empieza: no hay BOB_FEEDER_IMAGEN_ANTERIOR/)
+    assert.equal(b.tabla(), OTRAS)
   } finally { b.done() }
 })
 

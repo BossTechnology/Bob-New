@@ -412,26 +412,35 @@ poner() {
 # EL FEEDER EN EL CRONTAB (Henry, 2026-11-29: opción (a), cada 15 minutos, desde el crontab de bzzzops).
 #
 # El feeder hace una pasada y sale (BOb-engine feeder/main.mjs: 0 completó, 1 falló un paso, 2 configuración). No es
-# un servicio que se queda en marcha, así que no se levanta con `up -d`: se corre con `docker compose run --rm`, una
-# vez aquí y después cada 15 minutos desde cron. La línea es UNA, con la marca al final, y deploy.sh la pone solo
-# después de una pasada con código 0. Mientras no se sabe si la pasada sale bien, no hay línea: poner_feeder la quita
-# antes de empezar, y parar_todo también.
+# un servicio que se queda en marcha, así que no se levanta con `up -d`. Cada pasada la hace pasada-feeder.sh, junto a
+# este fichero: una vez desde deploy.sh y después cada 15 minutos desde cron. La línea de cron es UNA, con la marca al
+# final, y deploy.sh la pone solo después de una pasada con código 0. Mientras no se sabe si la pasada sale bien, no
+# hay línea: poner_feeder la quita antes de empezar, y parar_todo y `rollback.sh --feeder` también.
 #
-# La línea solo llama a `docker compose run`. No lee app.env ni ningún secreto: los ficheros de secrets/ los monta el
-# demonio de docker en el contenedor, y el cliente de compose que corre bzzzops lee compose.yml, .env (imágenes y
-# configuración, sin secretos) y config/caja.env. Esa es la respuesta a la objeción de P5 del 19 nov a un temporizador
-# del host («un lector más de bob/app.env», BOb-engine docs/p5-application-layer.md).
+# Ni la línea ni pasada-feeder.sh leen app.env ni ningún secreto: solo llaman a `docker compose run` (pasada-feeder.sh
+# explica por qué, y responde a la objeción de P5 del 19 nov a un temporizador del host).
 #
-# flock: el cron con -n (si la pasada anterior sigue, esta no empieza) y deploy.sh con -w (espera a que acabe hasta
-# BOB_ESPERA_SALUD segundos). El cerrojo y el registro van en la casa de bzzzops, que ya existe y es suya.
+# EL CERROJO (flock, en la casa de bzzzops): cron lo pide con -n (si la pasada anterior sigue, esta no empieza).
+# deploy.sh lo coge ANTES de tocar el contenedor (rm y create) y lo suelta al final, y espera hasta BOB_ESPERA_CERROJO
+# segundos (660: más que los 600 s que puede durar una pasada). Sin cerrojo no toca nada.
 # ============================================================================
 CRON_MARCA='# bob-feeder, de Bob-New deploy/caja'
+BOB_ESPERA_CERROJO=${BOB_ESPERA_CERROJO:-660}
+[[ "$BOB_ESPERA_CERROJO" =~ ^[1-9][0-9]{0,4}$ ]] || no_empieza "BOB_ESPERA_CERROJO tiene que ser un número de segundos («$BOB_ESPERA_CERROJO»)"
+PASADA=$AQUI/pasada-feeder.sh
 
 # Lo que el feeder necesita en la caja para quedar en el crontab. Solo `--feeder` lo pide.
 exigir_cron() {
-  local c
-  for c in flock getent runuser "$BOB_CRONTAB"; do command -v "$c" >/dev/null || no_empieza "falta $c (el feeder va en el crontab de $BOB_CRON_USUARIO)"; done
+  local c m
+  for c in flock timeout "$BOB_CRONTAB"; do command -v "$c" >/dev/null || no_empieza "falta $c (el feeder va en el crontab de $BOB_CRON_USUARIO)"; done
+  if [ "$(id -un)" != "$BOB_CRON_USUARIO" ]; then
+    command -v runuser >/dev/null || no_empieza "falta runuser (la pasada de deploy.sh corre como $BOB_CRON_USUARIO)"
+  fi
   casa_de_cron >/dev/null || no_empieza "no encuentro la casa de $BOB_CRON_USUARIO, donde van el cerrojo y el registro del feeder"
+  # La corre bzzzops desde cron: que nadie más que su dueño pueda cambiarla.
+  [ -f "$PASADA" ] && [ ! -L "$PASADA" ] && [ -x "$PASADA" ] || no_empieza "falta $PASADA (o es un enlace, o no se ejecuta)"
+  m=$(modo_de "$PASADA"); [ $(( 8#$m & 022 )) = 0 ] || no_empieza "$PASADA tiene permisos $m: otros pueden escribir"
+  bob_banco || [ "$(dueno_de "$PASADA")" = 0 ] || no_empieza "$PASADA no es de root"
 }
 
 # La casa de bzzzops, de /etc/passwd. Solo el banco la cambia (BOB_CRON_CASA). Va escrita tal cual en la línea de cron:
@@ -444,20 +453,9 @@ casa_de_cron() {
   printf '%s\n' "$c"
 }
 
-# La orden de una pasada, sin redirección. $1: lo que hace flock si el cerrojo está cogido (-n o «-w N»).
-orden_feeder() {
-  local casa; casa=$(casa_de_cron) || return 1
-  local r
-  for r in "$BOB_COMPOSE" "$BOB_ENV"; do
-    [[ "$r" =~ ^/[A-Za-z0-9._/-]+$ ]] || { say "  ruta que no va en una línea de cron: $r"; return 1; }
-  done
-  printf 'PATH=%s flock %s %s/.bob-feeder.lock docker compose -p %s -f %s --env-file %s --profile feeder run --rm -T --name bob-feeder bob-feeder' \
-    "$BOB_CRON_PATH" "$1" "$casa" "$BOB_PROYECTO" "$BOB_COMPOSE" "$BOB_ENV"
-}
-
 linea_cron() {
-  local o casa; o=$(orden_feeder -n) && casa=$(casa_de_cron) || return 1
-  printf '*/15 * * * * %s >> %s/bob-feeder.log 2>&1 %s\n' "$o" "$casa" "$CRON_MARCA"
+  [[ "$PASADA" =~ ^/[A-Za-z0-9._/-]+$ ]] || { say "  ruta que no va en una línea de cron: $PASADA"; return 1; }
+  printf '*/15 * * * * PATH=%s %s %s\n' "$BOB_CRON_PATH" "$PASADA" "$CRON_MARCA"
 }
 
 # El crontab de bzzzops. «Está vacío» y «no pude leerlo» no son lo mismo: `crontab -l` sale con 1 en los dos casos, y
@@ -490,17 +488,50 @@ instalar_cron() {
   say "  en el crontab de $BOB_CRON_USUARIO: $l"
 }
 
-# Lo corre como bzzzops y con el entorno de cron (env -i): si la pasada de aquí sale bien, la de cron también.
-como_cron() {
-  if [ "$(id -un)" = "$BOB_CRON_USUARIO" ]; then env -i HOME="$CASA_CRON" sh -c "$1"
-  else runuser -u "$BOB_CRON_USUARIO" -- env -i HOME="$CASA_CRON" sh -c "$1"; fi
+estado_cron() {
+  local t; t=$(crontab_actual 2>/dev/null) || { echo "el crontab de $BOB_CRON_USUARIO no se pudo leer"; return; }
+  if printf '%s\n' "$t" | grep -qF "$CRON_MARCA"; then echo "la línea del feeder sigue en el crontab de $BOB_CRON_USUARIO"
+  else echo "sin línea del feeder en el crontab de $BOB_CRON_USUARIO"; fi
 }
 
-# Pone una imagen (ya atestada) del feeder. Los códigos, los de poner.
+# Un fallo que no es de seguridad. bob-web: no quedó sano, se para todo (como siempre). El feeder: una pasada que no
+# sale con 0 (bzzz-vecinos caído, la base, su configuración) no es razón para parar bob-web. Se dice y se deja así: sin
+# línea en el crontab, porque solo una pasada con 0 la pone, y deploy.sh otra vez la vuelve a probar.
+fallo_sin_sanar() {
+  [ "$SERVICIO" = bob-feeder ] || { fallo_y_parar "$1"; return; }
+  echo "fallo: $1; bob-web no se toca; $(estado_cron)"
+}
+
+# Lo corre como bzzzops y con el entorno de cron (env -i): si la pasada de aquí sale bien, la de cron también.
+como_cron() {
+  local banco=()
+  bob_banco && banco=(BOB_BANCO=1 "BOB_BANCO_MARCA=$BOB_BANCO_MARCA" "BOB_RAIZ=$BOB_RAIZ" "BOB_PASADA_MAX=${BOB_PASADA_MAX:-}")
+  if [ "$(id -un)" = "$BOB_CRON_USUARIO" ]; then env -i HOME="$CASA_CRON" PATH="$BOB_CRON_PATH" "${banco[@]}" "$@"
+  else runuser -u "$BOB_CRON_USUARIO" -- env -i HOME="$CASA_CRON" PATH="$BOB_CRON_PATH" "${banco[@]}" "$@"; fi
+}
+
+# Pone una imagen (ya atestada) del feeder, con el cerrojo de las pasadas cogido de principio a fin. Los códigos, los
+# de poner.
 poner_feeder() {
-  local id=$1 at=$2 ais rc o
+  local rc cerrojo
+  CASA_CRON=$(casa_de_cron) || return 1
+  cerrojo=$CASA_CRON/.bob-feeder.lock
+  exec 9>>"$cerrojo" || { say "  no pude abrir $cerrojo"; return 1; }
+  # De bzzzops: si lo crea root, cron no lo podría abrir.
+  chown "$BOB_CRON_USUARIO" "$cerrojo" 2>/dev/null || true
+  say "  esperando el cerrojo de las pasadas (hasta ${BOB_ESPERA_CERROJO}s)"
+  if ! flock -w "$BOB_ESPERA_CERROJO" 9; then
+    exec 9>&-
+    say "  una pasada del feeder sigue después de ${BOB_ESPERA_CERROJO}s: no se toca nada"; return 1
+  fi
+  poner_feeder_con_cerrojo "$@"; rc=$?
+  exec 9>&-
+  return "$rc"
+}
+
+poner_feeder_con_cerrojo() {
+  local id=$1 at=$2 ais rc
   quitar_cron || return 1
-  CASA_CRON=$(casa_de_cron) && o=$(orden_feeder "-w $BOB_ESPERA_SALUD") || return 1
   # Lo que cron necesita para interpolar el compose va en .env: cron no tiene el entorno de deploy.sh.
   escribir "${CLAVE}_IMAGEN" "$id" "${CLAVE}_ATESTACION" "$at" \
     BOB_VECINOS_TENANT "${BOB_VECINOS_TENANT:-}" BOB_FEEDER_DB_HOST "${BOB_FEEDER_DB_HOST:-}"
@@ -512,8 +543,28 @@ poner_feeder() {
   say "  aislamiento: $ais"
   compose rm -f "$SERVICIO" >&2 || true
   [ "$rc" = 0 ] || { parar_todo || return 4; return 3; }
-  say "  una pasada: $o"
-  como_cron "$o" >&2; rc=$?
+  say "  una pasada: $PASADA --con-cerrojo"
+  como_cron "$PASADA" --con-cerrojo >&2; rc=$?
   [ "$rc" = 0 ] || { say "  $SERVICIO: la pasada salió con $rc (sin línea en el crontab)"; return 1; }
   instalar_cron
+}
+
+# config/caja.env lo pasa compose por env_file a bob-web y al feeder, y lo lee el cliente de compose que corre bzzzops
+# desde cron. Solo configuración: las claves que documenta el runbook y ningún valor con forma de secreto.
+CAJA_ENV_CLAVES=" BOB_ORG_ID BOB_GOTRUE_URL BOB_DB_HOST BOB_PORTAL_URL BOB_DB_PORT BOB_DB_NAME BOB_PROXY_HOPS BOB_VECINOS_TENANT "
+comprobar_caja_env() {
+  local f=$BOB_RAIZ/config/caja.env l k v n=0
+  [ -f "$f" ] || no_empieza "no está $f"
+  while IFS= read -r l || [ -n "$l" ]; do
+    n=$((n + 1))
+    [[ "$l" =~ ^[[:space:]]*(#.*)?$ ]] && continue
+    [[ "$l" =~ ^([A-Z][A-Z0-9_]*)=(.*)$ ]] || no_empieza "$f:$n no es CLAVE=valor"
+    k=${BASH_REMATCH[1]}; v=${BASH_REMATCH[2]}
+    [[ "$CAJA_ENV_CLAVES" == *" $k "* ]] || no_empieza "$f:$n: $k no es configuración de la caja (solo:$CAJA_ENV_CLAVES); un secreto va en secrets/"
+    [[ "$v" =~ ://[^/@[:space:]]*:[^@[:space:]]*@ ]] && no_empieza "$f:$n: $k lleva una URL con contraseña"
+    [[ "$v" =~ [?\&\;]([A-Za-z_]*([Pp][Aa][Ss][Ss]|[Tt][Oo][Kk][Ee][Nn]|[Ss][Ee][Cc][Rr][Ee][Tt]|[Cc][Ll][Aa][Vv][Ee]|[Kk][Ee][Yy]))[A-Za-z_]*= ]] \
+      && no_empieza "$f:$n: $k lleva una contraseña o un token en un parámetro"
+    [[ "$v" =~ eyJ[A-Za-z0-9_-]{6,} ]] && no_empieza "$f:$n: $k lleva algo con forma de JWT"
+  done < "$f"
+  return 0
 }
