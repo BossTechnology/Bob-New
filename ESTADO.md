@@ -62,7 +62,8 @@ Resuelto el 23-11 (respuestas oficiales de Federico en Relevo):
   - el alta de la vecina y `generar-secretos-vecina.sh` (sesión de Bzzz);
   - sacar `compose/l7-bob.yml` (77.4);
   - ~~los ficheros del feeder~~: hecho (2026-11-26). `deploy.sh` acepta el `secrets/vecinos/` que deja `cert-vecina.sh` (solo `cliente.key` 600 y `cliente.crt`/`ca.crt`, de 65534) y el compose monta esos tres. El feeder sigue fuera de v1 (3.7, P-F1 y P-H8 sin hacer): BOb arranca vacío. `migrador.env` ya no es de este paquete: lo lee `firma-instalacion … resto` de BOb-engine.
-  - **la imagen del feeder no la construye ni la firma nadie**: `construir-imagen-bob.sh` de Bzzz solo hace bob-web, y por P-H8 el guion del feeder va en Bzzz. `deploy.sh --feeder` ya exige tar de una imagen `bob-feeder:<12 hex>` y atestación que case.
+  - **la imagen del feeder:** el guion que la prepara sin firmar, `firmar-atestacion-bob.sh` y `comprobar-entrega-bob.sh` están en Bzzz (P-H8, Bzzz#504, fusionado el 28-11). Ninguna imagen se ha construido, firmado ni atestado todavía para una caja: lo hace Henry. `deploy.sh --feeder` exige tar de una imagen `bob-feeder:<12 hex>` y atestación que case.
+  - **las vistas de BOb en `bzzz-vecinos` (P-F1):** `eventos`, `detecciones`, `miembros_vistos` y `marca_de_agua` están en el código de Bzzz desde `8e7b793` (`vecinos/servicio/vistas.py`, usuario `bob_lector`), la versión que tiene Febor. **No verificado en ninguna caja**: nadie ha llamado a `v1/bob/eventos` ni a `v1/bob/marca_de_agua`, y `bzzz-vecinos` no expone `/salud` en Febor hasta B13. El «hoy solo sirve `v1/bob/ping`» de `PRIMERA-PUESTA-FEBOR.md` está desactualizado en cuanto al código.
 - **Riesgos de v1 aceptados, anotados en el runbook:**
   - cualquiera en `bzzz-edge` llega a `bob-web:3000` sin la puerta y puede falsear `X-Forwarded-For` (ligado a D59);
   - tras una migración (`resto`), la vuelta atrás pone la imagen vieja sobre el esquema nuevo.
