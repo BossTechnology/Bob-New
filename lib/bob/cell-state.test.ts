@@ -84,5 +84,8 @@ test('reasons become sentences, the first one plus how many more', () => {
   assert.match(reasonText('capability_not_declared:resolution'), /resolución/)
   assert.match(reasonText('no_definition:D-15'), /D-15/)
   assert.equal(reasonText('something_new'), 'something_new')
+  // D55: with the switch off (the default on a box), ORGA cells carry this reason; never the bare code.
+  assert.match(reasonText('sentiment_switch_off'), /apagado/)
+  assert.notEqual(reasonText('sentiment_switch_off'), 'sentiment_switch_off')
   assert.match(reasonSummary(['telemetry_not_started', 'source_key_unset']), /\(y 1 más\)$/)
 })
