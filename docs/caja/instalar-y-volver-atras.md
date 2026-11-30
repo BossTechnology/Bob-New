@@ -19,7 +19,7 @@ repo contra una caja de cliente sin su visto bueno en cada corrida.
                            resto` de BOb-engine. Este paquete no lo lee y ningún contenedor lo monta
   atestaciones/            las atestaciones de cada imagen desplegada, con su .sig (la caja las lee de aquí:
                            Henry, 2026-11-25, «/opt/<v>/atestaciones/»)
-  deploy.sh  rollback.sh  lib.sh  fijos.sh  comprobar-aislamiento.sh
+  deploy.sh  rollback.sh  lib.sh  fijos.sh  comprobar-aislamiento.sh  pasada-feeder.sh
 ```
 
 Los contenedores son `bob-web` y `bob-feeder`, del proyecto de compose `bob`:
@@ -156,6 +156,68 @@ en `bzzz-vecinos` (P-F1). Cuando existan los tres:
 
 Antes de eso, el perfil `feeder` no se levanta.
 
+**El feeder no se queda en marcha: corre cada 15 minutos desde el crontab de `bzzzops`** (Henry, 2026-11-29). El feeder
+de BOb-engine hace una pasada y sale (`feeder/main.mjs`: 0 completó, 1 falló un paso, 2 configuración). Con
+`restart: unless-stopped`, docker lo relanzaría en bucle; por eso `bob-feeder` va con `restart: "no"`. Cada pasada la
+hace `pasada-feeder.sh`, que va en `/opt/bob` con los demás guiones, de root y sin escritura para otros.
+
+Lo que hace `deploy.sh --feeder` en el paso 5, todo con el cerrojo de las pasadas cogido (`flock` sobre
+`<casa>/.bob-feeder.lock`). Si una pasada de cron sigue, espera a que acabe, hasta `BOB_ESPERA_CERROJO` segundos. Nunca
+espera menos de lo que puede durar una pasada (600 + 30 de gracia + 30 de margen = 660; si se pide menos, sube a eso).
+Pasado ese plazo, o si el cerrojo no se puede abrir, no toca nada: ni la imagen ni el crontab. `deploy.sh` lo dice
+(`fallo: una pasada del feeder sigue después de 660s; no se tocó nada …`) y **no** vuelve a la imagen anterior:
+1. quita la línea del feeder del crontab de `bzzzops`, si la hay;
+2. escribe en `.env` la imagen, `BOB_VECINOS_TENANT` y `BOB_FEEDER_DB_HOST`, que cron necesita para interpolar el
+   compose, porque no tiene el entorno de `deploy.sh`;
+3. crea el contenedor sin arrancarlo, lo pasa por `comprobar-aislamiento.sh` y lo borra;
+4. corre una pasada como `bzzzops` y con el entorno de cron (`pasada-feeder.sh --con-cerrojo`). Tiene que salir con 0;
+5. solo entonces pone **una** línea en el crontab de `bzzzops`, con la marca al final:
+
+```
+*/15 * * * * PATH=/usr/bin:/bin /opt/bob/pasada-feeder.sh # bob-feeder, de Bob-New deploy/caja
+```
+
+`<casa>` es la casa de `bzzzops` en `/etc/passwd`. Ahí van el cerrojo y el registro: ya existe y es suya.
+- **Una pasada a la vez.** Desde cron, `pasada-feeder.sh` pide el cerrojo con `flock -n`: si la anterior sigue, lo
+  dice en el registro y no empieza.
+- **600 segundos por pasada** (`timeout`, con 30 de gracia antes de matarla), menos que los 15 minutos de cron. Una
+  pasada colgada se corta (`pasada_cortada`, 124), queda en el registro y su contenedor se borra: no hace que las
+  siguientes se salten para siempre. Una pasada que matan con SIGKILL (137: sin memoria por el techo del compose, o
+  que no paró tras el tiempo) queda como `pasada_matada`, no como cortada.
+- **El registro, `<casa>/bob-feeder.log`.** Con `run --rm` docker no guarda el log del contenedor, así que el registro
+  es la única copia. Tiene modo 600 y, pasados 5 MB, se queda con el último MB.
+- **Nada de contraseñas en el registro.** El feeder dice que no imprime credenciales, pero sus `fatal` y
+  `step_failed` llevan el mensaje del error tal cual (BOb-engine `feeder/main.mjs`). Por eso `pasada-feeder.sh` tacha
+  antes de escribir:
+  - por el nombre de la clave, sin mirar mayúsculas: `password`, `passwd`, `pwd`, `secret`, `token`, `key`, `clave` y
+    `authorization`, dentro de cualquier nombre (`BOB_FEEDER_CLAVE`, `SERVICE_ROLE_KEY`, `db_password`);
+  - el valor entre comillas o sin ellas, tras `=` o `:` (JSON y YAML también), y `Bearer …`;
+  - en una URL, la contraseña hasta la última `@` antes del host (`://usuario:***@`).
+
+  `source_key` (la fuente de un canal) no se tacha.
+- **Correrlo dos veces deja una línea:** la marca sustituye la línea; no se añade otra. Las demás líneas del crontab
+  de `bzzzops` (las de Bzzz) no se tocan.
+- **Una pasada que no sale con 0 no para bob-web.** Que `bzzz-vecinos` esté caído o que falte configuración no es
+  un fallo de seguridad. `deploy.sh` lo dice, prueba la imagen anterior y, si tampoco sale con 0, el feeder queda
+  **sin línea** en el crontab (solo una pasada con 0 la pone). Se vuelve a probar con `deploy.sh --feeder` otra vez.
+- **Si el aislamiento falla**, para todo lo de BOb, como con bob-web. `parar_todo` también quita la línea: un fallo
+  de seguridad no vuelve solo a los 15 minutos.
+
+**La respuesta a la objeción de P5 del 19 nov** (BOb-engine `docs/p5-application-layer.md`, Q6). P5 descartó un
+temporizador del host porque sería «un lector más de `bob/app.env`». Este no lo es:
+- ni la línea de cron ni `pasada-feeder.sh` leen `app.env`, `feeder.env` ni ningún otro secreto. Solo llaman a
+  `docker compose run`, y a `docker rm -f bob-feeder` tras una pasada cortada;
+- los ficheros de `secrets/` los monta el demonio de docker dentro del contenedor;
+- el cliente de compose que corre `bzzzops` lee solo `compose.yml`, `.env` (imágenes y configuración, sin secretos) y
+  `config/caja.env`. Por eso esos tres tienen que ser legibles para `bzzzops`;
+- `deploy.sh` y `rollback.sh` no empiezan si `config/caja.env` lleva algo que no sea configuración. Solo aceptan
+  `BOB_ORG_ID`, `BOB_GOTRUE_URL`, `BOB_DB_HOST` y `BOB_PORTAL_URL`, y si hacen falta `BOB_DB_PORT`, `BOB_DB_NAME`,
+  `BOB_PROXY_HOPS` y `BOB_VECINOS_TENANT`. Tampoco aceptan una URL con contraseña, un token en un parámetro ni nada con
+  forma de JWT.
+
+`deploy.sh --feeder` y `rollback.sh --feeder` no empiezan sin `flock`, `timeout`, `crontab`, `runuser`, la casa de
+`bzzzops` ni `pasada-feeder.sh` (de root y sin escritura para otros).
+
 ## Volver atrás
 
 ```bash
@@ -168,6 +230,10 @@ cd /opt/bob
   salud, la puerta por Traefik y el aislamiento igual que el deploy. La que corría pasa a ser la anterior, así que
   correrlo dos veces deja todo como estaba.
 - **Si falla la seguridad**, para todo lo de BOb.
+- **Con `--feeder`, lo primero es quitar la línea del feeder del crontab de `bzzzops`**, antes de cualquier
+  comprobación: el feeder sale del crontab aunque después `rollback.sh` no empiece. Vuelve solo si la pasada de la
+  imagen anterior sale con 0. Si no sale con 0, bob-web no se toca. Si una pasada sigue más de lo que se espera el
+  cerrojo, no cambia de imagen y la anterior se queda como anterior.
 - **Lo que sale:** `vuelta-atras: …` con rc 0, `fallo: …` con rc 1 o `no-empieza: …` con rc 2.
 - **No toca la base** (ver «Riesgos de v1»).
 
