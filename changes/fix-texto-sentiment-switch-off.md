@@ -1,0 +1,1 @@
+- La vista técnica de sentimiento dice en español que el sentimiento está apagado en el canal hasta la aceptación escrita del cliente (D55), en vez del código `sentiment_switch_off`.

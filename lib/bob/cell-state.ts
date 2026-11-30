@@ -120,6 +120,8 @@ const REASON_TEXT: Record<string, string> = {
   actor_sum_exceeds_channel: 'Los actores suman más que la celda del canal: defecto del alimentador.',
   // Slice 4 (BOb-engine, docs/slice-4-sentiment.md §5, §13).
   accounting_gap: 'Las cuentas no cuadran: etiquetados + abstenciones + clasificador caído + etiqueta perdida no da los turnos del cliente. No se ajusta nada.',
+  // D55 (BOb-engine 20261130100100): the switch per channel is off until the customer's written acceptance.
+  sentiment_switch_off: 'El sentimiento está apagado en este canal hasta registrar la aceptación escrita del cliente.',
 }
 
 const BLEND_SOURCE: Record<string, string> = { orga: 'ORGA (lo que dijo el cliente)', meca: 'MECA (lo que mostró la interfaz)' }
