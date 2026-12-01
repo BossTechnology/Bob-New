@@ -1,6 +1,6 @@
 // POST /api/bob/channels — declare a source channel in bob.channels: type,
 // name, source_key, lag_seconds and adapter_kind (Configuración · Canales de
-// origen). admin and analyst. SR-1 is checked in the same transaction; a
+// origen). admin only. SR-1 is checked in the same transaction; a
 // refusal is a 409 with its reason. Not /api/config/channels, which is where
 // alerts are sent (notification_channels).
 import { NextRequest } from 'next/server'
@@ -16,5 +16,5 @@ export async function POST(request: NextRequest) {
     const parsed = parseNewChannel(body)
     if (!parsed.ok) return badReq(parsed.error)
     return created(await createChannelSource(orgId, parsed.value))
-  })
+  }, { adminOnly: true })
 }

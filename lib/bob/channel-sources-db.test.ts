@@ -102,6 +102,7 @@ test('a repeated source_key in the org is a 409 with words, not a 500', { skip }
 })
 
 test('an update changes only what it carries; the source_key stays when not sent', { skip }, async () => {
+  await rb.owner.query('UPDATE bob.organizations SET telemetry_started_at = NULL WHERE id = $1', [A])
   const saved = await updateChannelSource(A, A_WHATSAPP, { lag_seconds: null, adapter_kind: 'native_otel' }, TENANT_A, rb.pool)
   assert.equal(saved.id, A_WHATSAPP)
   assert.deepEqual(await rowOf(A_WHATSAPP), {
@@ -127,4 +128,62 @@ test('the channel types offered are exactly what the base CHECK accepts', { skip
   const inBase = [...rows[0].def.matchAll(/'([a-z_]+)'::text/g)].map((m: RegExpMatchArray) => m[1]).sort()
   assert.ok(inBase.length > 0, `no values parsed from ${rows[0].def}`)
   assert.deepEqual([...CHANNEL_TYPES].sort(), inBase)
+})
+
+// The key of a channel that already receives data is not changed from the
+// screen, as the slug is frozen once telemetry_started_at is set (D-18): after
+// that, a new key is a migration of the history, not an edit. The org marker
+// is the one BOb has; a channel on the unset sentinel has never emitted, so
+// declaring its first key is allowed.
+const telemetry = (org: string, at: string | null) =>
+  rb.owner.query('UPDATE bob.organizations SET telemetry_started_at = $2 WHERE id = $1', [org, at])
+
+test('with telemetry, changing the key of an emitting channel is a 409 and nothing changes', { skip }, async () => {
+  await telemetry(A, '2026-11-01T00:00:00Z')
+  await assert.rejects(
+    updateChannelSource(A, A_WHATSAPP, { source_key: 'ycloud', lag_seconds: 30, adapter_kind: 'external' }, TENANT_A, rb.pool),
+    (e: unknown) => e instanceof ApiError && e.status === 409 && /recibe datos/.test(e.message))
+  assert.deepEqual(await rowOf(A_WHATSAPP), {
+    org_id: A, channel_type: 'whatsapp', display_name: 'WhatsApp', source_key: 'tenant-a.whatsapp',
+    lag_seconds: 0, adapter_kind: 'signal_maker',
+  })
+})
+
+test('with telemetry, lag and adapter still change, and sending the same key is not a change', { skip }, async () => {
+  await telemetry(A, '2026-11-01T00:00:00Z')
+  await updateChannelSource(A, A_WHATSAPP, { lag_seconds: 45, adapter_kind: null }, TENANT_A, rb.pool)
+  assert.equal((await rowOf(A_WHATSAPP)).lag_seconds, 45)
+  await rb.owner.query("UPDATE bob.channels SET source_key = 'pbx' WHERE id = $1", [A_WHATSAPP])
+  await updateChannelSource(A, A_WHATSAPP, { source_key: 'pbx', lag_seconds: 50, adapter_kind: null }, TENANT_A, rb.pool)
+  assert.equal((await rowOf(A_WHATSAPP)).lag_seconds, 50)
+})
+
+test('with telemetry, a channel on the sentinel takes its first key', { skip }, async () => {
+  await telemetry(A, '2026-11-01T00:00:00Z')
+  await rb.owner.query("UPDATE bob.channels SET source_key = '__unset__:' || id::text WHERE id = $1", [A_WHATSAPP])
+  await updateChannelSource(A, A_WHATSAPP, { source_key: 'ycloud', lag_seconds: null, adapter_kind: null }, TENANT_A, rb.pool)
+  assert.equal((await rowOf(A_WHATSAPP)).source_key, 'ycloud')
+})
+
+test('without telemetry the key changes (a typo before data is a correction)', { skip }, async () => {
+  await telemetry(A, null)
+  await updateChannelSource(A, A_WHATSAPP, { source_key: 'ycloud', lag_seconds: null, adapter_kind: null }, TENANT_A, rb.pool)
+  assert.equal((await rowOf(A_WHATSAPP)).source_key, 'ycloud')
+})
+
+test('the read says which keys are locked', { skip }, async () => {
+  // The marker is set once and never cleared (D-18), so: first without, then with.
+  await rb.owner.query("UPDATE bob.channels SET source_key = '__unset__:' || id::text WHERE id = 'aaaaaaaa-2222-4000-8000-00000000000a'")
+  const before = await readChannelSources(A, TENANT_A, rb.pool)
+  assert.equal(before.channels.some((c) => c.key_locked), false)
+  await telemetry(A, '2026-11-01T00:00:00Z')
+  const r = await readChannelSources(A, TENANT_A, rb.pool)
+  assert.equal(r.channels.find((c) => c.id === A_WHATSAPP)!.key_locked, true)
+  assert.equal(r.channels.find((c) => c.id === 'aaaaaaaa-2222-4000-8000-00000000000a')!.key_locked, false)
+})
+
+test('with telemetry, a channel declared now comes back locked like the rest', { skip }, async () => {
+  await telemetry(A, '2026-11-01T00:00:00Z')
+  const c = await createChannelSource(A, NEW, TENANT_A, rb.pool)
+  assert.equal(c.key_locked, true)
 })

@@ -61,11 +61,15 @@ export function ChannelEditor({ c }: { c: ChannelSourceRow }) {
   }
 
   const keyWarn = key !== '' && !SOURCE_KEY.test(key)
+  // The server refuses it too (409); the field says so before anyone tries.
+  const hint = c.key_locked
+    ? 'Este canal ya recibe datos con esta clave: cambiarla separaría su historia, así que se cambia con una migración, no desde aquí.'
+    : keyWarn && key === original ? 'Esta clave no tiene la forma de una fuente de la caja; se puede dejar, pero no cambiar a otra igual.' : KEY_HINT
   return (
     <form className={styles.form} onSubmit={submit}>
       <label className={styles.field}>Clave de fuente
-        <input value={key} onChange={(e) => setKey(e.target.value)} placeholder="sin clave" autoComplete="off" spellCheck={false} />
-        <span className={styles.hint}>{keyWarn && key === original ? 'Esta clave no tiene la forma de una fuente de la caja; se puede dejar, pero no cambiar a otra igual.' : KEY_HINT}</span>
+        <input value={key} onChange={(e) => setKey(e.target.value)} placeholder="sin clave" autoComplete="off" spellCheck={false} disabled={c.key_locked} />
+        <span className={styles.hint}>{hint}</span>
       </label>
       <label className={styles.field}>Retraso (segundos)
         <input inputMode="numeric" value={lag} onChange={(e) => setLag(e.target.value)} placeholder="no declarado" />

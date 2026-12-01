@@ -44,7 +44,7 @@ El resto de `app/api/*` es el backend de la discovery: ninguna pantalla de la de
 | `/api/config/anomalies`, `/anomalies/:key` | PostgREST | `bob.anomaly_rules`, `bob.response_rules` |
 | `/api/config/textrules`, `/textrules/:metricId` | PostgREST | `bob.text_rules`, `bob.response_rules` |
 | `/api/config/channels`, `/channels/:id` | PostgREST | `bob.notification_channels`, `bob.response_rules` |
-| `/bob/settings`, `POST /api/bob/channels`, `PUT /api/bob/channels/:id` | no existía (solo un `INSERT` a mano) | `bob.channels`: `source_key`, `lag_seconds`, `adapter_kind`, sin `config`; SR-1 comprobado en la misma transacción |
+| `/bob/settings`, `POST /api/bob/channels`, `PUT /api/bob/channels/:id` | no existía (solo un `INSERT` a mano) | `bob.channels`: `source_key`, `lag_seconds`, `adapter_kind`, sin `config`; escribe solo admin; SR-1 comprobado en la misma transacción; la clave de un canal con telemetría no se cambia (409) |
 | `/api/config/responses`, `/responses/:id` | PostgREST | `bob.response_rules`, sin los campos `webhook_*` (BOb-engine los quitó) |
 | `/api/health` | service role contra `organizations` | `SELECT 1` como `bob_app` y `GET /health` de GoTrue; 503 si alguno no responde |
 | `/auth/login`, `/auth/logout`, `/auth/refresh`, `/auth/me` | `@supabase/ssr` con `NEXT_PUBLIC_SUPABASE_*` | GoTrue de la caja por dentro (`BOB_GOTRUE_URL`, sin `/auth/v1`), en tiempo de ejecución |

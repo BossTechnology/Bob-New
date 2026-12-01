@@ -1,5 +1,6 @@
 // PUT /api/bob/channels/:id — the lag, the adapter and, when it is sent, the
-// source_key of one source channel of the box's org. admin and analyst. A
+// source_key of one source channel of the box's org. admin only; the key of
+// a channel that already receives data is locked (409). A
 // channel of another org is a 404 (RLS hides it); SR-1 refuses with a 409.
 import { NextRequest } from 'next/server'
 import { badReq, ok } from '@/lib/api-response'
@@ -18,5 +19,5 @@ export async function PUT(request: NextRequest, ctx: { params: Promise<{ id: str
     const parsed = parseChannelPatch(body)
     if (!parsed.ok) return badReq(parsed.error)
     return ok(await updateChannelSource(orgId, id, parsed.value))
-  })
+  }, { adminOnly: true })
 }

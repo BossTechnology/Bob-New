@@ -22,9 +22,9 @@ const READ = (s: Sr1): ChannelSourcesRead => ({
   sr1: s,
   channels: [
     { id: '11111111-1111-4111-8111-111111111111', channel_type: 'voice', display_name: 'Conmutador Demo',
-      source_key: 'pbx', key_unset: false, lag_seconds: 900, adapter_kind: 'external', active: true },
+      source_key: 'pbx', key_unset: false, key_locked: false, lag_seconds: 900, adapter_kind: 'external', active: true },
     { id: '22222222-2222-4222-8222-222222222222', channel_type: 'whatsapp', display_name: 'WhatsApp Demo',
-      source_key: '__unset__:22222222-2222-4222-8222-222222222222', key_unset: true, lag_seconds: null, adapter_kind: null, active: true },
+      source_key: '__unset__:22222222-2222-4222-8222-222222222222', key_unset: true, key_locked: false, lag_seconds: null, adapter_kind: null, active: true },
   ],
 })
 const MATCH: Sr1 = { kind: 'match', slug: 'bzzz-demo-01' }
@@ -50,13 +50,14 @@ test('a viewer reads the channels without forms or jargon', async () => {
 })
 
 for (const role of ['admin', 'analyst']) {
-  test(`${role} sees the three columns and the editors`, async () => {
+  test(`${role} sees the three columns; only admin gets the editors`, async () => {
     const html = await render(role, READ(MATCH))
     assert.match(html, /source_key/)
     assert.match(html, /pbx/)
     assert.match(html, /900/)
     assert.match(html, /external/)
-    assert.match(html, /<form/)
+    if (role === 'admin') assert.match(html, /<form/)
+    else assert.doesNotMatch(html, /<form/)
     // The sentinel is said in words; the raw key is not printed.
     assert.equal(html.includes('__unset__'), false)
     assert.match(html, /sin clave de fuente/i)
@@ -76,3 +77,19 @@ for (const s of [
     assert.doesNotMatch(html, /<form/)
   })
 }
+
+test('a locked key is shown disabled, with the reason, while lag and adapter stay editable', async () => {
+  const read = READ(MATCH)
+  read.channels[0] = { ...read.channels[0], key_locked: true }
+  const html = await render('admin', read)
+  const forms = html.split('<form').slice(1)
+  const locked = forms.find((f) => f.includes('value="pbx"'))
+  assert.ok(locked, 'the editor of the locked channel is rendered')
+  assert.match(locked!, /<input[^>]*value="pbx"[^>]*disabled=""|<input[^>]*disabled=""[^>]*value="pbx"/)
+  assert.match(locked!, /ya recibe datos/)
+  assert.match(locked!, /placeholder="no declarado"/)
+  // The sentinel channel's editor is not locked.
+  const open = forms.find((f) => !f.includes('value="pbx"') && f.includes('placeholder="sin clave"'))
+  assert.ok(open)
+  assert.doesNotMatch(open!.split('</label>')[0], /disabled/)
+})
