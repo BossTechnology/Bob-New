@@ -18,7 +18,7 @@ const skip = !hasDocker && !process.env.CI ? 'docker compose is not available he
 
 type Service = {
   image: string; user?: string; read_only?: boolean; ports?: unknown[]
-  cap_drop?: string[]; security_opt?: string[]; container_name?: string
+  cap_drop?: string[]; security_opt?: string[]; container_name?: string; restart?: string
   environment?: Record<string, string>; labels?: Record<string, string>
   networks?: Record<string, unknown>; profiles?: string[]
   volumes?: { type: string; source: string; target: string; read_only?: boolean }[]
@@ -49,6 +49,12 @@ test('both services are bob-*, by image id, hardened and capped', { skip }, () =
     const l = s.deploy?.resources?.limits
     assert.ok(l?.cpus && l.memory && l.pids, `${name} has no cpu, memory and pids limits`)
   }
+})
+
+test('the app stays up; the feeder is one pass and is never restarted by docker (cron runs it)', { skip }, () => {
+  const c = full()
+  assert.equal(c.services['bob-web'].restart, 'unless-stopped')
+  assert.equal(c.services['bob-feeder'].restart, 'no')
 })
 
 test('the web image is required and never a tag fallback', { skip }, () => {

@@ -17,7 +17,11 @@
 #   3. carga la imagen (docker load) y busca su referencia local: con overlay2 es la config; con el almacén de
 #      containerd, el digest al que apunta el index.json del tar. Esa referencia es la que corre y la que se guarda;
 #   4. guarda la imagen que corre como anterior, pone la nueva y levanta;
-#   5. comprueba: el contenedor sano, la puerta por Traefik (obligatoria para bob-web) y el aislamiento;
+#   5. comprueba: el contenedor sano, la puerta por Traefik (obligatoria para bob-web) y el aislamiento. El feeder
+#      no se queda en marcha: se crea, pasa el aislamiento, corre una pasada (`docker compose run --rm`, como bzzzops)
+#      que tiene que salir con 0 y solo entonces queda en el crontab de bzzzops, cada 15 minutos (lib.sh, poner_feeder).
+#      Todo eso con el cerrojo de las pasadas cogido: si una pasada de cron sigue, espera a que acabe. Una pasada que
+#      no sale con 0 no es un fallo de seguridad: bob-web no se toca y el feeder queda sin línea en el crontab;
 #   6. si la nueva no queda sana, vuelve a la anterior, con su atestación comprobada otra vez. Si lo que falla es
 #      la seguridad (aislamiento roto o Traefik sin la puerta delante), NO vuelve atrás: para todo lo de BOb.
 #   La vuelta atrás es solo de la imagen: si `resto` aplicó migraciones antes, la imagen vieja corre sobre el esquema
@@ -43,10 +47,12 @@ componente "$COMP"
 [ -f "$TAR" ] || no_empieza "falta --imagen <tar> (o no existe)"
 [ -f "$AT" ] && [ -f "$AT.sig" ] || no_empieza "falta --atestacion <fichero> con su .sig al lado"
 for c in docker python3 curl; do command -v "$c" >/dev/null || no_empieza "falta $c"; done
+[ "$COMP" = feeder ] && exigir_cron
 [ -f "$BOB_COMPOSE" ] || no_empieza "no está $BOB_COMPOSE"
 [ -f "$BOB_ENV" ] || no_empieza "no está $BOB_ENV (BOB_HOST y, después del primer deploy, las imágenes)"
 CAJA_ENV=$BOB_RAIZ/config/caja.env
 [ -f "$CAJA_ENV" ] || no_empieza "no está $CAJA_ENV"
+comprobar_caja_env
 exigir_secretos
 [ "$COMP" = feeder ] && tenant_del_feeder
 comprobar_raiz_y_secretos
@@ -85,7 +91,9 @@ cp "$AT" "$GUARDADA" && cp "$AT.sig" "$GUARDADA.sig" || no_empieza "no pude guar
 
 say "== 4. poner $ID"
 # Sin contenedor es la primera instalación; cualquier otro error de docker no se toma por eso.
-ANT_ID=$(docker inspect -f '{{.Image}}' "$SERVICIO" 2>"$P/err.inspect"); RC=$?
+# El feeder no deja contenedor (`run --rm`): la imagen que corre es la de .env.
+if [ "$COMP" = feeder ]; then ANT_ID=$(leer "${CLAVE}_IMAGEN"); RC=0
+else ANT_ID=$(docker inspect -f '{{.Image}}' "$SERVICIO" 2>"$P/err.inspect"); RC=$?; fi
 if [ "$RC" != 0 ]; then
   grep -qi 'no such' "$P/err.inspect" || no_empieza "docker inspect $SERVICIO falló: $(head -c 160 "$P/err.inspect")"
   ANT_ID=
@@ -106,12 +114,14 @@ say "== 5. comprobar"
 poner "$REF" "$GUARDADA"; RC=$?
 case "$RC" in
   0) echo "desplegada: $ID ($SERVICIO)"; exit 0 ;;
+  5) echo "fallo: $MOTIVO_CERROJO; no se tocó nada de lo que corre: ni la imagen del feeder ni el crontab (no se vuelve a la anterior)"; exit 1 ;;
   3) echo "fallo: $ID no es segura (aislamiento roto o sin la puerta delante); todo lo de BOb queda parado"; exit 1 ;;
   4) echo "fallo: $ID no es segura (aislamiento roto o sin la puerta delante) y NO se pudo parar todo lo de BOb (siguen: $PARAR_RESTOS): pararlo a mano"; exit 1 ;;
 esac
 
 say "== 6. la nueva no quedó sana: vuelta atrás"
 if ! es_id "${ANT_ID:-}"; then
+  [ "$COMP" = feeder ] && { fallo_sin_sanar "$ID no quedó sana y no hay imagen anterior"; exit 1; }
   compose stop "$SERVICIO" >&2 || true
   echo "fallo: $ID no quedó sana y no hay imagen anterior; $SERVICIO queda parado"
   exit 1
@@ -120,6 +130,7 @@ ANT_CFG=$(config_de "$ANT_ID")
 LINEA=$(atestar "$ANT_AT" "${ANT_CFG:-sin-config}"); RC=$?
 say "   atestación de la anterior: $LINEA"
 if [ "$RC" != 0 ]; then
+  [ "$COMP" = feeder ] && { fallo_sin_sanar "$ID no quedó sana y la anterior $ANT_ID no está atestada ($LINEA)"; exit 1; }
   compose stop "$SERVICIO" >&2 || true
   echo "fallo: $ID no quedó sana y la anterior $ANT_ID no está atestada ($LINEA); $SERVICIO queda parado"
   exit 1
@@ -131,6 +142,6 @@ case "$RC" in
   0) echo "vuelta-atras: $ID no quedó sana; corre otra vez $ANT_ID" ;;
   3) echo "fallo: $ID no quedó sana y la anterior $ANT_ID no es segura; todo lo de BOb queda parado" ;;
   4) echo "fallo: $ID no quedó sana y la anterior $ANT_ID no es segura; NO se pudo parar todo lo de BOb (siguen: $PARAR_RESTOS): pararlo a mano" ;;
-  *) fallo_y_parar "$ID no quedó sana y la vuelta a $ANT_ID tampoco" ;;
+  *) fallo_sin_sanar "$ID no quedó sana y la vuelta a $ANT_ID tampoco" ;;
 esac
 exit 1

@@ -14,22 +14,21 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # The BOb-engine commit whose schema `bob` and fixture the live tests read.
-  # Bump it by hand when the contract moves. BOb-engine main with Slice 5 and
-  # its security fixes (F-52 to F-55, F-58, F-59: `d235954`): thresholds, cooldown,
-  # escalation and the evaluator, and `bob_app` with no write on `alert_log`. The
-  # thresholds write now targets Slice 5's scoped unique index (F-48).
-  BOB_ENGINE_REF: d235954f4df9eb062e5982d4d1a42244addbb5ed
-  # The BOb-engine commit with Slice 7 (the drill-downs): the merge of #70 on
-  # main. Only the drill-down job reads it.
-  BOB_ENGINE_REF_SLICE7: 9e5db68756eaa6b2c0b271e3874bdd9eb7e22a3d
-  # The BOb-engine commit with Slice 4 without D55 (the sentiment panel and
-  # bob.sentiment_config): the merge of #73 on main. Only the sentiment job reads it.
-  BOB_ENGINE_REF_SLICE4: 03d2c454e1baf64712e6b7c23670ba2deab61f85
+  # El motor de Febor v2 (miércoles 2 dic): la punta de BOb-engine#83
+  # (`febor-v2-paquete`, hacia `release/febor-v2`), aún sin fusionar. Tiene el
+  # Slice 5 (`d235954`), el Slice 7 (`9e5db68`) y el Slice 4 (`03d2c45`), así que
+  # los tres jobs en vivo corren contra el mismo motor que irá en la caja. Al
+  # fusionar #83, mover los cuatro pines al commit de fusión.
+  BOB_ENGINE_REF: f10545738af224896b5c3741766a592c27349c53
+  # Mismo motor; solo lo lee el job de los drill-downs.
+  BOB_ENGINE_REF_SLICE7: f10545738af224896b5c3741766a592c27349c53
+  # Mismo motor; solo lo lee el job del sentimiento.
+  BOB_ENGINE_REF_SLICE4: f10545738af224896b5c3741766a592c27349c53
   # Same CLI version as BOb-engine's own CI.
   SUPABASE_CLI_VERSION: 2.120.0
   # El commit de BOb-engine de cuyo feeder/main.mjs lee lib/bob/caja-feeder-vars.test.ts las variables del feeder.
-  BOB_FEEDER_ENGINE_REF: b7e2358b6187a590158d8fdef87d7b6076ca8f9d
+  # El mismo motor de Febor v2: el feeder que corre en la caja.
+  BOB_FEEDER_ENGINE_REF: f10545738af224896b5c3741766a592c27349c53
 
 jobs:
   static:

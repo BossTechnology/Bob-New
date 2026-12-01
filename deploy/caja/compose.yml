@@ -105,6 +105,10 @@ services:
   # 5432, postgres, bob_feeder.
   bob-feeder:
     <<: *endurecido
+    # Una pasada y sale (BOb-engine feeder/main.mjs): con unless-stopped docker lo volvería a lanzar en bucle. Lo corre
+    # cada 15 minutos el crontab de bzzzops con `docker compose run --rm`; la línea la pone `deploy.sh --feeder`
+    # después de una primera pasada con código 0 (Henry, 2026-11-29).
+    restart: "no"
     profiles: [feeder]
     image: ${BOB_FEEDER_IMAGEN:-sin-imagen-del-feeder}
     container_name: bob-feeder
