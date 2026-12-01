@@ -141,3 +141,48 @@ test('writeRoute lets in admin and analyst only', () => {
   assert.ok(m, 'writeRoute does not call requireAuth with a role list')
   assert.deepEqual(m[1].split(',').map((s) => s.trim().replace(/['"]/g, '')).sort(), ['admin', 'analyst'])
 })
+
+// Declaring where signal comes from is admin's (proposal of the harness,
+// 2026-12-01, until Henry decides): every writing handler under
+// app/api/bob/channels passes { adminOnly: true } to writeRoute, discovered.
+function adminOnlyCall(node: ts.Node, gate: string): boolean {
+  let found = false
+  const visit = (n: ts.Node) => {
+    if (found) return
+    if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === gate) {
+      const opt = n.arguments[2]
+      found = !!opt && ts.isObjectLiteralExpression(opt) && opt.properties.some((p) =>
+        ts.isPropertyAssignment(p) && ts.isIdentifier(p.name) && p.name.text === 'adminOnly'
+        && p.initializer.kind === ts.SyntaxKind.TrueKeyword)
+      return
+    }
+    ts.forEachChild(n, visit)
+  }
+  visit(node)
+  return found
+}
+
+export function notAdminOnly(files: { path: string; src: string }[]): string[] {
+  return files.filter((f) => {
+    const { gateName, writers } = handlers(f.src, f.path)
+    return writers.some((w) => !w.body || !gateName || !adminOnlyCall(w.body, gateName))
+  }).map((f) => f.path)
+}
+
+test('the source-channel writes are admin only', () => {
+  const files = routes('app/api/bob/channels').map((path) => ({ path, src: readFileSync(path, 'utf8') }))
+  assert.ok(files.filter((f) => writersOf(f).length > 0).length >= 2, 'the channel write routes are found')
+  assert.deepEqual(notAdminOnly(files), [])
+})
+
+test('the admin-only guard sees a channel write without it', () => {
+  const plain = { path: 'app/api/bob/channels/h/route.ts', src: GATE + 'export async function PUT(r) { return writeRoute(r, async () => ok(1)) }' }
+  const falsy = { path: 'app/api/bob/channels/i/route.ts', src: GATE + 'export async function PUT(r) { return writeRoute(r, async () => ok(1), { adminOnly: false }) }' }
+  const good = { path: 'app/api/bob/channels/j/route.ts', src: GATE + 'export async function PUT(r) { return writeRoute(r, async () => ok(1), { adminOnly: true }) }' }
+  assert.deepEqual(notAdminOnly([plain, falsy, good]), [plain.path, falsy.path])
+})
+
+test('adminOnly narrows after the gate: it never widens who writes', () => {
+  const src = readFileSync('lib/bob/threshold-api.ts', 'utf8')
+  assert.match(src, /if \(adminOnly && role !== 'admin'\) throw new ApiError\(403/)
+})

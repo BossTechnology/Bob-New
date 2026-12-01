@@ -9,12 +9,16 @@ import { screensEnabled } from './screen-gate.ts'
 import { dbRefusal } from './thresholds.ts'
 import { ResponseNotFoundError } from './thresholds-db.ts'
 
+// adminOnly narrows the gate after it, never widens it: the source channels
+// (Configuración) are admin's (proposal of the harness, 2026-12-01).
 export async function writeRoute(
   request: Request, run: (orgId: string, body: unknown) => Promise<Response>,
+  { adminOnly = false }: { adminOnly?: boolean } = {},
 ): Promise<Response> {
   if (!screensEnabled()) return Response.json({ ok: false, error: 'Not found' }, { status: 404 })
   try {
-    const { org_id } = await requireAuth(['admin', 'analyst'])
+    const { org_id, role } = await requireAuth(['admin', 'analyst'])
+    if (adminOnly && role !== 'admin') throw new ApiError(403, `Role ${role} is not permitted for this endpoint`)
     const body = await request.json().catch(() => null)
     return await run(org_id, body)
   } catch (e) {
