@@ -62,6 +62,8 @@ test('every route in app/ resolves to one access, and new ones default to off', 
     .sort()
   assert.deepEqual(served, [
     '/',
+    // Configuración · Canales de origen: bob.channels, written through writeRoute.
+    '/api/bob/channels', '/api/bob/channels/x',
     '/api/bob/interactions', '/api/bob/performance', '/api/bob/quality',
     '/api/bob/responses/x/level', '/api/bob/sentiment/weight', '/api/bob/thresholds/x',
     '/api/config/anomalies', '/api/config/anomalies/x',
@@ -72,7 +74,7 @@ test('every route in app/ resolves to one access, and new ones default to off', 
     '/api/health',
     '/auth/logout', '/auth/me', '/auth/portal', '/auth/refresh',
     '/bob/alerts', '/bob/alerts/x', '/bob/drilldown', '/bob/drilldown/bucket', '/bob/interactions', '/bob/performance', '/bob/quality',
-    '/bob/sentiment', '/bob/thresholds',
+    '/bob/sentiment', '/bob/settings', '/bob/thresholds',
     '/entrar',
     '/login',
   ])

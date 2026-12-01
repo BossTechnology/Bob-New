@@ -11,6 +11,7 @@
 // - lib/bob/screen-gate.ts answers what the test puts in globalThis.__bobGate,
 //   and the three reads of lib/bob/projection-reader.ts, and the two of
 //   lib/bob/drilldown-reader.ts, answer globalThis.__bobRead; everything else of the reader is the real module.
+//   So does readChannelSources of lib/bob/channel-sources-db.ts (Configuración).
 //   The pages themselves run unchanged.
 import { existsSync, readFileSync } from 'node:fs'
 import { registerHooks } from 'node:module'
@@ -22,6 +23,7 @@ const STUB = new URL('.render-stub/', ROOT)
 const GATE = new URL('lib/bob/screen-gate.ts', ROOT).href
 const READER = new URL('lib/bob/projection-reader.ts', ROOT).href
 const DRILL = new URL('lib/bob/drilldown-reader.ts', ROOT).href
+const CHSRC = new URL('lib/bob/channel-sources-db.ts', ROOT).href
 
 const STUBS: Record<string, string> = {
   'next-link.mjs': `import { createElement } from 'react'
@@ -38,6 +40,8 @@ export async function readQuality() { return globalThis.__bobRead }`,
   'drilldown-reader.mjs': `export * from '${DRILL}?real'
 export async function readDrilldown() { return globalThis.__bobRead }
 export async function readBucket() { return globalThis.__bobRead }`,
+  'channel-sources-db.mjs': `export * from '${CHSRC}?real'
+export async function readChannelSources() { return globalThis.__bobRead }`,
   'css-module.mjs': `export default new Proxy({}, { get: (_, k) => (typeof k === 'string' ? k : undefined) })`,
 }
 
@@ -65,6 +69,7 @@ export function registerPageHooks() {
       if (r.url === GATE) return stub('screen-gate.mjs')
       if (r.url === READER && !parent?.startsWith(STUB.href)) return stub('projection-reader.mjs')
       if (r.url === DRILL && !parent?.startsWith(STUB.href)) return stub('drilldown-reader.mjs')
+      if (r.url === CHSRC && !parent?.startsWith(STUB.href)) return stub('channel-sources-db.mjs')
       return r
     },
     load(url, context, next) {
@@ -73,6 +78,7 @@ export function registerPageHooks() {
       }
       if (url === `${READER}?real`) return next(READER, context)
       if (url === `${DRILL}?real`) return next(DRILL, context)
+      if (url === `${CHSRC}?real`) return next(CHSRC, context)
       if (url.endsWith('.tsx')) {
         const src = readFileSync(fileURLToPath(url), 'utf8')
         const out = ts.transpileModule(src, {

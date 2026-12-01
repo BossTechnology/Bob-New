@@ -9,6 +9,8 @@ Términos del proyecto y su significado exacto. Úsalos en código, commits, doc
 | Matriz de Performance | El bloque RENDIMIENTO de la demo: métricas por fila, actores (Cliente, Agente IA, Agente humano) por columna | `public/dashboard.html`, `app/bob/performance` |
 | Sin fila | No hay fila de proyección para esa celda en la ventana. No es cero | `lib/bob/matrix.ts` |
 | Cero observado | Hay filas y suman cero | `lib/bob/matrix.ts` |
+| Canal de origen | Una fila de `bob.channels`: de dónde llega la señal. Su clave de fuente (`source_key`) es el `bzzz.source` de la caja (SR-2); su retraso (`lag_seconds`), NULL si no está declarado y 0 si es en vivo (D-25); su adaptador (`adapter_kind`, D-16). No es un canal de notificación (`notification_channels`), que es adonde se envía una alerta | `lib/bob/channel-sources.ts`, `app/bob/settings` |
+| SR-1 | El identificador (slug) de la organización es el `bzzz.tenant` de la caja, `BOB_VECINOS_TENANT` en `caja.env`. Si no coinciden, ningún canal de origen se llena; la pantalla de Configuración no escribe mientras no coincidan | `lib/bob/channel-sources.ts` |
 | No configurado | Ningún canal de la selección declara la capacidad o la declaración que la fila necesita (contrato §5, §9.1, §9.2) | `lib/bob/matrix.ts` |
 | Organización de la caja | El único `org_id` de una caja (P5); bajo su claim lee `bob_app` | `BOB_ORG_ID` |
 | Sin acceso | Cuenta de GoTrue sin fila en `bob.users`, o con `active` distinto de verdadero. En la caja recibe 403; no es `viewer` | `lib/bob/roles.ts`, `lib/bob/box-proxy.ts` |
