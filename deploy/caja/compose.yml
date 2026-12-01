@@ -94,7 +94,7 @@ services:
   # etiquetas de Traefik y sin bzzz-edge.
   # NO ARRANCA EN v1: va en el perfil `feeder` y `deploy.sh --feeder` lo pone a mano. El adaptador (tarea 3.7) y la
   # lectura de la contraseña por fichero están fusionados en BOb-engine (#77 y #78) y el CI fija el feeder en el
-  # commit b7e2358 (BOB_FEEDER_ENGINE_REF). Faltan las vistas de bzzz-vecinos para BOb (P-F1) y su imagen en una caja.
+  # commit b7e2358 (BOB_FEEDER_ENGINE_REF). Las vistas de bzzz-vecinos para BOb (P-F1) están en el código de Bzzz desde 8e7b793; no verificado en una caja. El guion de la imagen (P-H8) está en Bzzz (#504); la imagen la construye, firma y atesta una persona, y no hay ninguna aún en una caja.
   # Los nombres de las variables los fija el adaptador: son las que lee `feeder/main.mjs` de BOb-engine, y
   # lib/bob/caja-feeder-vars.test.ts las compara con ese fichero. Los secretos van como RUTA a un fichero montado
   # (P5 §3.4), nunca como valor. BOB_VECINOS_TENANT sale de config/caja.env: lo lee `deploy.sh --feeder`
