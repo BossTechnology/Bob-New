@@ -217,3 +217,14 @@ test('an unknown range or offset is refused, and from/to win over range', () => 
   const w = resolveWindow({ range: 'month', from: '2026-11-17T00:00:00Z', to: '2026-11-18T00:00:00Z' }, wm)
   assert.equal(w.from.toISOString(), '2026-11-17T00:00:00.000Z')
 })
+
+// Contract §6.9. The fixture writes no snapshot, so this only proves that the
+// queue read does not break the screen's read on this engine: null before
+// 20261201110000, a list after it, never 'unreadable'. The rows, the states
+// and RLS are in queue-live.test.ts.
+test('the queue read runs as bob_app, and is asked now, not at the window end', { skip }, async () => {
+  const before = Date.now()
+  const read = await readPerformance(TENANT_A, WINDOW, pool!)
+  assert.ok(read.queues === null || Array.isArray(read.queues))
+  assert.ok(read.queueAt.getTime() >= before)
+})

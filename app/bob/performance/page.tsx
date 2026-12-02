@@ -24,6 +24,9 @@ import {
   BobConfigError, PROJECTIONS, UnknownChannelError, boxOrgId, readPerformance,
   type PerformanceRead,
 } from '@/lib/bob/projection-reader.ts'
+import {
+  QUEUE_FIGURES, buildQueues, paintQueueFigure, queueEmpty, queueSeen, queueTitle, queueUnreadable, type QueueBlock,
+} from '@/lib/bob/queue.ts'
 import styles from './matrix.module.css'
 
 export const dynamic = 'force-dynamic'
@@ -52,6 +55,7 @@ export default async function PerformanceMatrixPage({ searchParams }: { searchPa
   const matrix = buildMatrix(read.counts, read.responseTimes, read.selected, read.cells)
   const { from, to } = read.window
   const n = read.selected.length
+  const queues = buildQueues(read.queues, read.selected, read.queueAt ?? to)
   // Slice 7: a per-actor cell opens its drill-down. Only the counts have one
   // (a duration has no per-actor cell), and only once the states exist.
   const drill = (row: MatrixRow, actor: ActorType): string | null => {
@@ -71,6 +75,8 @@ export default async function PerformanceMatrixPage({ searchParams }: { searchPa
         <Head actors={matrix.actors} title="Stats" />
         {matrix.rows.map((r) => <Row key={r.spec.id} row={r} actors={matrix.actors} a={a} n={n} drill={drill} />)}
       </div>
+
+      <QueueView block={queues} a={a} n={n} />
 
       <div className={styles.sectionLabel}>{labelFailuresTitle(a)}</div>
       <div className={styles.rendGrid}>
@@ -131,6 +137,47 @@ function Row({ row, actors, a, n, drill }: {
       ))}
     </div>
   )
+}
+
+// Contract §6.9: each queue on its own row, and no total across queues (an
+// agent in two queues is in both). A viewer sees nothing when the database
+// has no bob_queue_state; admin and analyst read why.
+function QueueView({ block, a, n }: { block: QueueBlock; a: Audience; n: number }) {
+  if (!block.present) {
+    return a === 'technical'
+      ? <LegendView items={[{ text: 'bob.bob_queue_state no existe en esta base: la foto de la cola no se lee.' }]} />
+      : null
+  }
+  if (block.present === 'unreadable') {
+    return <>
+      <div className={styles.sectionLabel}>{queueTitle(a)}</div>
+      <p><NoteLine note={queueUnreadable(a)} /></p>
+    </>
+  }
+  return <>
+    <div className={styles.sectionLabel}>{queueTitle(a)}</div>
+    {block.queues.length === 0 ? <p><NoteLine note={queueEmpty(block, a, n)} /></p> : (
+      <table className={styles.table}>
+        <thead>
+          <tr>
+            <th>Canal</th><th>Cola</th>
+            {QUEUE_FIGURES.map((f) => <th key={f.key}>{f.label}</th>)}
+            <th>Foto</th>
+          </tr>
+        </thead>
+        <tbody>
+          {block.queues.map((q) => (
+            <tr key={q.channel_id + '\u0000' + q.queue_ref}>
+              <td>{q.channel.name}</td>
+              <td>{q.queue_ref}</td>
+              {QUEUE_FIGURES.map((f) => <td key={f.key}><PaintView p={paintQueueFigure(q, f.key, a)} /></td>)}
+              <td><PaintView p={queueSeen(q, block.at, a)} /></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    )}
+  </>
 }
 
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`

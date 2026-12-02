@@ -45,14 +45,22 @@ const READ = {
   durations: [{ channel_id: CH, rows: 1, n: 2, sum_ms: 240_000, open: 0 }],
   sentiment: [{ source: 'orga', state: 's2', rows: 1, readings: 3, closings: 1, open: 0 }],
   cells: CELLS,
+  // Contract §6.9: two queues of one PBX, one of them stale.
+  queueAt: new Date('2026-11-27T14:00:00Z'),
+  queues: [
+    { channel_id: CH, queue_ref: 'ventas', state: 'observed', reasons: [], observed_at: new Date('2026-11-27T13:57:00Z'),
+      waiting: 7, agents_logged_in: 9, agents_available: 3, agents_on_call: 6 },
+    { channel_id: CH, queue_ref: 'soporte', state: 'not_observed', reasons: ['snapshot_stale'],
+      observed_at: new Date('2026-11-27T12:00:00Z'), waiting: null, agents_logged_in: null, agents_available: null, agents_on_call: null },
+  ],
 }
 
 type Page = (p: { searchParams: Promise<Record<string, string>> }) => Promise<ReactElement>
 const g = globalThis as { __bobGate?: unknown; __bobRead?: unknown }
 
-async function render(screen: string, role: string): Promise<string> {
+async function render(screen: string, role: string, read: object = READ): Promise<string> {
   g.__bobGate = { role }
-  g.__bobRead = READ
+  g.__bobRead = read
   const { default: page } = await import(pageUrl(screen)) as { default: Page }
   const el = await page({ searchParams: Promise.resolve({}) })
   return renderToStaticMarkup(createElement(() => el))
@@ -70,7 +78,7 @@ const VIEWER_NEVER: [string, RegExp][] = [
 ]
 
 const TECHNICAL: Record<string, RegExp[]> = {
-  performance: [UUID, /proj_metric_counts/, /watermark/, /lag_seconds/, /capacidad resolution/, /contrato/, /Slice 3/, /Capacidades/],
+  performance: [UUID, /bob_queue_state/, /snapshot_stale/, /proj_metric_counts/, /watermark/, /lag_seconds/, /capacidad resolution/, /contrato/, /Slice 3/, /Capacidades/],
   interactions: [/proj_durations/, /watermark/, /lag_seconds/, /capacidad resolution/, /contrato/, /Slice 3/],
   quality: [/proj_sentiment/, /proj_metric_counts/, /Slice 3/, /no aplica/, />s0</],
 }
@@ -101,4 +109,34 @@ test('the figures are the same for a viewer and for admin', async () => {
   for (const screen of ['performance', 'interactions', 'quality']) {
     assert.deepEqual(figures(await render(screen, 'viewer')), figures(await render(screen, 'admin')), screen)
   }
+})
+
+test('performance shows each queue on its own row, with no total across queues', async () => {
+  for (const role of ['viewer', 'admin']) {
+    const html = await render('performance', role)
+    const start = html.search(/class="sectionLabel">Cola/)
+    const block = start < 0 ? '' : html.slice(start).split('class="sectionLabel"')[1] ?? ''
+    assert.ok(block, `${role}: no queue block`)
+    assert.match(block, /ventas/)
+    assert.match(block, /soporte/)
+    for (const v of ['7', '9', '3', '6']) assert.match(block, new RegExp(`>${v}<`), `${role}: ${v} missing`)
+    assert.doesNotMatch(block, />Total</, `${role}: a total across queues`)
+  }
+  const viewer = await render('performance', 'viewer')
+  assert.match(viewer, /hace 3 min/)
+  assert.match(viewer, /Sin foto reciente/)
+})
+
+test('performance without bob_queue_state: no queue block for a viewer, a note for admin', async () => {
+  const read = { ...READ, queues: null }
+  assert.doesNotMatch(await render('performance', 'viewer', read), />Cola/)
+  assert.match(await render('performance', 'admin', read), /bob_queue_state no existe/)
+})
+
+test('performance with the queue unreadable: the matrix still renders, the block says so', async () => {
+  const read = { ...READ, queues: 'unreadable' }
+  const viewer = await render('performance', 'viewer', read)
+  assert.match(viewer, /Periodo: /)
+  assert.match(viewer, /No se pudo leer la cola/)
+  assert.match(await render('performance', 'admin', read), /bob_queue_state falló/)
 })
