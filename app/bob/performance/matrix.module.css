@@ -31,6 +31,9 @@
 .noRow { font-size: 10px; font-style: italic; font-weight: 500; color: var(--gray-light) }
 .zero { color: var(--black); font-weight: 700 }
 .notConfigured { color: var(--red) }
+/* «No se mide aquí» and its note: gray like their neighbours, dark enough to
+   read at WCAG AA on white (gray-dark, 11:1; gray-light is 2.2:1). */
+.noRow.notMeasured, .source.notMeasured { color: var(--gray-dark) }
 .legend { font-size: 10.5px; color: var(--gray-mid) }
 .table { border-collapse: collapse; font-size: 11px; width: 100% }
 .table th, .table td { border: 1px solid var(--gray-border); padding: 4px 8px; text-align: left }

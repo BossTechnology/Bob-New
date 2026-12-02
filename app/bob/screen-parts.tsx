@@ -54,7 +54,8 @@ export function ReadError({ label, message }: { label: string; message: string }
 }
 
 const TONE: Record<Tone, string | undefined> = {
-  value: undefined, zero: styles.zero, noRow: styles.noRow, notConfigured: styles.notConfigured, empty: styles.noRow,
+  value: undefined, zero: styles.zero, noRow: styles.noRow, notConfigured: styles.notConfigured,
+  notMeasured: `${styles.noRow} ${styles.notMeasured}`, empty: styles.noRow,
 }
 
 // One painted cell (screen-copy.ts decides the words for the audience).
@@ -81,7 +82,8 @@ export function NoProjection({ np, a }: { np: NotProjection; a: Audience }) {
 // The line under a metric's name, or nothing.
 export function NoteLine({ note }: { note: Note | null }) {
   if (!note) return null
-  return <span className={styles.source + (note.tone === 'notConfigured' ? ' ' + styles.notConfigured : '')}>{note.text}</span>
+  const tone = note.tone === 'notConfigured' ? ' ' + styles.notConfigured : note.tone === 'notMeasured' ? ' ' + styles.notMeasured : ''
+  return <span className={styles.source + tone}>{note.text}</span>
 }
 
 export function LegendView({ items }: { items: LegendItem[] | null }) {

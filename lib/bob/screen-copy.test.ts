@@ -127,8 +127,11 @@ test('only admin and analyst are technical; viewer, no role and unknown roles re
 test('the viewer warning is short and says whether one channel or several', () => {
   const m = buildMatrix([], [], [ch('a', [])])
   const resolved = m.rows.find((r) => r.spec.id === 'resolved')!
-  assert.deepEqual(rowSource(resolved, 'viewer', 1), { tone: 'notConfigured', text: 'No activo en este canal' })
-  assert.deepEqual(rowSource(resolved, 'viewer', 3), { tone: 'notConfigured', text: 'No activo en estos canales' })
+  assert.deepEqual(rowSource(resolved, 'viewer', 1), { tone: 'notMeasured', text: 'No se mide en este canal' })
+  assert.deepEqual(rowSource(resolved, 'viewer', 3), { tone: 'notMeasured', text: 'No se mide en estos canales' })
+  // A missing idle bound is not a capability: it stays the red warning.
+  const abandoned = m.rows.find((r) => r.spec.id === 'abandoned')!
+  assert.deepEqual(rowSource(abandoned, 'viewer', 3), { tone: 'notConfigured', text: 'No activo en estos canales' })
   assert.equal(rowSource(m.rows.find((r) => r.spec.id === 'escalations')!, 'viewer', 1), null)
 })
 
@@ -136,7 +139,10 @@ test('only the words change: the viewer keeps every figure, zero and provisional
   for (const c of CELLS) {
     const v = paintCell(c, 'viewer', { unit: ' resp.' })
     const t = paintCell(c, 'technical', { unit: ' resp.' })
-    assert.equal(v.tone, t.tone)
+    // One tone differs: a figure only undeclared capabilities keep out is red
+    // for admin and analyst, gray for the viewer.
+    if (v.tone === 'notMeasured') assert.equal(t.tone, 'notConfigured')
+    else assert.equal(v.tone, t.tone)
     assert.equal(Boolean(v.open), Boolean(t.open))
     if (t.tone === 'value' || t.tone === 'zero') assert.equal(v.text, t.text)
   }
@@ -157,6 +163,7 @@ test('each viewer word has one meaning', () => {
   assert.equal(v({ kind: 'no_row' }), '—')
   assert.equal(v({ kind: 'no_row', state: info('not_observed', ['no_liveness']) }), '—')
   assert.equal(v({ kind: 'no_row', state: info('not_configured', ['source_key_unset']) }), 'No activo')
+  assert.equal(v({ kind: 'no_row', state: info('not_configured', ['capability_not_declared:coherence']) }), 'No se mide aquí')
   assert.equal(v({ kind: 'no_row', state: info('pending', ['not_sealed']) }), 'Pendiente')
   assert.equal(paintNoProjection({ kind: 'not_projection', note: 'x' }, 'viewer').text, 'No disponible')
   // «Pendiente» is named only where Slice 3 states are read.
@@ -168,4 +175,68 @@ test('each viewer word has one meaning', () => {
     assert.equal(new Set(words).size, words.length)
     assert.doesNotMatch(legend!.map((i) => i.text).join(' '), /sin datos/i)
   }
+})
+
+// Henry, 2026-12-01: a figure none of the chosen channels measures is not an
+// alert (a phone line and WhatsApp, no AI agent). The viewer reads it gray and
+// quiet; admin and analyst keep the red and the reason. Only when every reason
+// is an undeclared capability: a real fault (no telemetry, no source key, a
+// missing idle bound) stays «No activo» in red.
+const nc = (reasons: string[]): Cell => ({ kind: 'no_row', state: info('not_configured', reasons) })
+const NOT_MEASURED: Paint = { tone: 'notMeasured', text: 'No se mide aquí' }
+const INACTIVE: Paint = { tone: 'notConfigured', text: 'No activo' }
+
+test('a viewer reads «No se mide aquí» in gray only when every reason is an undeclared capability', () => {
+  assert.deepEqual(paintCell(nc(['capability_not_declared:hallucination']), 'viewer'), NOT_MEASURED)
+  assert.deepEqual(paintCell(nc(['capability_not_declared:coherence', 'capability_not_declared:hallucination']), 'viewer'), NOT_MEASURED)
+  const t = paintCell(nc(['capability_not_declared:hallucination']), 'technical')
+  assert.equal(t.tone, 'notConfigured')
+  assert.match(t.text, /alucinación/)
+})
+
+test('a real fault stays «No activo» in red for the viewer, alone or mixed with an undeclared capability', () => {
+  for (const reasons of [
+    ['telemetry_not_started'], ['source_key_unset'], ['idle_bound_not_declared'], ['mix_not_declared'],
+    ['no_definition:D-15'], ['no_ground_truth'], [],
+    ['capability_not_declared:resolution', 'telemetry_not_started'],
+    ['source_key_unset', 'capability_not_declared:hallucination'],
+  ]) {
+    assert.deepEqual(paintCell(nc(reasons), 'viewer'), INACTIVE, reasons.join(','))
+  }
+})
+
+test('the viewer note under a row or a panel is gray when a capability is undeclared', () => {
+  assert.deepEqual(declared('capacidad resolution', [], 'viewer', 2), { tone: 'notMeasured', text: 'No se mide en estos canales' })
+  assert.deepEqual(declared('capacidad resolution', [], 'viewer', 1), { tone: 'notMeasured', text: 'No se mide en este canal' })
+  // Admin and analyst keep the red warning.
+  assert.equal(declared('capacidad resolution', [], 'technical', 2)?.tone, 'notConfigured')
+  const m = buildMatrix([], [], [ch('a', [])])
+  assert.equal(rowSource(m.rows.find((r) => r.spec.id === 'resolved')!, 'technical', 1)?.tone, 'notConfigured')
+})
+
+test('the viewer legend keeps «No activo» in red and adds «No se mide aquí» in gray', () => {
+  for (const legend of [performanceLegend('viewer', true), qualityLegend('viewer', true), interactionsLegend('viewer', true)]) {
+    const gray = legend!.find((i) => i.sample?.text === 'No se mide aquí')
+    assert.deepEqual(gray?.sample, { tone: 'notMeasured', text: 'No se mide aquí' })
+    assert.match(gray!.text, /canales elegidos/)
+    const red = legend!.find((i) => i.sample?.text === 'No activo')
+    assert.deepEqual(red?.sample, { tone: 'notConfigured', text: 'No activo' })
+    assert.equal(red!.text, 'la medición no está activada en los canales elegidos')
+  }
+})
+
+test('the gray notes go through rowSource and declared(): no undeclared capability alone paints a viewer note red', () => {
+  const tones: string[] = []
+  for (const channels of [[ch('a', [], 60)], [ch('a', [], 60), ch('b', [], 60)]]) {
+    const m = buildMatrix([], [], channels)
+    for (const r of [...m.rows, ...m.labelFailures]) {
+      const n = rowSource(r, 'viewer', channels.length)
+      if (n) tones.push(n.tone)
+    }
+    for (const what of ['capacidad resolution', 'orga_conversation', 'meca_rum']) {
+      tones.push(declared(what, [], 'viewer', channels.length)!.tone)
+    }
+  }
+  assert.ok(tones.length > 0)
+  assert.deepEqual([...new Set(tones)], ['notMeasured'])
 })
