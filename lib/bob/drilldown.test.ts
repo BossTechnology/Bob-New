@@ -48,7 +48,10 @@ test('not configured and pending keep the vocabulary of the matrix cell', () => 
   const nc = paintActorCell(cell({ state: 'not_configured', reasons: ['telemetry_not_started'], value: null }), 'technical')
   assert.equal(nc.tone, 'notConfigured')
   assert.match(nc.text, /telemetría/)
-  assert.deepEqual(paintActorCell(cell({ state: 'not_configured', reasons: ['telemetry_not_started'], value: null }), 'viewer'), { tone: 'noRow', text: 'No se mide aquí' })
+  assert.deepEqual(paintActorCell(cell({ state: 'not_configured', reasons: ['telemetry_not_started'], value: null }), 'viewer'),
+    { tone: 'notConfigured', text: 'No activo' })
+  assert.deepEqual(paintActorCell(cell({ state: 'not_configured', reasons: ['capability_not_declared:disambiguation'], value: null }), 'viewer'),
+    { tone: 'notMeasured', text: 'No se mide aquí' })
   assert.equal(paintActorCell(cell({ state: 'pending', reasons: ['not_sealed'], value: null }), 'technical').text, 'Pendiente')
 })
 
@@ -103,10 +106,20 @@ test('an actor whose every bucket is in one state is painted with that state', (
     cell({ bucket_start: at(1), state: 'off_shift', reasons: ['not_on_shift'], value: null, liveness_source: null }),
   ])
   assert.equal(paintActorTotal(s[0], 'technical').text, 'Fuera de turno')
-  const nc = summarizeActors([cell({ state: 'not_configured', reasons: ['telemetry_not_started'], value: null })])
-  // The actor's total speaks like its cells: gray for the viewer, red for admin and analyst.
-  assert.deepEqual(paintActorTotal(nc[0], 'viewer'), { tone: 'noRow', text: 'No se mide aquí' })
-  assert.equal(paintActorTotal(nc[0], 'technical').tone, 'notConfigured')
+  // The actor's total speaks like its cells: red for a real fault, gray only
+  // when every bucket is kept out by an undeclared capability.
+  const total = (...reasons: string[][]) => summarizeActors(reasons.map((r, i) =>
+    cell({ bucket_start: at(i), state: 'not_configured', reasons: r, value: null })))[0]
+  assert.deepEqual(paintActorTotal(total(['telemetry_not_started']), 'viewer'), { tone: 'notConfigured', text: 'No activo' })
+  assert.deepEqual(paintActorTotal(total(['source_key_unset']), 'viewer'), { tone: 'notConfigured', text: 'No activo' })
+  assert.deepEqual(paintActorTotal(total(['capability_not_declared:disambiguation']), 'viewer'),
+    { tone: 'notMeasured', text: 'No se mide aquí' })
+  assert.deepEqual(paintActorTotal(total(['capability_not_declared:disambiguation', 'telemetry_not_started']), 'viewer'),
+    { tone: 'notConfigured', text: 'No activo' })
+  // Mixed across buckets: one bucket with a real fault keeps the total red.
+  assert.deepEqual(paintActorTotal(total(['capability_not_declared:disambiguation'], ['source_key_unset']), 'viewer'),
+    { tone: 'notConfigured', text: 'No activo' })
+  assert.equal(paintActorTotal(total(['capability_not_declared:disambiguation']), 'technical').tone, 'notConfigured')
 })
 
 test('a provisional bucket makes the total provisional', () => {

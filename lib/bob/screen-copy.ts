@@ -23,7 +23,7 @@ export function audienceFor(role: string | null | undefined): Audience {
 
 // How one cell is painted: a tone (the CSS class), its text, an optional
 // tooltip, and the provisional mark and share when they apply.
-export type Tone = 'value' | 'zero' | 'noRow' | 'notConfigured' | 'empty'
+export type Tone = 'value' | 'zero' | 'noRow' | 'notConfigured' | 'notMeasured' | 'empty'
 export type Paint = {
   tone: Tone
   text: string
@@ -37,10 +37,12 @@ export type CellFormat = { format?: (v: number) => string; unit?: string; pct?: 
 
 // One word, one meaning, for the viewer (review of PR #66):
 //   «—»             nothing was recorded in the period;
-//   «No activo»     the measurement is not switched on (Sentiment screen);
-//   «No se mide aquí» none of the chosen channels measures this figure: by
-//                   design, not an alert, so gray (Henry, 2026-12-01: channels
-//                   with no AI agent read their AI rows in red);
+//   «No activo»     the measurement is not switched on for the chosen channels:
+//                   a fault (no telemetry, no source key, no idle bound...), red;
+//   «No se mide aquí» the only thing missing is a capability no chosen channel
+//                   declares: by design, not an alert, so gray (Henry,
+//                   2026-12-01: channels with no AI agent read their AI rows
+//                   in red). Decided by the reason codes, never by a metric list;
 //   «No disponible» BOb does not measure this figure yet;
 //   «Pendiente»     the period is still closing.
 export const VIEWER_WORD = {
@@ -52,6 +54,20 @@ export const VIEWER_WORD = {
 } as const
 const VIEWER_NONE = 'No hay registros en este periodo.'
 export const VIEWER_PROVISIONAL ='Cifra provisional: el periodo aún no cierra.'
+
+// True when every reason a cell is not configured is a capability no chosen
+// channel declares (bob_cell_state's `capability_not_declared:<cap>`). Any
+// other reason, alone or beside one, is a fault the viewer must see.
+export function onlyUndeclared(reasons: readonly string[]): boolean {
+  return reasons.length > 0 && reasons.every((r) => r.startsWith('capability_not_declared:'))
+}
+
+// The viewer's not-configured cell: gray when only capabilities are missing.
+export function viewerNotConfigured(reasons: readonly string[]): Paint {
+  return onlyUndeclared(reasons)
+    ? { tone: 'notMeasured', text: VIEWER_WORD.notMeasured }
+    : { tone: 'notConfigured', text: VIEWER_WORD.inactive }
+}
 
 export function paintCell(cell: Cell, a: Audience, f: CellFormat = {}): Paint {
   const unit = f.unit ?? ''
@@ -66,7 +82,7 @@ export function paintCell(cell: Cell, a: Audience, f: CellFormat = {}): Paint {
       case 'not_configured':
         return tech
           ? { tone: 'notConfigured', text: reasonSummary(st.reasons) || STATE_LABEL.not_configured, title }
-          : { tone: 'noRow', text: VIEWER_WORD.notMeasured }
+          : viewerNotConfigured(st.reasons)
       case 'pending':
         return { tone: 'noRow', text: STATE_LABEL.pending, title: tech ? title : 'El periodo aún se está cerrando.' }
       default:
@@ -112,19 +128,22 @@ export function paintNotApplicable(a: Audience): Paint {
 
 // ── Lines under a metric's name ──────────────────────────────────────────────
 
-// A gray note (`tone: 'source'`) or a red warning (`tone: 'notConfigured'`).
-export type Note = { tone: 'source' | 'notConfigured'; text: string }
+// A gray note (`tone: 'source'`), the darker gray of «No se mide» (`tone:
+// 'notMeasured'`), or a red warning (`tone: 'notConfigured'`).
+export type Note = { tone: 'source' | 'notMeasured' | 'notConfigured'; text: string }
 
-// What a viewer reads when no selected channel can produce the figure: a gray
-// note, not a warning. Admin and analyst keep the red one, with the cause.
-export function viewerNoData(selectedCount: number): string {
-  return `No se mide ${selectedCount === 1 ? 'en este canal' : 'en estos canales'}`
+// What a viewer reads when no selected channel can produce the figure. A
+// missing capability is a gray note; anything else (the idle bound) stays the
+// red warning. Admin and analyst keep the red one, with the cause.
+const where = (selectedCount: number) => (selectedCount === 1 ? 'en este canal' : 'en estos canales')
+export function viewerNoData(selectedCount: number, capability = true): Note {
+  return capability
+    ? { tone: 'notMeasured', text: `No se mide ${where(selectedCount)}` }
+    : { tone: 'notConfigured', text: `${VIEWER_WORD.inactive} ${where(selectedCount)}` }
 }
 
-function notDeclared(technicalText: string, a: Audience, selectedCount: number): Note {
-  return a === 'technical'
-    ? { tone: 'notConfigured', text: technicalText }
-    : { tone: 'source', text: viewerNoData(selectedCount) }
+function notDeclared(technicalText: string, a: Audience, selectedCount: number, capability: boolean): Note {
+  return a === 'technical' ? { tone: 'notConfigured', text: technicalText } : viewerNoData(selectedCount, capability)
 }
 
 // Under a Performance row: where the figure comes from (technical), or only
@@ -140,7 +159,7 @@ export function rowSource(row: MatrixRow, a: Audience, selectedCount: number): N
   const what = s.kind === 'capability' ? `capacidad ${s.capability}` : 'idle_bound_seconds'
   const by = row.declaredBy ?? []
   if (by.length === 0) {
-    return notDeclared(`${what}: no configurado en la selección${extra}`, a, selectedCount)
+    return notDeclared(`${what}: no configurado en la selección${extra}`, a, selectedCount, s.kind === 'capability')
   }
   return tech ? { tone: 'source', text: `${what}: ${by.join(', ')}${extra}` } : null
 }
@@ -148,7 +167,7 @@ export function rowSource(row: MatrixRow, a: Audience, selectedCount: number): N
 // Who declares what a figure needs (Interactions, Quality).
 export function declared(what: string, by: string[], a: Audience, selectedCount: number): Note | null {
   if (by.length === 0) {
-    return notDeclared(`${what}: no configurado en la selección`, a, selectedCount)
+    return notDeclared(`${what}: no configurado en la selección`, a, selectedCount, true)
   }
   return a === 'technical' ? { tone: 'source', text: `${what}: ${by.join(', ')}` } : null
 }
@@ -220,7 +239,8 @@ export function viewerLegend(o: { pending: boolean; unavailable: boolean; share?
   const items: LegendItem[] = [
     { sample: { tone: 'noRow', text: VIEWER_WORD.none }, text: 'no hay registros en este periodo' },
     { sample: { tone: 'zero', text: '0' }, text: 'hubo actividad y suma cero' },
-    { sample: { tone: 'noRow', text: VIEWER_WORD.notMeasured }, text: 'ninguno de los canales elegidos mide esta cifra' },
+    { sample: { tone: 'notConfigured', text: VIEWER_WORD.inactive }, text: 'la medición no está activada en los canales elegidos' },
+    { sample: { tone: 'notMeasured', text: VIEWER_WORD.notMeasured }, text: 'ninguno de los canales elegidos mide esta cifra' },
   ]
   if (o.unavailable) items.push({ sample: { tone: 'noRow', text: VIEWER_WORD.unavailable }, text: 'BOb todavía no mide esta cifra' })
   if (o.pending) items.push({ sample: { tone: 'noRow', text: VIEWER_WORD.pending }, text: 'el periodo aún se está cerrando' })

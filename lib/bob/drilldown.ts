@@ -13,7 +13,7 @@
 import { STATE_LABEL, reasonSummary, type CellStateName } from './cell-state.ts'
 import type { Cell, ActorType } from './matrix.ts'
 import { MATRIX_ROWS } from './matrix.ts'
-import { VIEWER_PROVISIONAL, VIEWER_WORD, paintCell, type Audience, type Paint } from './screen-copy.ts'
+import { VIEWER_PROVISIONAL, VIEWER_WORD, paintCell, viewerNotConfigured, type Audience, type Paint } from './screen-copy.ts'
 
 // Slice 3's five states plus off_shift (a human not on shift, Slice 3 §2).
 export type ActorStateName = CellStateName | 'off_shift'
@@ -116,6 +116,8 @@ export type ActorSummary = {
   tally: Partial<Record<ActorStateName, number>>
   provisional: boolean
   derivedZeros: number
+  // Every reason of the not_configured buckets, once each.
+  notConfiguredReasons: string[]
 }
 
 export function summarizeActors(cells: ActorCell[]): ActorSummary[] {
@@ -124,10 +126,13 @@ export function summarizeActors(cells: ActorCell[]): ActorSummary[] {
     const key = `${c.actor_id}|${c.channel_id}`
     let s = by.get(key)
     if (!s) {
-      s = { actor_id: c.actor_id, channel_id: c.channel_id, total: null, tally: {}, provisional: false, derivedZeros: 0 }
+      s = { actor_id: c.actor_id, channel_id: c.channel_id, total: null, tally: {}, provisional: false, derivedZeros: 0, notConfiguredReasons: [] }
       by.set(key, s)
     }
     s.tally[c.state] = (s.tally[c.state] ?? 0) + 1
+    if (c.state === 'not_configured') {
+      for (const r of c.reasons) if (!s.notConfiguredReasons.includes(r)) s.notConfiguredReasons.push(r)
+    }
     if (c.state === 'observed' && c.value !== null) {
       s.total = (s.total ?? 0) + c.value
       if (c.provisional) s.provisional = true
@@ -166,7 +171,7 @@ export function paintActorTotal(s: ActorSummary, a: Audience): Paint {
     if (only === 'off_shift') return { tone: 'noRow', text: ACTOR_STATE_LABEL.off_shift, title }
     if (only === 'not_configured') {
       return tech ? { tone: 'notConfigured', text: ACTOR_STATE_LABEL.not_configured, title }
-        : { tone: 'noRow', text: VIEWER_WORD.notMeasured }
+        : viewerNotConfigured(s.notConfiguredReasons)
     }
     if (only === 'pending') return { tone: 'noRow', text: ACTOR_STATE_LABEL.pending, title }
     if (only === 'not_applicable') return { tone: 'empty', text: '', title }
