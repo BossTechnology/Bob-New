@@ -36,32 +36,48 @@ export const QUEUE_FIGURES: { key: QueueFigure; label: string }[] = [
 
 export type QueueRow = QueueStateRow & { channel: Channel }
 
+// What the reader got: rows, null (the database has no bob_queue_state), or
+// 'unreadable' (the function failed; the rest of the screen still reads).
+export type QueueRead = QueueStateRow[] | null | 'unreadable'
+
 export type QueueBlock =
   | { present: false }
+  | { present: 'unreadable' }
   | { present: true; at: Date; queues: QueueRow[]; declaredBy: string[] }
-
-// The instant the snapshot is asked for: the window's end, but never past now
-// (the default window ends on the next bucket boundary).
-export function queueAt(windowTo: Date, now: Date): Date {
-  return windowTo.getTime() > now.getTime() ? now : windowTo
-}
 
 const FN = 'bob.bob_queue_state(uuid, uuid[], timestamptz)'
 
 const int = (v: unknown) => (v === null || v === undefined ? null : Number(v))
 
 // The queues of the selected channels at `at`, or null when this database does
-// not have the function (a box before 20261201110000). Runs inside the
-// caller's bob_app transaction, so RLS and the org claim apply.
+// not have the function (a box before 20261201110000). `at` is now, never the
+// window's end: the default window ends at the feeders' watermark, and with a
+// stopped feeder an old snapshot would read as fresh (review of #87).
+//
+// Runs inside the caller's bob_app transaction, so RLS and the org claim
+// apply, behind a savepoint: a failure here (a missing grant, the statement
+// timeout) is 'unreadable' and logged, and the matrix still reads.
 export async function readQueueStates(
   db: PoolClient, orgId: string, channelIds: string[], at: Date,
-): Promise<QueueStateRow[] | null> {
-  const { rows: present } = await db.query('SELECT to_regprocedure($1) IS NOT NULL AS present', [FN])
-  if (present[0]?.present !== true) return null
-  const { rows } = await db.query(`
-    SELECT channel_id, queue_ref, state, reasons, observed_at,
-           waiting, agents_logged_in, agents_available, agents_on_call
-      FROM bob.bob_queue_state($1::uuid, $2::uuid[], $3)`, [orgId, channelIds, at])
+): Promise<QueueRead> {
+  await db.query('SAVEPOINT bob_queue_read')
+  let rows
+  try {
+    const { rows: present } = await db.query('SELECT to_regprocedure($1) IS NOT NULL AS present', [FN])
+    if (present[0]?.present !== true) {
+      await db.query('RELEASE SAVEPOINT bob_queue_read')
+      return null
+    }
+    rows = (await db.query(`
+      SELECT channel_id, queue_ref, state, reasons, observed_at,
+             waiting, agents_logged_in, agents_available, agents_on_call
+        FROM bob.bob_queue_state($1::uuid, $2::uuid[], $3)`, [orgId, channelIds, at])).rows
+    await db.query('RELEASE SAVEPOINT bob_queue_read')
+  } catch (e) {
+    await db.query('ROLLBACK TO SAVEPOINT bob_queue_read')
+    console.error('bob/queue: bob_queue_state failed', e)
+    return 'unreadable'
+  }
   return rows.map((r) => ({
     channel_id: r.channel_id, queue_ref: r.queue_ref, state: r.state, reasons: r.reasons ?? [],
     observed_at: r.observed_at === null ? null : new Date(r.observed_at),
@@ -72,7 +88,8 @@ export async function readQueueStates(
 
 // Rows in the order of the selected channels, then by queue name. A row of a
 // channel outside the selection is dropped.
-export function buildQueues(rows: QueueStateRow[] | null | undefined, channels: Channel[], at: Date): QueueBlock {
+export function buildQueues(rows: QueueRead | undefined, channels: Channel[], at: Date): QueueBlock {
+  if (rows === 'unreadable') return { present: 'unreadable' }
   if (!rows) return { present: false }
   const order = new Map(channels.map((c, i) => [c.id, i]))
   const queues = rows
@@ -113,6 +130,12 @@ export function queueSeen(q: QueueStateRow, at: Date, a: Audience): Paint {
 
 // Why the block has no row: no selected channel declares a queue, or none
 // sent a snapshot in the last 24 h.
+export function queueUnreadable(a: Audience): Note {
+  return a === 'technical'
+    ? { tone: 'notConfigured', text: 'bob_queue_state falló: ver el registro del servidor' }
+    : { tone: 'notConfigured', text: 'No se pudo leer la cola. Vuelve a intentarlo en un momento.' }
+}
+
 export function queueEmpty(b: Extract<QueueBlock, { present: true }>, a: Audience, selectedCount: number): Note {
   const tech = a === 'technical'
   if (b.declaredBy.length === 0) {
@@ -126,5 +149,7 @@ export function queueEmpty(b: Extract<QueueBlock, { present: true }>, a: Audienc
 }
 
 export function queueTitle(a: Audience): string {
-  return a === 'technical' ? 'Cola · bob.bob_queue_state (una fila por cola, nunca un total)' : 'Cola'
+  return a === 'technical'
+    ? 'Cola, ahora · bob.bob_queue_state en el instante de la lectura, no el periodo elegido (una fila por cola, nunca un total)'
+    : 'Cola, ahora'
 }

@@ -132,3 +132,11 @@ test('performance without bob_queue_state: no queue block for a viewer, a note f
   assert.doesNotMatch(await render('performance', 'viewer', read), />Cola/)
   assert.match(await render('performance', 'admin', read), /bob_queue_state no existe/)
 })
+
+test('performance with the queue unreadable: the matrix still renders, the block says so', async () => {
+  const read = { ...READ, queues: 'unreadable' }
+  const viewer = await render('performance', 'viewer', read)
+  assert.match(viewer, /Periodo: /)
+  assert.match(viewer, /No se pudo leer la cola/)
+  assert.match(await render('performance', 'admin', read), /bob_queue_state falló/)
+})

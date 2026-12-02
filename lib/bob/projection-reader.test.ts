@@ -218,12 +218,13 @@ test('an unknown range or offset is refused, and from/to win over range', () => 
   assert.equal(w.from.toISOString(), '2026-11-17T00:00:00.000Z')
 })
 
-// Contract §6.9. The fixture writes no snapshot; this proves the read runs as
-// bob_app on any engine: null before 20261201110000, rows of the claim's own
-// organization after it.
-test('the queue snapshot reads as bob_app, or is null without bob_queue_state', { skip }, async () => {
+// Contract §6.9. The fixture writes no snapshot, so this only proves that the
+// queue read does not break the screen's read on this engine: null before
+// 20261201110000, a list after it, never 'unreadable'. The rows, the states
+// and RLS are in queue-live.test.ts.
+test('the queue read runs as bob_app, and is asked now, not at the window end', { skip }, async () => {
+  const before = Date.now()
   const read = await readPerformance(TENANT_A, WINDOW, pool!)
   assert.ok(read.queues === null || Array.isArray(read.queues))
-  assert.ok(read.queueAt.getTime() <= new Date(WINDOW.to).getTime())
-  for (const q of read.queues ?? []) assert.ok(read.selected.some((c) => c.id === q.channel_id))
+  assert.ok(read.queueAt.getTime() >= before)
 })

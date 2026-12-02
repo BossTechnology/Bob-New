@@ -25,7 +25,7 @@ import {
   type PerformanceRead,
 } from '@/lib/bob/projection-reader.ts'
 import {
-  QUEUE_FIGURES, buildQueues, paintQueueFigure, queueEmpty, queueSeen, queueTitle, type QueueBlock,
+  QUEUE_FIGURES, buildQueues, paintQueueFigure, queueEmpty, queueSeen, queueTitle, queueUnreadable, type QueueBlock,
 } from '@/lib/bob/queue.ts'
 import styles from './matrix.module.css'
 
@@ -147,6 +147,12 @@ function QueueView({ block, a, n }: { block: QueueBlock; a: Audience; n: number 
     return a === 'technical'
       ? <LegendView items={[{ text: 'bob.bob_queue_state no existe en esta base: la foto de la cola no se lee.' }]} />
       : null
+  }
+  if (block.present === 'unreadable') {
+    return <>
+      <div className={styles.sectionLabel}>{queueTitle(a)}</div>
+      <p><NoteLine note={queueUnreadable(a)} /></p>
+    </>
   }
   return <>
     <div className={styles.sectionLabel}>{queueTitle(a)}</div>

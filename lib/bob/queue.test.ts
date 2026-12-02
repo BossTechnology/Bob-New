@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  QUEUE_FIGURES, buildQueues, paintQueueFigure, queueAt, queueEmpty, queueSeen,
+  QUEUE_FIGURES, buildQueues, paintQueueFigure, queueEmpty, queueSeen, queueTitle,
   type QueueStateRow,
 } from './queue.ts'
 import type { Channel } from './matrix.ts'
@@ -34,7 +34,7 @@ test('one row per queue, in channel order then by name, and never a total', () =
     row({ channel_id: WA.id, queue_ref: 'aaa' }),
   ], [WA, PBX], AT)
   assert.equal(b.present, true)
-  if (!b.present) return
+  if (b.present !== true) return
   assert.deepEqual(b.queues.map((q) => [q.channel.name, q.queue_ref]), [['WhatsApp', 'aaa'], ['PBX', 'soporte'], ['PBX', 'ventas']])
   // Two queues of the same PBX are not summed (the FR-20 defect).
   assert.equal('total' in b, false)
@@ -43,13 +43,17 @@ test('one row per queue, in channel order then by name, and never a total', () =
 
 test('a row of a channel outside the selection is dropped', () => {
   const b = buildQueues([row({ channel_id: WA.id })], [PBX], AT)
-  assert.ok(b.present && b.queues.length === 0)
+  assert.ok(b.present === true && b.queues.length === 0)
 })
 
-test('the instant asked is the window end, never later than now', () => {
-  const now = new Date('2026-12-01T15:02:00Z')
-  assert.equal(queueAt(new Date('2026-12-01T15:05:00Z'), now).toISOString(), now.toISOString())
-  assert.equal(queueAt(AT, now).toISOString(), AT.toISOString())
+test('the block is the queue now, not the chosen period, and says so', () => {
+  assert.match(queueTitle('viewer'), /ahora/)
+  assert.match(queueTitle('technical'), /ahora/)
+})
+
+test('a read that failed is its own state, not an empty block', () => {
+  const b = buildQueues('unreadable', [PBX], AT)
+  assert.equal(b.present, 'unreadable')
 })
 
 test('an observed figure is painted as it is, and 0 is a zero', () => {
@@ -85,14 +89,34 @@ test('an observed snapshot says how old it is, with no instant for a viewer', ()
 
 test('an empty block says why: no channel has a queue, or no snapshot in 24 h', () => {
   const none = buildQueues([], [WA], AT)
-  assert.ok(none.present)
-  if (!none.present) return
+  assert.equal(none.present, true)
+  if (none.present !== true) return
   assert.equal(queueEmpty(none, 'viewer', 1).tone, 'notMeasured')
   assert.match(queueEmpty(none, 'viewer', 1).text, /No se mide en este canal/)
   assert.match(queueEmpty(none, 'technical', 1).text, /capacidad queue/)
   const quiet = buildQueues([], [PBX], AT)
-  assert.ok(quiet.present)
-  if (!quiet.present) return
+  assert.equal(quiet.present, true)
+  if (quiet.present !== true) return
   assert.match(queueEmpty(quiet, 'viewer', 1).text, /24 horas/)
   assert.match(queueEmpty(quiet, 'technical', 1).text, /PBX/)
+})
+
+test('a failing bob_queue_state is rolled back to its savepoint, and reads as unreadable', async () => {
+  const sent: string[] = []
+  const db = {
+    query: async (text: string) => {
+      sent.push(text.trim().split(/\s+/).slice(0, 3).join(' '))
+      if (text.includes('to_regprocedure')) return { rows: [{ present: true }] }
+      if (text.includes('bob_queue_state')) throw new Error('canceling statement due to statement timeout')
+      return { rows: [] }
+    },
+  }
+  const quiet = console.error
+  console.error = () => {}
+  try {
+    const { readQueueStates } = await import('./queue.ts')
+    assert.equal(await readQueueStates(db as never, 'org', [], AT), 'unreadable')
+  } finally { console.error = quiet }
+  assert.equal(sent[0], 'SAVEPOINT bob_queue_read')
+  assert.equal(sent.at(-1), 'ROLLBACK TO SAVEPOINT')
 })
