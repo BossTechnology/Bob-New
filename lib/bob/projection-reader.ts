@@ -17,6 +17,7 @@ import { asBobApp } from './db.ts'
 import { readCellStates, type CellState } from './cell-state.ts'
 import type { DurationByChannel, SentimentAggregate } from './screens.ts'
 import { BobConfigError, boxOrgId } from './runtime.ts'
+import { queueAt, readQueueStates, type QueueStateRow } from './queue.ts'
 
 export { asBobApp, BobConfigError, boxOrgId }
 export class UnknownChannelError extends Error {}
@@ -130,6 +131,10 @@ export type PerformanceRead = {
   presence: Presence[]
   // Slice 3's rollup over the selection and window; null without Slice 3.
   cells: CellState[] | null
+  // Contract §6.9: the queue snapshot at `queueAt`, one row per queue; null
+  // when the database does not have bob_queue_state.
+  queueAt: Date
+  queues: QueueStateRow[] | null
 }
 
 export type Query = { from?: string; to?: string; channel?: string; range?: string; tz?: string }
@@ -189,7 +194,10 @@ export async function readPerformance(orgId: string, q: Query, source?: Pool): P
     const [counts, responseTimes, presence] = [
       await readMetricCounts(db, w), await readResponseTimes(db, w), await readPresence(db, w),
     ]
-    return { orgId, ...scope, counts, responseTimes, presence, cells: await readCellStates(db, orgId, w) }
+    const cells = await readCellStates(db, orgId, w)
+    const at = queueAt(w.to, new Date())
+    const queues = await readQueueStates(db, orgId, w.channelIds, at)
+    return { orgId, ...scope, counts, responseTimes, presence, cells, queueAt: at, queues }
   }, source)
 }
 

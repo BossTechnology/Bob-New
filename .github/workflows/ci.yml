@@ -24,6 +24,9 @@ env:
   BOB_ENGINE_REF_SLICE7: f10545738af224896b5c3741766a592c27349c53
   # Mismo motor; solo lo lee el job del sentimiento.
   BOB_ENGINE_REF_SLICE4: f10545738af224896b5c3741766a592c27349c53
+  # La foto de cola del PBX (contrato §6.9): release/febor-v2 con BOb-engine#96
+  # fusionado, el motor que corre Febor. Solo lo lee el job de la cola.
+  BOB_ENGINE_REF_QUEUE: 04cf13f4ca0e72f1334aca9e860c1c95262ca14d
   # Same CLI version as BOb-engine's own CI.
   SUPABASE_CLI_VERSION: 2.120.0
   # El commit de BOb-engine de cuyo feeder/main.mjs lee lib/bob/caja-feeder-vars.test.ts las variables del feeder.
@@ -208,3 +211,46 @@ jobs:
           BOB_REQUIRE_SLICE4: '1'
           BOB_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
         run: node --test --experimental-strip-types lib/bob/live-guard.test.ts lib/bob/sentiment-db.test.ts lib/bob/projection-reader.test.ts
+
+  live-queue:
+    name: PBX queue snapshot as bob_app (live tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          repository: BossTechnology/BOb-engine
+          ref: ${{ env.BOB_ENGINE_REF_QUEUE }}
+          path: engine
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: engine/package.json
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: supabase/setup-cli@afb1b15109756ea5cf9d8985a359d9095235ca2b # v2.1.2
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - run: npm ci
+      - name: Install BOb-engine's test helpers
+        working-directory: engine
+        run: pnpm install --frozen-lockfile
+      - name: Start BOb-engine's stack and apply its migrations
+        working-directory: engine
+        run: |
+          supabase start
+          supabase db reset --no-seed
+      - name: Load the two-tenant fixture and run the reference feeder
+        env:
+          BOB_ENGINE_DIR: engine
+          SUPABASE_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: node scripts/ci/load-bob-world.mjs
+      - name: The queue snapshot, and the Performance reader against the same schema
+        env:
+          BOB_REQUIRE_LIVE: '1'
+          # The pinned engine has bob_queue_state: a missing function fails, it does not skip.
+          BOB_REQUIRE_SLICE3: '1'
+          BOB_REQUIRE_QUEUE: '1'
+          BOB_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: node --test --experimental-strip-types lib/bob/live-guard.test.ts lib/bob/queue-live.test.ts lib/bob/projection-reader.test.ts

@@ -30,6 +30,7 @@ Términos del proyecto y su significado exacto. Úsalos en código, commits, doc
 | Unvouched | Un bucket con cifras en un canal que declara la capacidad `coverage_records` y sin registro de cobertura que lo respalde (D-33, Q2 a). Sigue `observed`; solo lleva un marcador | `lib/bob/drilldown.ts` |
 | Peso mecánico | El peso de MECA en la mezcla de ORGA y MECA, de 0 a 1, uno por organización en `bob.sentiment_config` (Slice 4, U1). NULL (o sin fila) es «sin mezcla»; 0 es un peso (solo ORGA). Se aplica al leer: cambiarlo no reescribe lecturas | `lib/bob/sentiment.ts`, `app/bob/sentiment` |
 | Mezcla | La fila `blended` de `bob_sentiment_panel`: `(1 − w)·ORGA + w·MECA` sobre porcentajes. Solo existe con un peso; sin las dos fuentes observadas y con lecturas no tiene cifra y dice cuál falta | `lib/bob/sentiment.ts` |
+| Foto de cola | Lo que el PBX manda cada 5 min por cola (`pbx.cola.foto`): en espera y agentes conectados, disponibles y en llamada. Se guarda en `proj_queue_snapshot` y se lee con `bob_queue_state` (contrato §6.9). Una fila por cola, nunca un total entre colas (FR-20). Con 10 min o más es «sin foto reciente» y no lleva cifras. No es la fila «Disponibles» | `lib/bob/queue.ts`, `app/bob/performance` |
 | Sin lecturas | Una fuente de sentimiento observada con `labelled = 0`: un cero real, que no es una distribución y no tiene porcentajes. No es «—» (no observado) | `lib/bob/sentiment.ts` |
 
 ## Fuera de alcance

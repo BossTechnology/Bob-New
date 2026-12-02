@@ -217,3 +217,13 @@ test('an unknown range or offset is refused, and from/to win over range', () => 
   const w = resolveWindow({ range: 'month', from: '2026-11-17T00:00:00Z', to: '2026-11-18T00:00:00Z' }, wm)
   assert.equal(w.from.toISOString(), '2026-11-17T00:00:00.000Z')
 })
+
+// Contract §6.9. The fixture writes no snapshot; this proves the read runs as
+// bob_app on any engine: null before 20261201110000, rows of the claim's own
+// organization after it.
+test('the queue snapshot reads as bob_app, or is null without bob_queue_state', { skip }, async () => {
+  const read = await readPerformance(TENANT_A, WINDOW, pool!)
+  assert.ok(read.queues === null || Array.isArray(read.queues))
+  assert.ok(read.queueAt.getTime() <= new Date(WINDOW.to).getTime())
+  for (const q of read.queues ?? []) assert.ok(read.selected.some((c) => c.id === q.channel_id))
+})
