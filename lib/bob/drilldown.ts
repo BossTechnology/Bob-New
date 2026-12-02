@@ -166,7 +166,7 @@ export function paintActorTotal(s: ActorSummary, a: Audience): Paint {
     if (only === 'off_shift') return { tone: 'noRow', text: ACTOR_STATE_LABEL.off_shift, title }
     if (only === 'not_configured') {
       return tech ? { tone: 'notConfigured', text: ACTOR_STATE_LABEL.not_configured, title }
-        : { tone: 'notConfigured', text: VIEWER_WORD.inactive }
+        : { tone: 'noRow', text: VIEWER_WORD.notMeasured }
     }
     if (only === 'pending') return { tone: 'noRow', text: ACTOR_STATE_LABEL.pending, title }
     if (only === 'not_applicable') return { tone: 'empty', text: '', title }

@@ -48,7 +48,7 @@ test('not configured and pending keep the vocabulary of the matrix cell', () => 
   const nc = paintActorCell(cell({ state: 'not_configured', reasons: ['telemetry_not_started'], value: null }), 'technical')
   assert.equal(nc.tone, 'notConfigured')
   assert.match(nc.text, /telemetría/)
-  assert.equal(paintActorCell(cell({ state: 'not_configured', reasons: ['telemetry_not_started'], value: null }), 'viewer').text, 'No activo')
+  assert.deepEqual(paintActorCell(cell({ state: 'not_configured', reasons: ['telemetry_not_started'], value: null }), 'viewer'), { tone: 'noRow', text: 'No se mide aquí' })
   assert.equal(paintActorCell(cell({ state: 'pending', reasons: ['not_sealed'], value: null }), 'technical').text, 'Pendiente')
 })
 
@@ -104,7 +104,9 @@ test('an actor whose every bucket is in one state is painted with that state', (
   ])
   assert.equal(paintActorTotal(s[0], 'technical').text, 'Fuera de turno')
   const nc = summarizeActors([cell({ state: 'not_configured', reasons: ['telemetry_not_started'], value: null })])
-  assert.equal(paintActorTotal(nc[0], 'viewer').text, 'No activo')
+  // The actor's total speaks like its cells: gray for the viewer, red for admin and analyst.
+  assert.deepEqual(paintActorTotal(nc[0], 'viewer'), { tone: 'noRow', text: 'No se mide aquí' })
+  assert.equal(paintActorTotal(nc[0], 'technical').tone, 'notConfigured')
 })
 
 test('a provisional bucket makes the total provisional', () => {

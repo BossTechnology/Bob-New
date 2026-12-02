@@ -37,12 +37,16 @@ export type CellFormat = { format?: (v: number) => string; unit?: string; pct?: 
 
 // One word, one meaning, for the viewer (review of PR #66):
 //   «—»             nothing was recorded in the period;
-//   «No activo»     the measurement is not switched on for the chosen channels;
+//   «No activo»     the measurement is not switched on (Sentiment screen);
+//   «No se mide aquí» none of the chosen channels measures this figure: by
+//                   design, not an alert, so gray (Henry, 2026-12-01: channels
+//                   with no AI agent read their AI rows in red);
 //   «No disponible» BOb does not measure this figure yet;
 //   «Pendiente»     the period is still closing.
 export const VIEWER_WORD = {
   none: '—',
   inactive: 'No activo',
+  notMeasured: 'No se mide aquí',
   unavailable: 'No disponible',
   pending: 'Pendiente',
 } as const
@@ -62,7 +66,7 @@ export function paintCell(cell: Cell, a: Audience, f: CellFormat = {}): Paint {
       case 'not_configured':
         return tech
           ? { tone: 'notConfigured', text: reasonSummary(st.reasons) || STATE_LABEL.not_configured, title }
-          : { tone: 'notConfigured', text: VIEWER_WORD.inactive }
+          : { tone: 'noRow', text: VIEWER_WORD.notMeasured }
       case 'pending':
         return { tone: 'noRow', text: STATE_LABEL.pending, title: tech ? title : 'El periodo aún se está cerrando.' }
       default:
@@ -111,9 +115,16 @@ export function paintNotApplicable(a: Audience): Paint {
 // A gray note (`tone: 'source'`) or a red warning (`tone: 'notConfigured'`).
 export type Note = { tone: 'source' | 'notConfigured'; text: string }
 
-// What a viewer reads when no selected channel can produce the figure.
+// What a viewer reads when no selected channel can produce the figure: a gray
+// note, not a warning. Admin and analyst keep the red one, with the cause.
 export function viewerNoData(selectedCount: number): string {
-  return `${VIEWER_WORD.inactive} ${selectedCount === 1 ? 'en este canal' : 'en estos canales'}`
+  return `No se mide ${selectedCount === 1 ? 'en este canal' : 'en estos canales'}`
+}
+
+function notDeclared(technicalText: string, a: Audience, selectedCount: number): Note {
+  return a === 'technical'
+    ? { tone: 'notConfigured', text: technicalText }
+    : { tone: 'source', text: viewerNoData(selectedCount) }
 }
 
 // Under a Performance row: where the figure comes from (technical), or only
@@ -129,7 +140,7 @@ export function rowSource(row: MatrixRow, a: Audience, selectedCount: number): N
   const what = s.kind === 'capability' ? `capacidad ${s.capability}` : 'idle_bound_seconds'
   const by = row.declaredBy ?? []
   if (by.length === 0) {
-    return { tone: 'notConfigured', text: tech ? `${what}: no configurado en la selección${extra}` : viewerNoData(selectedCount) }
+    return notDeclared(`${what}: no configurado en la selección${extra}`, a, selectedCount)
   }
   return tech ? { tone: 'source', text: `${what}: ${by.join(', ')}${extra}` } : null
 }
@@ -137,7 +148,7 @@ export function rowSource(row: MatrixRow, a: Audience, selectedCount: number): N
 // Who declares what a figure needs (Interactions, Quality).
 export function declared(what: string, by: string[], a: Audience, selectedCount: number): Note | null {
   if (by.length === 0) {
-    return { tone: 'notConfigured', text: a === 'technical' ? `${what}: no configurado en la selección` : viewerNoData(selectedCount) }
+    return notDeclared(`${what}: no configurado en la selección`, a, selectedCount)
   }
   return a === 'technical' ? { tone: 'source', text: `${what}: ${by.join(', ')}` } : null
 }
@@ -209,7 +220,7 @@ export function viewerLegend(o: { pending: boolean; unavailable: boolean; share?
   const items: LegendItem[] = [
     { sample: { tone: 'noRow', text: VIEWER_WORD.none }, text: 'no hay registros en este periodo' },
     { sample: { tone: 'zero', text: '0' }, text: 'hubo actividad y suma cero' },
-    { sample: { tone: 'notConfigured', text: VIEWER_WORD.inactive }, text: 'la medición no está activada en los canales elegidos' },
+    { sample: { tone: 'noRow', text: VIEWER_WORD.notMeasured }, text: 'ninguno de los canales elegidos mide esta cifra' },
   ]
   if (o.unavailable) items.push({ sample: { tone: 'noRow', text: VIEWER_WORD.unavailable }, text: 'BOb todavía no mide esta cifra' })
   if (o.pending) items.push({ sample: { tone: 'noRow', text: VIEWER_WORD.pending }, text: 'el periodo aún se está cerrando' })

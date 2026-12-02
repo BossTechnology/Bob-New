@@ -127,8 +127,8 @@ test('only admin and analyst are technical; viewer, no role and unknown roles re
 test('the viewer warning is short and says whether one channel or several', () => {
   const m = buildMatrix([], [], [ch('a', [])])
   const resolved = m.rows.find((r) => r.spec.id === 'resolved')!
-  assert.deepEqual(rowSource(resolved, 'viewer', 1), { tone: 'notConfigured', text: 'No activo en este canal' })
-  assert.deepEqual(rowSource(resolved, 'viewer', 3), { tone: 'notConfigured', text: 'No activo en estos canales' })
+  assert.deepEqual(rowSource(resolved, 'viewer', 1), { tone: 'source', text: 'No se mide en este canal' })
+  assert.deepEqual(rowSource(resolved, 'viewer', 3), { tone: 'source', text: 'No se mide en estos canales' })
   assert.equal(rowSource(m.rows.find((r) => r.spec.id === 'escalations')!, 'viewer', 1), null)
 })
 
@@ -136,7 +136,9 @@ test('only the words change: the viewer keeps every figure, zero and provisional
   for (const c of CELLS) {
     const v = paintCell(c, 'viewer', { unit: ' resp.' })
     const t = paintCell(c, 'technical', { unit: ' resp.' })
-    assert.equal(v.tone, t.tone)
+    // Not configured is the one tone that differs: red for admin and analyst, gray for the viewer.
+    if (c.state?.state === 'not_configured') assert.deepEqual([v.tone, t.tone], ['noRow', 'notConfigured'])
+    else assert.equal(v.tone, t.tone)
     assert.equal(Boolean(v.open), Boolean(t.open))
     if (t.tone === 'value' || t.tone === 'zero') assert.equal(v.text, t.text)
   }
@@ -156,7 +158,7 @@ test('each viewer word has one meaning', () => {
   const v = (c: Cell) => paintCell(c, 'viewer').text
   assert.equal(v({ kind: 'no_row' }), '—')
   assert.equal(v({ kind: 'no_row', state: info('not_observed', ['no_liveness']) }), '—')
-  assert.equal(v({ kind: 'no_row', state: info('not_configured', ['source_key_unset']) }), 'No activo')
+  assert.equal(v({ kind: 'no_row', state: info('not_configured', ['source_key_unset']) }), 'No se mide aquí')
   assert.equal(v({ kind: 'no_row', state: info('pending', ['not_sealed']) }), 'Pendiente')
   assert.equal(paintNoProjection({ kind: 'not_projection', note: 'x' }, 'viewer').text, 'No disponible')
   // «Pendiente» is named only where Slice 3 states are read.
@@ -168,4 +170,47 @@ test('each viewer word has one meaning', () => {
     assert.equal(new Set(words).size, words.length)
     assert.doesNotMatch(legend!.map((i) => i.text).join(' '), /sin datos/i)
   }
+})
+
+// Henry, 2026-12-01: a figure none of the chosen channels measures is not an
+// alert (a phone line and WhatsApp, no AI agent). The viewer reads it gray and
+// quiet, like «No disponible»; admin and analyst keep the red and the reason.
+test('a viewer reads «No se mide aquí» in gray where a cell is not configured', () => {
+  const nc: Cell = { kind: 'no_row', state: info('not_configured', ['capability_not_declared:hallucination']) }
+  assert.deepEqual(paintCell(nc, 'viewer'), { tone: 'noRow', text: 'No se mide aquí' })
+  const t = paintCell(nc, 'technical')
+  assert.equal(t.tone, 'notConfigured')
+  assert.match(t.text, /alucinación/)
+})
+
+test('the viewer note under a row or a panel is gray: «No se mide en estos canales»', () => {
+  assert.deepEqual(declared('capacidad resolution', [], 'viewer', 2), { tone: 'source', text: 'No se mide en estos canales' })
+  assert.deepEqual(declared('capacidad resolution', [], 'viewer', 1), { tone: 'source', text: 'No se mide en este canal' })
+  // Admin and analyst keep the red warning.
+  assert.equal(declared('capacidad resolution', [], 'technical', 2)?.tone, 'notConfigured')
+  const m = buildMatrix([], [], [ch('a', [])])
+  assert.equal(rowSource(m.rows.find((r) => r.spec.id === 'resolved')!, 'technical', 1)?.tone, 'notConfigured')
+})
+
+test('the viewer legend names «No se mide aquí» in gray and no longer «No activo»', () => {
+  for (const legend of [performanceLegend('viewer', true), qualityLegend('viewer', true), interactionsLegend('viewer', true)]) {
+    const item = legend!.find((i) => i.sample?.text === 'No se mide aquí')
+    assert.deepEqual(item?.sample, { tone: 'noRow', text: 'No se mide aquí' })
+    assert.match(item!.text, /canales elegidos/)
+    assert.equal(legend!.some((i) => i.sample?.text === 'No activo'), false)
+    assert.equal(legend!.some((i) => i.sample?.tone === 'notConfigured'), false)
+  }
+})
+
+test('nothing a viewer reads on Performance, Interactions or Quality is painted red', () => {
+  const tones: string[] = []
+  for (const c of CELLS) tones.push(paintCell(c, 'viewer').tone)
+  for (const channels of [[ch('a', [])], [ch('a', []), ch('b', [])]]) {
+    const m = buildMatrix([], [], channels)
+    for (const r of [...m.rows, ...m.labelFailures]) {
+      const n = rowSource(r, 'viewer', channels.length)
+      if (n) tones.push(n.tone)
+    }
+  }
+  assert.equal(tones.includes('notConfigured'), false)
 })
