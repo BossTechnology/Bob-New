@@ -44,16 +44,46 @@ test('absent is not zero: a source that is not observed has no figure, whatever 
   assert.equal(sourceView(row({ state: 'not_observed', reasons: ['no_liveness'] }), 'technical').kind, 'absent')
 })
 
-test('FR-35: MECA without meca_rum reads «No activo» to a viewer and names the capability to admin', () => {
+test('FR-35: MECA without meca_rum reads «No se mide aquí» in gray to a viewer and names the capability to admin', () => {
+  // Henry, 2026-12-08 (BOB-20, decision 4): the gray of #86. Absent is not zero.
   const meca = row({ source: 'meca', state: 'not_configured', reasons: ['capability_not_declared:meca_rum'], counts: none, labelled: null })
   const viewer = sourceView(meca, 'viewer')
   const tech = sourceView(meca, 'technical')
   assert.equal(viewer.kind, 'absent')
   assert.equal(tech.kind, 'absent')
   if (viewer.kind !== 'absent' || tech.kind !== 'absent') return
-  assert.equal(viewer.paint.text, 'No activo')
+  assert.equal(viewer.paint.tone, 'notMeasured')
+  assert.equal(viewer.paint.text, 'No se mide aquí')
   assert.doesNotMatch(`${viewer.paint.text} ${viewer.paint.title ?? ''}`, /meca_rum|RUM|capacidad/i)
+  assert.equal(tech.paint.tone, 'notConfigured')
   assert.match(tech.paint.text, /RUM \(MECA\)/)
+})
+
+test('a real fault stays «No activo» in red for the viewer, alone or beside an undeclared capability', () => {
+  for (const reasons of [
+    ['source_key_unset'], ['telemetry_not_started'], ['sentiment_switch_off'],
+    ['capability_not_declared:orga_conversation', 'source_key_unset'],
+  ]) {
+    const v = sourceView(row({ state: 'not_configured', reasons, counts: none, labelled: null }), 'viewer')
+    assert.equal(v.kind === 'absent' && v.paint.tone, 'notConfigured', reasons.join(','))
+    assert.equal(v.kind === 'absent' && v.paint.text, 'No activo', reasons.join(','))
+  }
+})
+
+test('the blend missing a source no channel measures is gray too; missing one with a fault stays red', () => {
+  const blended = row({ source: 'blended', state: 'not_configured', reasons: ['blend_source_absent:meca'], counts: none, labelled: null, shares: none })
+  const mecaUndeclared = row({ source: 'meca', state: 'not_configured', reasons: ['capability_not_declared:meca_rum'], counts: none, labelled: null })
+  const mecaFault = row({ source: 'meca', state: 'not_configured', reasons: ['source_key_unset'], counts: none, labelled: null })
+  const gray = sourceView(blended, 'viewer', [row({}), mecaUndeclared, blended])
+  assert.equal(gray.kind === 'absent' && gray.paint.tone, 'notMeasured')
+  const red = sourceView(blended, 'viewer', [row({}), mecaFault, blended])
+  assert.equal(red.kind === 'absent' && red.paint.tone, 'notConfigured')
+  // Without its siblings the blend cannot tell why a source is missing: red.
+  const alone = sourceView(blended, 'viewer')
+  assert.equal(alone.kind === 'absent' && alone.paint.tone, 'notConfigured')
+  // Admin keeps the cause either way.
+  const tech = sourceView(blended, 'technical', [row({}), mecaUndeclared, blended])
+  assert.equal(tech.kind === 'absent' && tech.paint.tone, 'notConfigured')
 })
 
 test('not observed reads «—», pending reads «Pendiente»', () => {

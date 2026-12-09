@@ -91,11 +91,15 @@ test('absent is not zero: a bucket with no row reads «—», and no share is dr
   assert.match(nothing, /<sup[^>]*>\*<\/sup>/, 'a provisional bucket is marked')
 })
 
-test('a viewer: the same figures, no editor, no jargon, MECA «No activo»', async () => {
+test('a viewer: the same figures, no editor, no jargon, MECA «No se mide aquí» in gray', async () => {
   const html = await render({ a: 'viewer', canEdit: false, read: SCREEN({ weight: 0.25 }) })
   assert.doesNotMatch(body(html), /<form|<button|<input|<select/, 'a viewer edits nothing')
   for (const s of ['Enojado', 'Insatisfecho', 'Satisfecho', 'Contento', 'Feliz']) assert.match(html, new RegExp(s))
-  assert.match(html, /No activo/)
+  // Henry, 2026-12-08 (BOB-20, decision 4): the gray of #86, never the red.
+  const table = html.replace(/<p class="legend">[\s\S]*?<\/p>/g, '')
+  assert.match(table, /<span class="[^"]*\bnotMeasured\b[^"]*"[^>]*>No se mide aquí<\/span>/)
+  assert.doesNotMatch(table, /No activo/)
+  assert.match(html, /<p class="legend">[\s\S]*<span class="[^"]*\bnotMeasured\b[^"]*">No se mide aquí<\/span>/, 'the legend names the gray')
   assert.match(html, /Mezcla: ORGA 75 %, MECA 25 %/)
   const seen = withoutHrefs(html)
   for (const [name, re] of [
