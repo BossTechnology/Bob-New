@@ -13,7 +13,7 @@
 // Nothing here knows how a label is produced, who produces it, or whether a
 // per-source switch exists: that is D55, not signed (§2, §9).
 import { STATE_LABEL, reasonSummary, reasonText, type CellStateName } from './cell-state.ts'
-import { VIEWER_PROVISIONAL, VIEWER_WORD, type Audience, type Paint } from './screen-copy.ts'
+import { VIEWER_PROVISIONAL, VIEWER_WORD, onlyUndeclared, type Audience, type Paint } from './screen-copy.ts'
 import { SENTIMENT_STATES, type SentimentState } from './screens.ts'
 
 export { SENTIMENT_STATES }
@@ -110,15 +110,36 @@ export type SourceView =
 
 const VIEWER_NONE = 'No hay lecturas de ánimo en este periodo.'
 
-function absentPaint(r: SourceRow, a: Audience): Paint {
+// The viewer's gray «No se mide aquí» (Henry, 2026-12-08, BOB-20 decision 4:
+// the gray of #86 on the Sentiment screen). Same rule as the other screens:
+// gray only when every reason is a capability no chosen channel declares.
+// The blend has no capability of its own: it is gray only when each source it
+// lacks (`blend_source_absent:<source>`) is itself gray among its siblings.
+// Without the siblings it cannot tell, and stays red.
+export function notMeasured(r: SourceRow, siblings: readonly SourceRow[] = []): boolean {
+  if (r.state !== 'not_configured') return false
+  if (onlyUndeclared(r.reasons)) return true
+  if (r.source !== 'blended' || r.reasons.length === 0) return false
+  return r.reasons.every((reason) => {
+    const [code, source] = reason.split(':', 2)
+    if (code !== 'blend_source_absent') return false
+    const s = siblings.find((x) => x.source === source)
+    return s !== undefined && s.source !== 'blended' && notMeasured(s)
+  })
+}
+
+const VIEWER_NOT_MEASURED = 'Ninguno de los canales elegidos mide el ánimo de esta fuente.'
+
+function absentPaint(r: SourceRow, a: Audience, siblings: readonly SourceRow[]): Paint {
   const tech = a === 'technical'
   const title = tech ? [STATE_LABEL[r.state], ...r.reasons.map(reasonText)].join('\n') : undefined
   switch (r.state) {
     case 'not_applicable':
       return { tone: 'empty', text: tech ? STATE_LABEL.not_applicable : '', title }
     case 'not_configured':
-      return tech
-        ? { tone: 'notConfigured', text: reasonSummary(r.reasons) || STATE_LABEL.not_configured, title }
+      if (tech) return { tone: 'notConfigured', text: reasonSummary(r.reasons) || STATE_LABEL.not_configured, title }
+      return notMeasured(r, siblings)
+        ? { tone: 'notMeasured', text: VIEWER_WORD.notMeasured, title: VIEWER_NOT_MEASURED }
         : { tone: 'notConfigured', text: VIEWER_WORD.inactive, title: 'La medición no está activada en los canales elegidos.' }
     case 'pending':
       return { tone: 'noRow', text: VIEWER_WORD.pending, title: tech ? title : 'El periodo aún se está cerrando.' }
@@ -129,13 +150,15 @@ function absentPaint(r: SourceRow, a: Audience): Paint {
   }
 }
 
-export function sourceView(r: SourceRow, a: Audience): SourceView {
-  if (r.state !== 'observed') return { kind: 'absent', paint: absentPaint(r, a) }
+// `siblings`: the other sources of the same scope (the rollup, or one channel's
+// bucket), so the blend can say why a source is missing.
+export function sourceView(r: SourceRow, a: Audience, siblings: readonly SourceRow[] = []): SourceView {
+  if (r.state !== 'observed') return { kind: 'absent', paint: absentPaint(r, a, siblings) }
   const gap = r.reasons.includes('accounting_gap')
     ? (a === 'technical' ? reasonText('accounting_gap') : 'Las cuentas de este periodo no cuadran; se muestra lo leído, sin ajustar.')
     : null
   if (r.source === 'blended') {
-    if (SENTIMENT_STATES.some((s) => r.shares[s] === null)) return { kind: 'absent', paint: absentPaint({ ...r, state: 'not_observed' }, a) }
+    if (SENTIMENT_STATES.some((s) => r.shares[s] === null)) return { kind: 'absent', paint: absentPaint({ ...r, state: 'not_observed' }, a, siblings) }
     return {
       kind: 'distribution', provisional: r.provisional, gap,
       items: SENTIMENT_STATES.map((s) => ({ state: s, count: null, share: r.shares[s] as number })),

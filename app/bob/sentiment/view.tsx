@@ -32,8 +32,8 @@ function Provisional({ on, a }: { on: boolean; a: Audience }) {
 
 // The five states and «Lecturas»: six cells, or one across them when there is
 // no distribution to draw.
-function StateCells({ r, a }: { r: SourceRow; a: Audience }) {
-  const v = sourceView(r, a)
+function StateCells({ r, a, siblings }: { r: SourceRow; a: Audience; siblings: SourceRow[] }) {
+  const v = sourceView(r, a, siblings)
   if (v.kind === 'absent') return <td colSpan={6}><PaintView p={v.paint} /></td>
   if (v.kind === 'no_readings') {
     return <><td colSpan={5}><PaintView p={v.paint} /><Provisional on={r.provisional} a={a} /></td><td>{r.labelled ?? '—'}</td></>
@@ -66,7 +66,7 @@ function Summary({ read, a }: { read: SentimentScreen; a: Audience }) {
       <table className={styles.table}>
         <thead><tr><th>Fuente</th><StateHeads a={a} /></tr></thead>
         <tbody>
-          {rows.map((r) => <tr key={r.source}><td>{SOURCE_LABEL[r.source]}</td><StateCells r={r} a={a} /></tr>)}
+          {rows.map((r) => <tr key={r.source}><td>{SOURCE_LABEL[r.source]}</td><StateCells r={r} a={a} siblings={rows} /></tr>)}
         </tbody>
       </table>
       {partial ? <p className={styles.meta}>{partial}</p> : null}
@@ -86,7 +86,7 @@ function Bucket({ rows, a }: { rows: PanelRow[]; a: Audience }) {
             ? <td className="period" rowSpan={sorted.length}><BucketClock start={r.bucket_start.getTime()} technical={tech} /></td>
             : null}
           <td>{SOURCE_LABEL[r.source]}</td>
-          <StateCells r={r} a={a} />
+          <StateCells r={r} a={a} siblings={sorted} />
           {r.source === 'orga'
             ? failureCells(r, a).map((f) => <td key={f.key} title={f.title}>{f.text}</td>)
             : <td colSpan={4}><PaintView p={paintNotApplicable(a)} /></td>}
@@ -124,6 +124,7 @@ function Legend({ a }: { a: Audience }) {
         {' · '}<span className={styles.noRow}>—</span>: no hay lecturas en este periodo
         {' · '}<span className={styles.zero}>Sin lecturas</span>: hubo periodo, pero ningún turno se clasificó
         {' · '}<span className={styles.notConfigured}>No activo</span>: la medición no está activada en el canal
+        {' · '}<span className={`${styles.noRow} ${styles.notMeasured}`}>No se mide aquí</span>: ninguno de los canales elegidos mide esta fuente
         {' · '}<span className={styles.noRow}>Pendiente</span>: el periodo aún se está cerrando
         {' · '}<sup>*</sup>: cifra provisional
         {' · '}% = parte de las lecturas de esa fuente

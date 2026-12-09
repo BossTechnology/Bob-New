@@ -132,18 +132,19 @@ export function paintNotApplicable(a: Audience): Paint {
 // 'notMeasured'`), or a red warning (`tone: 'notConfigured'`).
 export type Note = { tone: 'source' | 'notMeasured' | 'notConfigured'; text: string }
 
-// What a viewer reads when no selected channel can produce the figure. A
-// missing capability is a gray note; anything else (the idle bound) stays the
-// red warning. Admin and analyst keep the red one, with the cause.
+// What a viewer reads under a row when no selected channel can produce the
+// figure: a gray note. A missing capability is by design (#86). The idle bound
+// Abandonados needs is gray too while no idle bound exists (Henry, 2026-12-08,
+// BOB-20 decision 4); which bound to set is another decision, not made here.
+// Only the note: the row's cells keep their own rule. Admin and analyst keep
+// the red note, with the cause.
 const where = (selectedCount: number) => (selectedCount === 1 ? 'en este canal' : 'en estos canales')
-export function viewerNoData(selectedCount: number, capability = true): Note {
-  return capability
-    ? { tone: 'notMeasured', text: `No se mide ${where(selectedCount)}` }
-    : { tone: 'notConfigured', text: `${VIEWER_WORD.inactive} ${where(selectedCount)}` }
+export function viewerNoData(selectedCount: number): Note {
+  return { tone: 'notMeasured', text: `No se mide ${where(selectedCount)}` }
 }
 
-function notDeclared(technicalText: string, a: Audience, selectedCount: number, capability: boolean): Note {
-  return a === 'technical' ? { tone: 'notConfigured', text: technicalText } : viewerNoData(selectedCount, capability)
+function notDeclared(technicalText: string, a: Audience, selectedCount: number): Note {
+  return a === 'technical' ? { tone: 'notConfigured', text: technicalText } : viewerNoData(selectedCount)
 }
 
 // Under a Performance row: where the figure comes from (technical), or only
@@ -159,7 +160,7 @@ export function rowSource(row: MatrixRow, a: Audience, selectedCount: number): N
   const what = s.kind === 'capability' ? `capacidad ${s.capability}` : 'idle_bound_seconds'
   const by = row.declaredBy ?? []
   if (by.length === 0) {
-    return notDeclared(`${what}: no configurado en la selección${extra}`, a, selectedCount, s.kind === 'capability')
+    return notDeclared(`${what}: no configurado en la selección${extra}`, a, selectedCount)
   }
   return tech ? { tone: 'source', text: `${what}: ${by.join(', ')}${extra}` } : null
 }
@@ -167,7 +168,7 @@ export function rowSource(row: MatrixRow, a: Audience, selectedCount: number): N
 // Who declares what a figure needs (Interactions, Quality).
 export function declared(what: string, by: string[], a: Audience, selectedCount: number): Note | null {
   if (by.length === 0) {
-    return notDeclared(`${what}: no configurado en la selección`, a, selectedCount, true)
+    return notDeclared(`${what}: no configurado en la selección`, a, selectedCount)
   }
   return a === 'technical' ? { tone: 'source', text: `${what}: ${by.join(', ')}` } : null
 }

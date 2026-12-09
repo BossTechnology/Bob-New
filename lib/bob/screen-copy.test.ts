@@ -129,9 +129,14 @@ test('the viewer warning is short and says whether one channel or several', () =
   const resolved = m.rows.find((r) => r.spec.id === 'resolved')!
   assert.deepEqual(rowSource(resolved, 'viewer', 1), { tone: 'notMeasured', text: 'No se mide en este canal' })
   assert.deepEqual(rowSource(resolved, 'viewer', 3), { tone: 'notMeasured', text: 'No se mide en estos canales' })
-  // A missing idle bound is not a capability: it stays the red warning.
+  // Abandonados needs an idle bound, not a capability. Henry, 2026-12-08
+  // (BOB-20, decision 4): its note is gray while no idle bound exists; the
+  // bound itself is another decision. Admin and analyst keep the red cause.
   const abandoned = m.rows.find((r) => r.spec.id === 'abandoned')!
-  assert.deepEqual(rowSource(abandoned, 'viewer', 3), { tone: 'notConfigured', text: 'No activo en estos canales' })
+  assert.deepEqual(rowSource(abandoned, 'viewer', 3), { tone: 'notMeasured', text: 'No se mide en estos canales' })
+  assert.deepEqual(rowSource(abandoned, 'viewer', 1), { tone: 'notMeasured', text: 'No se mide en este canal' })
+  assert.equal(rowSource(abandoned, 'technical', 1)?.tone, 'notConfigured')
+  assert.match(rowSource(abandoned, 'technical', 1)?.text ?? '', /idle_bound_seconds/)
   assert.equal(rowSource(m.rows.find((r) => r.spec.id === 'escalations')!, 'viewer', 1), null)
 })
 
