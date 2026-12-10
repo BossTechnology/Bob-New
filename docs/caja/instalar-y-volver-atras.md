@@ -20,6 +20,11 @@ repo contra una caja de cliente sin su visto bueno en cada corrida.
   atestaciones/            las atestaciones de cada imagen desplegada, con su .sig (la caja las lee de aquí:
                            Henry, 2026-11-25, «/opt/<v>/atestaciones/»)
   deploy.sh  rollback.sh  lib.sh  fijos.sh  comprobar-aislamiento.sh  pasada-feeder.sh
+  bin/evaluar-bob.sh       el evaluador (cuando haya timer), de deploy/caja/evaluador
+  config/evaluar.env       BOB_ORG_ID para el evaluador (configuración, no secreto)
+  secrets/evaluador.env    bob_evaluador      600, de root: lo escribe `generar-secretos-bob.sh --evaluador` de
+                           Bzzz y solo lo lee systemd (LoadCredential)
+/etc/systemd/system/bob-evaluar.{service,timer}   el timer del evaluador, de deploy/caja/evaluador
 ```
 
 Los contenedores son `bob-web` y `bob-feeder`, del proyecto de compose `bob`:
@@ -217,6 +222,89 @@ temporizador del host porque sería «un lector más de `bob/app.env`». Este no
 
 `deploy.sh --feeder` y `rollback.sh --feeder` no empiezan sin `flock`, `timeout`, `crontab`, `runuser`, la casa de
 `bzzzops` ni `pasada-feeder.sh` (de root y sin escritura para otros).
+
+### El evaluador: `bob_evaluate` cada 60 s (ADR 0004)
+
+Un timer de systemd en el host corre `bob.bob_evaluate(BOB_ORG_ID)` cada 60 s como `bob_evaluador` (BOb-engine #101,
+ADR 0004). No es un contenedor ni pasa por `deploy.sh`: lo instala Henry, a mano, una vez por caja.
+
+**El paquete** es `deploy/caja/evaluador/`: `evaluar-bob.sh`, `bob-evaluar.service` y `bob-evaluar.timer`, copiados
+byte a byte de `scripts/caja/` de BOb-engine en el commit que fija el CI (`BOB_FEEDER_ENGINE_REF`, hoy `701f3fd`).
+`lib/bob/caja-evaluador.test.ts` falla si alguno difiere del motor. No se editan aquí: se cambian en BOb-engine y se
+vuelven a copiar al mover el pin. Ninguno lleva un secreto; la credencial llega solo por `LoadCredential`.
+
+**Antes de instalarlo** (no es de este paquete):
+1. el alta de Bzzz creó el rol `bob_evaluador` (bzzz#600, `ROLES=` de `bob.conf`);
+2. `resto` de BOb-engine aplicó `20261209100000_evaluador_role.sql`, que le da USAGE en `bob` y EXECUTE en
+   `bob.bob_evaluate(uuid)`. El motor de `release/febor-v2` no la trae: hace falta un motor con #101;
+3. `generar-secretos-bob.sh --evaluador` de Bzzz (con sudo) dejó `/opt/bob/secrets/evaluador.env`, de root y 600, con
+   `EVALUADOR_USUARIO`, `EVALUADOR_CLAVE`, `EVALUADOR_HOST`, `EVALUADOR_PUERTO` y `EVALUADOR_BASE`. Nunca en el repo;
+4. el host tiene `psql` 16 o más (el guion lo exige, por `PGREQUIREAUTH`) y systemd con `LoadCredential` (247 o más);
+5. **sin medir:** que el host llegue a la base. `EVALUADOR_HOST` es la IP de la base en `bzzz-vecina-bob`, y desde el
+   host se llega por el puente de esa red. No se ha probado en una caja Linux, no funciona si la red no tiene pasarela
+   en el host (Docker 28+, `gateway_mode` isolated) y la IP cambia si se recrea el contenedor de la base. Lo dice la
+   primera pasada de abajo.
+
+**Instalar** (desde una copia de este repo en el commit que se instala):
+
+```bash
+sudo install -d -o root -g root -m 0755 /opt/bob/bin
+sudo install -o root -g root -m 0755 deploy/caja/evaluador/evaluar-bob.sh /opt/bob/bin/evaluar-bob.sh
+sudo install -o root -g root -m 0644 deploy/caja/evaluador/bob-evaluar.service /etc/systemd/system/bob-evaluar.service
+sudo install -o root -g root -m 0644 deploy/caja/evaluador/bob-evaluar.timer /etc/systemd/system/bob-evaluar.timer
+# La organización de la caja, la misma de config/caja.env. Configuración, no secreto: 644, de root.
+sudo sh -c "grep '^BOB_ORG_ID=' /opt/bob/config/caja.env | tail -1 > /opt/bob/config/evaluar.env"
+sudo chown root:root /opt/bob/config/evaluar.env && sudo chmod 0644 /opt/bob/config/evaluar.env
+# La credencial: tiene que decir «root:root 600».
+sudo stat -c '%U:%G %a' /opt/bob/secrets/evaluador.env
+sudo systemd-analyze verify /etc/systemd/system/bob-evaluar.service /etc/systemd/system/bob-evaluar.timer
+sudo systemctl daemon-reload
+```
+
+**La primera pasada, a mano, antes de encender el timer.** Es la prueba real de la ruta del host a la base:
+
+```bash
+sudo systemctl start bob-evaluar.service
+sudo journalctl -u bob-evaluar.service -n 20 --no-pager
+```
+
+Tiene que decir `bob_evaluate <uuid>: N fila(s)`. Si sale con 2, el guion rechazó la configuración o la credencial y
+no envió nada (el journal dice cuál). Con otro código, falló `psql`: la conexión, la autenticación, o la sesión no es
+`bob_evaluador` (el guion se niega a correr como superusuario o como dueño de `bob_evaluate`). La unidad corre con
+`DynamicUser`, así que `/opt/bob/config` tiene que poder atravesarse y `evaluar.env` leerse por cualquiera (644).
+
+**Encender el timer:**
+
+```bash
+sudo systemctl enable --now bob-evaluar.timer
+systemctl list-timers bob-evaluar.timer
+```
+
+Corre 60 s después del arranque y cada 60 s desde el último inicio: dos pasadas no se pisan, y `bob_evaluate` coge
+además un cerrojo por organización. Una pasada que se cuelga la corta systemd a los 50 s.
+
+**Actualizar** (otro commit de este repo, con el pin movido): las mismas cuatro líneas de `install` y
+`sudo systemctl daemon-reload`. La siguiente pasada usa los ficheros nuevos. Para volver a la versión anterior, lo
+mismo desde el commit anterior.
+
+**Volver atrás** (apagar el evaluador):
+
+```bash
+sudo systemctl disable --now bob-evaluar.timer
+sudo systemctl stop bob-evaluar.service
+```
+
+Con eso no corre ninguna pasada más. Lo que `bob_evaluate` ya escribió en la base se queda. Para quitarlo del todo,
+después:
+
+```bash
+sudo rm /etc/systemd/system/bob-evaluar.service /etc/systemd/system/bob-evaluar.timer /opt/bob/bin/evaluar-bob.sh
+sudo systemctl daemon-reload
+```
+
+`config/evaluar.env` no es secreto y puede quedarse. La credencial y el rol no son de este paquete: se retiran con
+`generar-secretos-bob.sh --deshacer --evaluador` de Bzzz, y los permisos del rol con lo que dice la cabecera de
+`20261209100000_evaluador_role.sql` (lo corre Henry en la base).
 
 ## Volver atrás
 

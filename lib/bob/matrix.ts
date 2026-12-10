@@ -3,9 +3,10 @@
 // Pure: no database. lib/bob/projection-reader.ts reads the rows and hands
 // them here. The one rule this file exists to keep is contract §5: a cell with
 // no projection row is NOT a zero. The cell's state (Slice 3) is resolved in
-// the database by bob.bob_cell_rollup and attached here as it comes; nothing
-// in this file decides a state.
-import { stateOf, type CellState, type StateInfo } from './cell-state.ts'
+// the database by bob.bob_cell_rollup, and the row total's by
+// bob.bob_cell_row_total, and attached here as they come; nothing in this file
+// decides a state.
+import { stateOf, type CellState, type RowTotal, type RowTotalsRead, type StateInfo } from './cell-state.ts'
 
 export const DEMO_ACTORS = ['user', 'asa', 'human'] as const
 export type ActorType = 'user' | 'asa' | 'human' | 'arep'
@@ -204,49 +205,43 @@ export function emptyRow(spec: RowSpec, channels: Channel[], actors: ActorType[]
   return { spec, total: NO_ROW, cells, declaredBy: declaredBy(spec.source, channels) }
 }
 
-// Attaches the rollup's state to each actor cell of a row. The row total has
-// no rollup of its own (bob_cell_rollup is per actor type), so it carries the
-// actor states as they are: observed if any actor is, otherwise the first of
-// them in §2's order. That mirrors the rollup over channels; see the PR note.
-export function withStates(row: MatrixRow, actors: ActorType[], cells: CellState[] | null): MatrixRow {
-  if (!cells || !row.spec.metric) return row
+// Attaches the rollup's state to each actor cell of a row, and the row total's
+// state from bob_cell_row_total (BOb-engine #103), as they come. Without that
+// function (totals null) the total carries no state and paints what the
+// projections hold. With it, a metric it did not answer for (no selected
+// channel the caller sees, or an empty frame) is no data: never a 0. When the
+// read failed ('unreadable'), every total is no data.
+export function withStates(
+  row: MatrixRow, actors: ActorType[], cells: CellState[] | null, totals: RowTotal[] | null = null,
+): MatrixRow {
+  if (!row.spec.metric) return row
   const out = { ...row, cells: { ...row.cells } }
-  const infos: StateInfo[] = []
-  for (const a of actors) {
-    const info = stateOf(cells, row.spec.metric, a)
-    if (info) { out.cells[a] = { ...out.cells[a], state: info }; infos.push(info) }
-  }
-  const total = totalState(infos)
-  if (total) out.total = { ...out.total, state: total }
-  return out
-}
-
-const RANK = ['not_applicable', 'not_configured', 'pending', 'not_observed', 'observed'] as const
-
-export function totalState(infos: StateInfo[]): StateInfo | undefined {
-  const counted = infos.filter((i) => i.state !== 'not_applicable')
-  const pool = counted.length ? counted : infos
-  if (!pool.length) return undefined
-  const observed = pool.filter((i) => i.state === 'observed')
-  if (observed.length) {
-    return {
-      state: 'observed', reasons: [], provisional: observed.some((i) => i.provisional),
-      coverage: observed[0].coverage, value: observed.reduce((s, i) => s + (i.value ?? 0), 0),
+  if (cells) {
+    for (const a of actors) {
+      const info = stateOf(cells, row.spec.metric, a)
+      if (info) out.cells[a] = { ...out.cells[a], state: info }
     }
   }
-  return [...pool].sort((a, b) => RANK.indexOf(a.state) - RANK.indexOf(b.state))[0]
+  if (totals) {
+    const t = totals.find((x) => x.metric === row.spec.metric)
+    out.total = t
+      ? { ...out.total, state: { state: t.state, reasons: t.reasons, provisional: t.provisional, coverage: t.coverage, value: t.value } }
+      : NO_ROW
+  }
+  return out
 }
 
 export function buildMatrix(
   counts: CountAggregate[], durations: DurationAggregate[], channels: Channel[],
-  cells: CellState[] | null = null,
+  cells: CellState[] | null = null, read: RowTotalsRead = null,
 ): { actors: ActorType[]; rows: MatrixRow[]; labelFailures: MatrixRow[] } {
   const actors = actorsFor([...counts, ...durations])
+  const totals = read === 'unreadable' ? [] : read
   const build = (spec: RowSpec) => withStates(
     spec.table === 'proj_metric_counts' ? countRow(spec, counts, channels, actors)
       : spec.table === 'proj_durations' ? durationRow(spec, durations, channels, actors)
         : emptyRow(spec, channels, actors),
-    actors, cells)
+    actors, cells, totals)
   return {
     actors,
     rows: MATRIX_ROWS.map(build),

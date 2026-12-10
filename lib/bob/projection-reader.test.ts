@@ -125,6 +125,32 @@ test('Slice 3: every matrix cell with a metric carries the state bob_cell_rollup
   assert.equal(m.rows.find((r) => r.spec.id === 'resolved')!.cells.user.state?.state, 'not_applicable')
 })
 
+test('Slice 3: every matrix row total is the one bob_cell_row_total gave, as bob_app', { skip }, async () => {
+  const read = await readPerformance(TENANT_A, WINDOW, pool!)
+  // The pinned engine (BOb-engine main, #103) has the function: in CI a missing
+  // one fails. An older engine skips, and the totals carry no state.
+  if (read.totals === null) {
+    assert.notEqual(process.env.BOB_REQUIRE_SLICE3, '1', 'BOB_REQUIRE_SLICE3=1 but bob.bob_cell_row_total was not found')
+    return
+  }
+  assert.notEqual(read.totals, 'unreadable', 'bob_cell_row_total failed as bob_app')
+  const totals = read.totals as Exclude<typeof read.totals, 'unreadable' | null>
+  assert.ok(totals.length > 0)
+  const m = buildMatrix(read.counts, read.responseTimes, read.selected, read.cells, totals)
+  for (const row of [...m.rows, ...m.labelFailures]) {
+    if (!row.spec.metric) continue
+    const t = totals.find((x) => x.metric === row.spec.metric)
+    assert.ok(t, `${row.spec.id}: no row total`)
+    assert.equal(row.total.state?.state, t.state, row.spec.id)
+    // An observed total that is not zero never says «none observed».
+    if (t.state === 'observed' && t.value !== 0) assert.ok(!t.reasons.includes('none_observed'), row.spec.id)
+    // Absent is not zero: a total with no row is a figure only when observed.
+    if (row.total.kind === 'no_row' && t.state !== 'observed') assert.equal(t.value, null, row.spec.id)
+  }
+  // Resolved: the customer's not_applicable does not make the row inapplicable.
+  assert.notEqual(m.rows.find((r) => r.spec.id === 'resolved')!.total.state?.state, 'not_applicable')
+})
+
 test('Quality: ORGA reads its rows by state; MECA has none and is no_row', { skip }, async () => {
   const read = await readQuality(TENANT_A, WINDOW, pool!)
   const q = buildQuality(read.sentiment, read.counts, read.selected)

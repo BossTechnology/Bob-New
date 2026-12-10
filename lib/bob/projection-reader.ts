@@ -14,7 +14,7 @@ import {
   type ActorType, type Channel, type CountAggregate, type DurationAggregate,
 } from './matrix.ts'
 import { asBobApp } from './db.ts'
-import { readCellStates, type CellState } from './cell-state.ts'
+import { readCellStates, readRowTotals, type CellState, type RowTotalsRead } from './cell-state.ts'
 import type { DurationByChannel, SentimentAggregate } from './screens.ts'
 import { BobConfigError, boxOrgId } from './runtime.ts'
 import { readQueueStates, type QueueRead } from './queue.ts'
@@ -131,6 +131,9 @@ export type PerformanceRead = {
   presence: Presence[]
   // Slice 3's rollup over the selection and window; null without Slice 3.
   cells: CellState[] | null
+  // Each matrix row's total from bob_cell_row_total (BOb-engine #103); null
+  // without it, 'unreadable' if it failed (then every total is no data).
+  totals: RowTotalsRead
   // Contract §6.9: the queue snapshot now (`queueAt`), one row per queue,
   // whatever the window; null without bob_queue_state, 'unreadable' if it failed.
   queueAt: Date
@@ -195,9 +198,10 @@ export async function readPerformance(orgId: string, q: Query, source?: Pool): P
       await readMetricCounts(db, w), await readResponseTimes(db, w), await readPresence(db, w),
     ]
     const cells = await readCellStates(db, orgId, w)
+    const totals = await readRowTotals(db, orgId, w)
     const at = new Date()
     const queues = await readQueueStates(db, orgId, w.channelIds, at)
-    return { orgId, ...scope, counts, responseTimes, presence, cells, queueAt: at, queues }
+    return { orgId, ...scope, counts, responseTimes, presence, cells, totals, queueAt: at, queues }
   }, source)
 }
 
