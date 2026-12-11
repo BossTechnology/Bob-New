@@ -64,6 +64,66 @@ export async function readCellStates(
   }))
 }
 
+// One row of bob.bob_cell_row_total (BOb-engine #103): the total of a matrix
+// row, per metric, over the selection, the window and the actor types. It is
+// §6 in the database; bob-web paints it and decides nothing (§7).
+export type RowTotal = StateInfo & { metric: string }
+
+const ROW_TOTAL = 'bob.bob_cell_row_total(uuid, uuid[], timestamptz, timestamptz)'
+
+// A row as the database gives it. An observed total that is not zero can carry
+// none_observed: it gathers the reasons of every observed cell, and some of
+// them are zeros (contract amendment of #103). That reason means «the figure is
+// zero» on a cell; on such a total it would say what is not so, and it goes.
+export function rowTotalOf(r: {
+  metric: string; state: CellStateName; reasons: string[] | null; value: unknown; provisional: boolean | null; coverage: Coverage
+}): RowTotal {
+  const value = r.value === null || r.value === undefined ? null : Number(r.value)
+  const reasons = r.reasons ?? []
+  return {
+    metric: r.metric,
+    state: r.state,
+    reasons: r.state === 'observed' && value !== 0 ? reasons.filter((x) => x !== 'none_observed') : reasons,
+    value,
+    provisional: r.provisional === true,
+    coverage: r.coverage,
+  }
+}
+
+// What the reader got: rows, null (the database has no bob_cell_row_total, an
+// engine before #103), or 'unreadable' (the function failed, e.g. the statement
+// timeout on a long frame; the rest of the screen still reads).
+export type RowTotalsRead = RowTotal[] | null | 'unreadable'
+
+// The row totals over [from, to) for the selected channels. Runs inside the
+// caller's bob_app transaction (RLS and the org claim apply), behind a
+// savepoint, as the queue read does. Zero rows for a metric is not a zero: the
+// matrix paints that total as no data, and so it paints every total when the
+// read failed.
+export async function readRowTotals(
+  db: PoolClient, orgId: string, w: { from: Date; to: Date; channelIds: string[] },
+): Promise<RowTotalsRead> {
+  await db.query('SAVEPOINT bob_row_total_read')
+  let rows
+  try {
+    const { rows: present } = await db.query('SELECT to_regprocedure($1) IS NOT NULL AS present', [ROW_TOTAL])
+    if (present[0]?.present !== true) {
+      await db.query('RELEASE SAVEPOINT bob_row_total_read')
+      return null
+    }
+    rows = (await db.query(`
+      SELECT metric, state, reasons, value, provisional, coverage
+        FROM bob.bob_cell_row_total($1::uuid, $2::uuid[], $3, $4)`,
+    [orgId, w.channelIds, w.from, w.to])).rows
+    await db.query('RELEASE SAVEPOINT bob_row_total_read')
+  } catch (e) {
+    await db.query('ROLLBACK TO SAVEPOINT bob_row_total_read')
+    console.error('bob/cell-state: bob_cell_row_total failed', e)
+    return 'unreadable'
+  }
+  return rows.map(rowTotalOf)
+}
+
 export function stateOf(
   cells: CellState[] | null, metric: string | undefined, actor: string | null,
 ): StateInfo | undefined {

@@ -52,7 +52,7 @@ export default async function PerformanceMatrixPage({ searchParams }: { searchPa
     return <ReadError label={err.label} message={err.message} />
   }
 
-  const matrix = buildMatrix(read.counts, read.responseTimes, read.selected, read.cells)
+  const matrix = buildMatrix(read.counts, read.responseTimes, read.selected, read.cells, read.totals)
   const { from, to } = read.window
   const n = read.selected.length
   const queues = buildQueues(read.queues, read.selected, read.queueAt ?? to)

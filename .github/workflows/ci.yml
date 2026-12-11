@@ -14,24 +14,24 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # El motor de Febor v2 (miércoles 2 dic): la punta de BOb-engine#83
-  # (`febor-v2-paquete`, hacia `release/febor-v2`), aún sin fusionar. Tiene el
-  # Slice 5 (`d235954`), el Slice 7 (`9e5db68`) y el Slice 4 (`03d2c45`), así que
-  # los tres jobs en vivo corren contra el mismo motor que irá en la caja. Al
-  # fusionar #83, mover los cuatro pines al commit de fusión.
-  BOB_ENGINE_REF: f10545738af224896b5c3741766a592c27349c53
+  # El `main` de BOb-engine del 10 dic (`701f3fd`, ADR 0007: quien cambia en el
+  # motor algo que lee la web mueve estos pines). Trae el total de fila del
+  # Slice 3 (`bob_cell_row_total`, #103), el rol `bob_evaluador` y su timer
+  # (#101), y la foto de cola (#96). No trae lo que solo está en
+  # `release/febor-v2` (D55, Slice 4b, el arreglo O-3 de #81): el CI prueba la
+  # web contra `main`, no contra el motor que corre Febor.
+  BOB_ENGINE_REF: 701f3fd0bc25faa4730ef84d5860bc52c26e6db8
   # Mismo motor; solo lo lee el job de los drill-downs.
-  BOB_ENGINE_REF_SLICE7: f10545738af224896b5c3741766a592c27349c53
+  BOB_ENGINE_REF_SLICE7: 701f3fd0bc25faa4730ef84d5860bc52c26e6db8
   # Mismo motor; solo lo lee el job del sentimiento.
-  BOB_ENGINE_REF_SLICE4: f10545738af224896b5c3741766a592c27349c53
-  # La foto de cola del PBX (contrato §6.9): release/febor-v2 con BOb-engine#96
-  # fusionado, el motor que corre Febor. Solo lo lee el job de la cola.
-  BOB_ENGINE_REF_QUEUE: 04cf13f4ca0e72f1334aca9e860c1c95262ca14d
+  BOB_ENGINE_REF_SLICE4: 701f3fd0bc25faa4730ef84d5860bc52c26e6db8
+  # Mismo motor; solo lo lee el job de la cola (contrato §6.9, bob_queue_state).
+  BOB_ENGINE_REF_QUEUE: 701f3fd0bc25faa4730ef84d5860bc52c26e6db8
   # Same CLI version as BOb-engine's own CI.
   SUPABASE_CLI_VERSION: 2.120.0
-  # El commit de BOb-engine de cuyo feeder/main.mjs lee lib/bob/caja-feeder-vars.test.ts las variables del feeder.
-  # El mismo motor de Febor v2: el feeder que corre en la caja.
-  BOB_FEEDER_ENGINE_REF: f10545738af224896b5c3741766a592c27349c53
+  # El commit de BOb-engine de cuyo feeder/main.mjs lee lib/bob/caja-feeder-vars.test.ts las variables del feeder,
+  # y de cuyo scripts/caja/ lee lib/bob/caja-evaluador.test.ts el timer que empaqueta deploy/caja. Mismo `main`.
+  BOB_FEEDER_ENGINE_REF: 701f3fd0bc25faa4730ef84d5860bc52c26e6db8
 
 jobs:
   static:
@@ -44,7 +44,9 @@ jobs:
           repository: BossTechnology/BOb-engine
           ref: ${{ env.BOB_FEEDER_ENGINE_REF }}
           path: engine-feeder
-          sparse-checkout: feeder
+          sparse-checkout: |
+            feeder
+            scripts/caja
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           # Exact: the SBOM below records npm's version, which comes with it.
@@ -93,7 +95,9 @@ jobs:
           repository: BossTechnology/BOb-engine
           ref: ${{ env.BOB_FEEDER_ENGINE_REF }}
           path: engine-feeder
-          sparse-checkout: feeder
+          sparse-checkout: |
+            feeder
+            scripts/caja
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: engine/package.json
