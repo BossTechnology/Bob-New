@@ -57,7 +57,8 @@ export type Channel = {
 export type Source =
   | { kind: 'capability'; capability: string } // §9.1
   | { kind: 'declaration'; field: 'idle_bound_seconds' } // §9.2
-  | { kind: 'unnamed' } // the contract names no capability for it
+  | { kind: 'engine_capability'; capability: string } // the engine declares it (bob.channel_capabilities); §9.1 does not, so no declaredBy is read
+  | { kind: 'unnamed' } // neither the contract nor the engine names a capability for it
   | { kind: 'not_projection'; note: string } // the demo row has no proj_* behind it
 
 export type RowSpec = {
@@ -93,11 +94,11 @@ export const MATRIX_ROWS: RowSpec[] = [
   },
   {
     id: 'disambiguation', label: 'Desambiguación', table: 'proj_metric_counts',
-    metric: 'disambiguation', source: { kind: 'unnamed' },
+    metric: 'disambiguation', source: { kind: 'engine_capability', capability: 'disambiguation' },
   },
   {
     id: 'escalations', label: 'Derivaciones', table: 'proj_metric_counts',
-    metric: 'escalations', source: { kind: 'unnamed' },
+    metric: 'escalations', source: { kind: 'engine_capability', capability: 'escalation' },
   },
   {
     id: 'hallucinations', label: 'Alucinaciones', table: 'proj_metric_counts',
