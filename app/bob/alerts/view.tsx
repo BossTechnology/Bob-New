@@ -9,8 +9,10 @@ import {
   type AlertKind,
 } from '@/lib/bob/thresholds.ts'
 import type { AlertDetail, AlertItem, FilterKind } from '@/lib/bob/alerts-db.ts'
+import type { EvaluationCycle } from '@/lib/bob/evaluation-cycle.ts'
 import type { Audience } from '@/lib/bob/screen-copy.ts'
 import { ScreenNav } from '../screen-parts'
+import { CycleLine } from '../cycle-line'
 import { BucketClock, InstantClock } from '../bucket-clock'
 import matrix from '../performance/matrix.module.css'
 import styles from '../umbrales.module.css'
@@ -31,8 +33,8 @@ export function KindBadge({ kind }: { kind: AlertKind }) {
 const actorText = (actor: string | null) => (actor ? ACTOR_LABEL[actor as keyof typeof ACTOR_LABEL] ?? actor : 'Canal')
 const severityText = (s: string | null) => (s === 'critical' ? 'crítica' : s === 'warning' ? 'advertencia' : '—')
 
-export function AlertsListView({ a, alerts, truncated, filter }: {
-  a: Audience; alerts: AlertItem[]; truncated: boolean; filter?: FilterKind
+export function AlertsListView({ a, alerts, truncated, filter, cycle }: {
+  a: Audience; alerts: AlertItem[]; truncated: boolean; filter?: FilterKind; cycle: EvaluationCycle
 }) {
   const tech = a === 'technical'
   return (
@@ -44,8 +46,9 @@ export function AlertsListView({ a, alerts, truncated, filter }: {
           <Link key={label} href={k ? `/bob/alerts?kind=${k}` : '/bob/alerts'} className={k === filter ? matrix.on : undefined}>{label}</Link>
         ))}
       </nav>
+      <CycleLine cycle={cycle} />
       {alerts.length === 0
-        ? <p className={matrix.legend}>No hay alertas{filter ? ' de este tipo' : ''}.</p>
+        ? cycle.last === null ? null : <p className={matrix.legend}>No hay alertas{filter ? ' de este tipo' : ''}.</p>
         : (
           <table className={matrix.table}>
             <thead><tr><th>Tipo</th><th>Métrica</th><th>Canal · actor</th><th>Bucket</th><th>Valor / límite</th><th>Severidad</th></tr></thead>
