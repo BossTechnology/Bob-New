@@ -6,6 +6,7 @@
 // the database by bob.bob_cell_rollup, and the row total's by
 // bob.bob_cell_row_total, and attached here as they come; nothing in this file
 // decides a state.
+import type { AvailableRead, AvailableRow } from './available-db.ts'
 import { stateOf, type CellState, type RowTotal, type RowTotalsRead, type StateInfo } from './cell-state.ts'
 
 export const DEMO_ACTORS = ['user', 'asa', 'human'] as const
@@ -74,7 +75,7 @@ export type RowSpec = {
 export const MATRIX_ROWS: RowSpec[] = [
   {
     id: 'available', label: 'Disponibles', table: null,
-    source: { kind: 'not_projection', note: 'estado vivo (v_roster), no una proyección' },
+    source: { kind: 'not_projection', note: 'estado vivo: bob_available_state, no una proyección' },
   },
   {
     id: 'response_time', label: 'Tiempo de respuesta', table: 'proj_durations',
@@ -232,13 +233,66 @@ export function withStates(
   return out
 }
 
+// Disponibles (Slice 3 §4) is the database's answer (bob_available_state), not
+// a projection. Per actor: what it resolved, except where there is nothing to
+// count. Nobody seeded (no skilled humans, no live ASA instances) and the user
+// row (the function is called without volume or duration, so its 0 would say
+// «nobody is on the site») are absent, never 0; a zero the database declared
+// (none on shift, none by declaration) stays a zero. FR-20: never summed across
+// actors, so the total is not applicable.
+const NOTHING_TO_COUNT = ['no_skilled_actors', 'no_live_instances']
+
+function absentCell(reason: string, channels: Channel[]): Cell {
+  const state: StateInfo = {
+    state: 'not_observed', reasons: [reason], provisional: false,
+    coverage: { n: 0, m: channels.length, excluded: [] }, value: null,
+  }
+  return { kind: 'no_row', state }
+}
+
+function availableCell(r: AvailableRow | undefined, actor: ActorType, channels: Channel[]): Cell {
+  if (actor === 'arep') return NO_ROW
+  if (actor === 'user') return absentCell('user_volume_not_supplied', channels)
+  if (!r) return absentCell('available_state_missing', channels)
+  const state: StateInfo = {
+    state: r.state, reasons: r.reasons, provisional: false,
+    coverage: { n: r.state === 'observed' ? channels.length : 0, m: channels.length, excluded: [] }, value: r.value,
+  }
+  if (r.state !== 'observed') return { kind: 'no_row', state }
+  if (r.value === null) return absentCell('available_state_missing', channels)
+  if (r.value === 0) {
+    return r.reasons.some((x) => NOTHING_TO_COUNT.includes(x))
+      ? absentCell(r.reasons.find((x) => NOTHING_TO_COUNT.includes(x))!, channels)
+      : { kind: 'zero', rows: 0, open: 0, state }
+  }
+  return { kind: 'value', value: r.value, rows: 0, open: 0, pct: null, state }
+}
+
+export function availableRow(
+  spec: RowSpec, read: AvailableRead, channels: Channel[], actors: ActorType[],
+): MatrixRow {
+  const cells = {} as Record<ActorType, Cell>
+  const rows = Array.isArray(read) ? read : []
+  for (const actor of actors) {
+    cells[actor] = Array.isArray(read)
+      ? availableCell(rows.find((x) => x.actor_type === actor), actor, channels)
+      // No function, or it failed: absent, and the screen still builds.
+      : actor === 'arep' ? NO_ROW : absentCell(read === 'unreadable' ? 'available_state_unreadable' : 'available_state_missing', channels)
+  }
+  const total: Cell = {
+    kind: 'no_row',
+    state: { state: 'not_applicable', reasons: [], provisional: false, coverage: { n: 0, m: channels.length, excluded: [] }, value: null },
+  }
+  return { spec, total, cells, declaredBy: declaredBy(spec.source, channels) }
+}
+
 export function buildMatrix(
   counts: CountAggregate[], durations: DurationAggregate[], channels: Channel[],
-  cells: CellState[] | null = null, read: RowTotalsRead = null,
+  cells: CellState[] | null = null, read: RowTotalsRead = null, available: AvailableRead = null,
 ): { actors: ActorType[]; rows: MatrixRow[]; labelFailures: MatrixRow[] } {
   const actors = actorsFor([...counts, ...durations])
   const totals = read === 'unreadable' ? [] : read
-  const build = (spec: RowSpec) => withStates(
+  const build = (spec: RowSpec) => spec.id === 'available' ? availableRow(spec, available, channels, actors) : withStates(
     spec.table === 'proj_metric_counts' ? countRow(spec, counts, channels, actors)
       : spec.table === 'proj_durations' ? durationRow(spec, durations, channels, actors)
         : emptyRow(spec, channels, actors),

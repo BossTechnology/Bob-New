@@ -175,3 +175,15 @@ test('the screens link back to the main page', () => {
   const parts = readFileSync('app/bob/screen-parts.tsx', 'utf8')
   assert.match(parts, /export function ScreenNav[\s\S]*<Link href="\/"[^>]*>[^<]+<\/Link>[\s\S]*<SignOut \/>/)
 })
+
+test('Disponibles in the demo: a figure, a declared zero, or a dash, never a made-up 0', async () => {
+  const { buildMatrix } = await import('./matrix.ts')
+  const m = buildMatrix([], [], [], null, null, [
+    { actor_type: 'asa', state: 'observed', reasons: [], value: 3 },
+    { actor_type: 'human', state: 'observed', reasons: ['no_skilled_actors'], value: 0 },
+  ])
+  const row = m.rows.find((r) => r.spec.id === 'available')!
+  assert.equal(cellText(row.cells.asa).text, '3')
+  assert.equal(cellText(row.cells.human).text, '—')
+  assert.equal(cellText(row.cells.user).text, '—')
+})
