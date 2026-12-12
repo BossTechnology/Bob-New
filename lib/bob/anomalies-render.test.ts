@@ -96,10 +96,14 @@ test('the viewer reads no jargon and no id', async () => {
   assert.doesNotMatch(html.replace(/ href="[^"]*"/g, ''), UUID)
 })
 
+// The shared menu carries the sign-out button; it writes nothing on this screen.
+// Only that one button is taken out, so any other control, in the menu or not, still counts.
+const WRITE_CONTROLS = /<form|<button|<input|<textarea|<select|\sonclick=|\sonsubmit=|\saction=|\sformaction=/
+const withoutSignOut = (html: string) => html.replace(/<button type="button"[^>]*>Cerrar sesión<\/button>/, '')
+
 test('read only: no form, no button, no input, and no write handler under the screen', async () => {
-  // The shared menu carries the sign-out button; it writes nothing on this screen.
-  const html = (await render({ a: 'technical', read: SCREEN() })).replace(/<nav[\s\S]*?<\/nav>/, '')
-  assert.doesNotMatch(html, /<form|<button|<input|<textarea/)
+  const html = withoutSignOut(await render({ a: 'technical', read: SCREEN() }))
+  assert.doesNotMatch(html, WRITE_CONTROLS)
   const dir = resolve('app/bob/anomalies')
   const files = (readdirSync(dir, { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f))
   assert.ok(files.length > 0)
@@ -107,6 +111,16 @@ test('read only: no form, no button, no input, and no write handler under the sc
     const src = readFileSync(resolve(dir, f), 'utf8')
     assert.doesNotMatch(src, /export\s+(async\s+)?function\s+(PUT|POST|PATCH|DELETE)\b/, f)
     assert.doesNotMatch(src, /'use server'|"use server"/, f)
+  }
+})
+
+test('read only: a write control added inside the menu is still caught; only sign-out is exempt', async () => {
+  const html = await render({ a: 'technical', read: SCREEN() })
+  assert.match(html, /Cerrar sesión/)
+  assert.doesNotMatch(withoutSignOut(html), /Cerrar sesión/)
+  for (const control of ['<form action="/x"></form>', '<button type="submit">Guardar</button>', '<input name="x"/>', '<a href="/x" onclick="go()">x</a>']) {
+    const tampered = html.replace('</nav>', `${control}</nav>`)
+    assert.match(withoutSignOut(tampered), WRITE_CONTROLS, control)
   }
 })
 
