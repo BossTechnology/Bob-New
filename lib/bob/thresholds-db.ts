@@ -14,6 +14,7 @@ import type { Pool, PoolClient } from 'pg'
 import { asBobApp } from './db.ts'
 import { BUCKET_MS, ceilToBucket, type Channel } from './matrix.ts'
 import { UnknownChannelError, readChannels, readWatermark, resolveWindow } from './projection-reader.ts'
+import { readEvaluationCycle, type EvaluationCycle } from './evaluation-cycle.ts'
 import type { PeakWindow, StatusRow, ThresholdPatch } from './thresholds.ts'
 
 export type Durations = {
@@ -128,6 +129,8 @@ export type ThresholdsScreen = ThresholdsRead & {
   window: { from: Date; to: Date; channelIds: string[] }
   watermark: Date | null
   status: StatusRow[]
+  // When the evaluator last ran; an empty screen is not «all in order».
+  cycle: EvaluationCycle
 }
 
 // The default window of the screen: the last hour of sealed buckets. The status
@@ -150,6 +153,7 @@ export async function readThresholdsScreen(
     return {
       ...(await thresholdsIn(db)), channels, selected, window, watermark,
       status: await readStatusRows(db, orgId, window),
+      cycle: await readEvaluationCycle(db),
     }
   }, source)
 }

@@ -26,5 +26,5 @@ export default async function AlertsPage({ searchParams }: { searchParams: Searc
     console.error('bob/alerts: read failed', e)
     return <ReadError label="Alertas" message="No se pudieron leer las alertas. Vuelve a intentarlo en un momento." />
   }
-  return <AlertsListView a={a} alerts={read.alerts} truncated={read.truncated} filter={kind} />
+  return <AlertsListView a={a} alerts={read.alerts} truncated={read.truncated} filter={kind} cycle={read.cycle} />
 }

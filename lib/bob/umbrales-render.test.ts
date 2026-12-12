@@ -13,6 +13,7 @@ import type { Channel } from './matrix.ts'
 import type { StatusRow } from './thresholds.ts'
 import type { AlertDetail, AlertItem } from './alerts-db.ts'
 import type { ThresholdsScreen } from './thresholds-db.ts'
+import type { EvaluationCycle } from './evaluation-cycle.ts'
 
 registerPageHooks()
 
@@ -32,7 +33,12 @@ const status = (over: Partial<StatusRow>): StatusRow => ({
   sealed: true, in_peak_window: false, reasons: [], ...over,
 })
 
+const NOW = new Date(Date.UTC(2026, 10, 18, 14, 40))
+const EVALUATED: EvaluationCycle = { last: new Date(Date.UTC(2026, 10, 18, 14, 25)), now: NOW }
+const NEVER: EvaluationCycle = { last: null, now: NOW }
+
 const SCREEN: ThresholdsScreen = {
+  cycle: EVALUATED,
   channels: [channel], selected: [channel], watermark: at(30),
   window: { from: at(0), to: at(30), channelIds: [CH] },
   metrics: ['resolved', 'abandoned'],
@@ -127,7 +133,7 @@ const A3 = item({ id: 'aaaaaaaa-5555-4555-8555-555555555553', alert_type: 'recov
 const A4 = item({ id: 'aaaaaaaa-5555-4555-8555-555555555554', kind: 'suppressed', bucket_start: at(30), suppressed: ['rate_limit_per_hour'] })
 
 test('the alert list shows the four kinds, the bucket and links to each detail', async () => {
-  const html = await render('app/bob/alerts/view.tsx', 'AlertsListView', { a: 'technical', alerts: [A4, A3, A2, A1], truncated: false })
+  const html = await render('app/bob/alerts/view.tsx', 'AlertsListView', { a: 'technical', alerts: [A4, A3, A2, A1], truncated: false, cycle: EVALUATED })
   for (const k of ['Disparada', 'Escalada', 'Recuperada', 'Suprimida']) assert.match(html, new RegExp(`>${k}<`), k)
   assert.match(html, /2026-11-18 14:00Z → 2026-11-18 14:05Z/)
   for (const al of [A1, A2, A3, A4]) assert.ok(html.includes(`href="/bob/alerts/${al.id}"`), al.id)
@@ -136,7 +142,7 @@ test('the alert list shows the four kinds, the bucket and links to each detail',
 })
 
 test('the alert list for a viewer has the figures and no codes or identifiers', async () => {
-  const html = await render('app/bob/alerts/view.tsx', 'AlertsListView', { a: 'viewer', alerts: [A4, A1], truncated: true })
+  const html = await render('app/bob/alerts/view.tsx', 'AlertsListView', { a: 'viewer', alerts: [A4, A1], truncated: true, cycle: EVALUATED })
   const seen = withoutHrefs(html)
   for (const re of [UUID, /subject/i, /alert_log/, /\d{4}-\d\d-\d\dT\d\d:/, /Z →/]) assert.doesNotMatch(seen, re, String(re))
   assert.match(html, /Resueltos/)
@@ -180,4 +186,37 @@ test('the detail is read only, and the viewer\'s carries no identifier or code',
     assert.doesNotMatch(seen, re, String(re))
   }
   assert.match(html, /Superó el límite de intenciones por hora/)
+})
+
+// Absent is not zero: with no timer nobody evaluates and both screens are empty.
+test('alerts: the last cycle is stated, and a list with alerts carries no warning', async () => {
+  const html = await render('app/bob/alerts/view.tsx', 'AlertsListView', { a: 'viewer', alerts: [A1], truncated: false, cycle: EVALUATED })
+  assert.match(html, /Último ciclo de evaluación: hace 15 min/)
+  assert.doesNotMatch(html, /Nadie ha evaluado/)
+})
+
+test('alerts: never evaluated says nunca and does not claim there are no alerts', async () => {
+  for (const a of ['technical', 'viewer']) {
+    const html = await render('app/bob/alerts/view.tsx', 'AlertsListView', { a, alerts: [], truncated: false, cycle: NEVER })
+    assert.match(html, /Último ciclo de evaluación: nunca/, a)
+    assert.match(html, /no significa que todo esté en orden/, a)
+    assert.doesNotMatch(html, /No hay alertas/, a)
+  }
+})
+
+test('alerts: evaluated and empty still says there are none', async () => {
+  const html = await render('app/bob/alerts/view.tsx', 'AlertsListView', { a: 'viewer', alerts: [], truncated: false, cycle: EVALUATED })
+  assert.match(html, /No hay alertas/)
+  assert.match(html, /hace 15 min/)
+})
+
+test('thresholds: the last cycle is stated; never says nunca and that the statuses are not a verdict', async () => {
+  const ok = await render('app/bob/thresholds/view.tsx', 'ThresholdsView', { a: 'viewer', canEdit: false, read: SCREEN })
+  assert.match(ok, /Último ciclo de evaluación: hace 15 min/)
+  assert.doesNotMatch(ok, /Nadie ha evaluado/)
+  for (const a of ['technical', 'viewer']) {
+    const never = await render('app/bob/thresholds/view.tsx', 'ThresholdsView', { a, canEdit: false, read: { ...SCREEN, cycle: NEVER } })
+    assert.match(never, /Último ciclo de evaluación: nunca/, a)
+    assert.match(never, /no significa que todo esté en orden/, a)
+  }
 })
