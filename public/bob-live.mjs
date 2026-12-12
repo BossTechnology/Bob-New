@@ -170,10 +170,13 @@ async function read(name, query) {
   }
 }
 
+// Header controls with no source of data in the box are hidden, not left mute.
+// Alertas and Anomalías are not here: they open their /bob screens.
+export const HEADER_HIDDEN = ['.bobee-btn', '#hdrAlarmsBtn', '#hdrActionsBtn', '#downloadBtn', '.hamburger', '.ch-cell-cb', '#trendArr']
+export const SCREEN_LINKS = { hdrAlertsBtn: '/bob/alerts', hdrAnomaliesBtn: '/bob/anomalies' }
+
 const CSS = `
-html.bob-live .bobee-btn,html.bob-live #hdrAnomaliesBtn,html.bob-live #hdrAlertsBtn,
-html.bob-live #hdrAlarmsBtn,html.bob-live #hdrActionsBtn,html.bob-live #downloadBtn,
-html.bob-live .hamburger,html.bob-live .ch-cell-cb,html.bob-live #trendArr{display:none!important}
+${HEADER_HIDDEN.map((s) => `html.bob-live ${s}`).join(',')}{display:none!important}
 html.bob-live .click,html.bob-live .cellable,html.bob-live [onclick]{cursor:default!important}
 html.bob-live #headerLogo{pointer-events:none}
 .bob-norow{color:var(--gray-light,#999);font-style:italic;font-size:.75em;font-weight:500}
@@ -504,6 +507,14 @@ export function enableSignOut() {
   document.body.appendChild(b)
 }
 
+// The header icons for alerts and anomalies open the box's screens.
+export function enableScreenLinks(find = $, go = (url) => window.location.assign(url)) {
+  for (const [id, url] of Object.entries(SCREEN_LINKS)) {
+    const b = find(id)
+    if (b) b.onclick = () => go(url)
+  }
+}
+
 function enableThresholds() {
   window.openActionables = (metricId) => { openThresholdEditor(metricId) }
   // The simulator opens Tiempo Prom. from the Response Time label too; in bob
@@ -566,6 +577,7 @@ export async function start() {
   for (const name of ENDPOINTS) BLANK[name]()
   enableThresholds()
   enableSignOut()
+  enableScreenLinks()
   // The window controls now read bob instead of rescaling invented numbers.
   window.onTimeChange = (v) => {
     $('drWrap')?.classList.toggle('show', v === 'custom')

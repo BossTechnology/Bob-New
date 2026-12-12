@@ -18,6 +18,7 @@ const SCREENS = [
 export function ScreenNav({ current }: { current: (typeof SCREENS)[number][0] }) {
   return (
     <nav className={styles.channels}>
+      <Link href="/">Inicio</Link>
       {SCREENS.map(([id, label]) => (
         <Link key={id} href={`/bob/${id}`} className={id === current ? styles.on : undefined}>{label}</Link>
       ))}

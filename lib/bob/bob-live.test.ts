@@ -3,6 +3,7 @@
 // never painted as 0, and a figure no projection carries says so.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import {
   THRESHOLD_TARGETS, cellText, durationText, failureText, liveMode, saveFailureText, screenQuery,
   sentimentBars, thresholdBody,
@@ -144,4 +145,33 @@ test('when start() throws, the page closes', async () => {
   assert.equal(closed, 1)
   await boot(async () => true, () => { closed++ })
   assert.equal(closed, 1, 'a start that works leaves the page alone')
+})
+
+// B2 (audit 12 Dec): the header icons of the main page either open a screen
+// or are hidden in the box; none is left on screen doing nothing.
+test('in the box, Alertas and Anomalías open their screens and the rest of the header is hidden', async () => {
+  const { enableScreenLinks, HEADER_HIDDEN, SCREEN_LINKS } = await import('../../public/bob-live.mjs')
+  assert.deepEqual(SCREEN_LINKS, { hdrAlertsBtn: '/bob/alerts', hdrAnomaliesBtn: '/bob/anomalies' })
+  for (const id of ['hdrAlarmsBtn', 'hdrActionsBtn', 'downloadBtn']) assert.ok(HEADER_HIDDEN.includes(`#${id}`), id)
+  assert.ok(HEADER_HIDDEN.includes('.bobee-btn'))
+  for (const id of Object.keys(SCREEN_LINKS)) assert.ok(!HEADER_HIDDEN.includes(`#${id}`), `${id} stays visible`)
+
+  const opened: string[] = []
+  const buttons: Record<string, { onclick: (() => void) | null }> = {
+    hdrAlertsBtn: { onclick: null }, hdrAnomaliesBtn: { onclick: null },
+  }
+  enableScreenLinks(((id: string) => buttons[id] ?? null) as never,(url: string) => opened.push(url))
+  buttons.hdrAlertsBtn.onclick?.()
+  buttons.hdrAnomaliesBtn.onclick?.()
+  assert.deepEqual(opened, ['/bob/alerts', '/bob/anomalies'])
+})
+
+test('start() wires the screen links only after bob answers', () => {
+  const live = readFileSync('public/bob-live.mjs', 'utf8')
+  assert.match(live, /enableSignOut\(\)\s*\n\s*enableScreenLinks\(\)/)
+})
+
+test('the screens link back to the main page', () => {
+  const parts = readFileSync('app/bob/screen-parts.tsx', 'utf8')
+  assert.match(parts, /export function ScreenNav[\s\S]*<Link href="\/"[^>]*>[^<]+<\/Link>[\s\S]*<SignOut \/>/)
 })
