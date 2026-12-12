@@ -171,9 +171,9 @@ async function read(name, query) {
 }
 
 // Header controls with no source of data in the box are hidden, not left mute.
-// Alertas and Anomalías are not here: they open their /bob screens.
-export const HEADER_HIDDEN = ['.bobee-btn', '#hdrAlarmsBtn', '#hdrActionsBtn', '#downloadBtn', '.hamburger', '.ch-cell-cb', '#trendArr']
-export const SCREEN_LINKS = { hdrAlertsBtn: '/bob/alerts', hdrAnomaliesBtn: '/bob/anomalies' }
+// Alertas, Anomalías and Acciones are not here: they open their /bob screens.
+export const HEADER_HIDDEN = ['.bobee-btn', '#hdrAlarmsBtn', '#downloadBtn', '.hamburger', '.ch-cell-cb', '#trendArr']
+export const SCREEN_LINKS = { hdrAlertsBtn: '/bob/alerts', hdrAnomaliesBtn: '/bob/anomalies', hdrActionsBtn: '/bob/actions' }
 
 const CSS = `
 ${HEADER_HIDDEN.map((s) => `html.bob-live ${s}`).join(',')}{display:none!important}

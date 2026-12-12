@@ -134,5 +134,5 @@ test('the menu lists Anomalías and marks it as the current screen', async () =>
 
 test('every screen menu offers Anomalías after Alertas and before Configuración', () => {
   const parts = readFileSync('app/bob/screen-parts.tsx', 'utf8')
-  assert.match(parts, /\['alerts', 'Alertas'\], \['anomalies', 'Anomalías'\], \['settings', 'Configuración'\]/)
+  assert.match(parts, /\['alerts', 'Alertas'\], \['anomalies', 'Anomalías'\], \['actions', 'Acciones'\], \['settings', 'Configuración'\]/)
 })
