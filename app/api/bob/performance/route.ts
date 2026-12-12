@@ -11,7 +11,7 @@ export function GET(request: Request) {
     const r = await readPerformance(orgId, q)
     return {
       window: r.window, watermark: r.watermark, channels: r.channels, cellStates: r.cells !== null,
-      matrix: buildMatrix(r.counts, r.responseTimes, r.selected, r.cells, r.totals),
+      matrix: buildMatrix(r.counts, r.responseTimes, r.selected, r.cells, r.totals, r.available),
       // Contract §6.9: one row per queue, never a total across queues.
       queues: buildQueues(r.queues, r.selected, r.queueAt),
     }

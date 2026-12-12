@@ -31,6 +31,9 @@ function Status({ s }: { s: Saved }) {
 const KEY_HINT = 'El nombre de la fuente en la caja: minúsculas, cifras y guiones, de 1 a 32.'
 const LAG_HINT = 'Segundos enteros. En blanco: no declarado (no es 0; 0 quiere decir en vivo).'
 
+// Slice-4 §10: a notice only. Turning sentiment on is not done from here.
+const ORGA_NOTICE = <>Quitar la capacidad <code>orga_conversation</code> apaga el sentimiento de este canal.</>
+
 function AdapterSelect({ value, set }: { value: string; set: (v: string) => void }) {
   return (
     <select value={value} onChange={(e) => set(e.target.value)}>
@@ -77,6 +80,7 @@ export function ChannelEditor({ c }: { c: ChannelSourceRow }) {
       <label className={styles.field}>Adaptador
         <AdapterSelect value={adapter} set={setAdapter} />
       </label>
+      {c.orga_conversation ? <p className={styles.hint}>{ORGA_NOTICE}</p> : null}
       <div className={styles.actions}>
         <button className={styles.button} disabled={state.kind === 'busy'}>{state.kind === 'busy' ? 'Guardando…' : 'Guardar'}</button>
         <Status s={state} />
