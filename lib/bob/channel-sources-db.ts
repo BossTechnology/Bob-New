@@ -32,6 +32,9 @@ export type ChannelSourceRow = {
   lag_seconds: number | null
   adapter_kind: AdapterKind | null
   active: boolean
+  // bob.channel_capabilities holds orga_conversation for this channel (§10 of the
+  // sentiment producer spec). Absent when the read failed: the row has no notice.
+  orga_conversation?: boolean
 }
 
 export type ChannelSourcesRead = { sr1: Sr1; channels: ChannelSourceRow[] }
@@ -58,7 +61,22 @@ export async function readChannelSources(orgId: string, env: Env = process.env, 
     const org = await orgOf(db, orgId)
     const { rows } = await db.query(`SELECT ${COLUMNS} FROM bob.channels ORDER BY display_order, display_name, id`)
     return { sr1: sr1(org.slug, env.BOB_VECINOS_TENANT), channels: rows.map((r) => row(r, org.telemetry)) }
-  }, source)
+  }, source).then((read) => withOrgaConversation(orgId, read, source))
+}
+
+// Read-only, apart from the main read: a failure here must not take the screen
+// down, so the rows are returned as they were, with no notice.
+async function withOrgaConversation(orgId: string, read: ChannelSourcesRead, source?: Pool): Promise<ChannelSourcesRead> {
+  try {
+    const declared = await asBobApp(orgId, async (db) => {
+      const { rows } = await db.query(
+        `SELECT channel_id FROM bob.channel_capabilities WHERE capability = 'orga_conversation'`)
+      return new Set(rows.map((r) => r.channel_id as string))
+    }, source)
+    return { ...read, channels: read.channels.map((c) => ({ ...c, orga_conversation: declared.has(c.id) })) }
+  } catch {
+    return read
+  }
 }
 
 async function holdSr1(db: Tx, orgId: string, env: Env): Promise<{ telemetry: boolean }> {
