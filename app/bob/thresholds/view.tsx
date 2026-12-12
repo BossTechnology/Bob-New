@@ -10,6 +10,7 @@ import type { ResponseLevelRow, ThresholdRow, ThresholdsScreen } from '@/lib/bob
 import type { Audience } from '@/lib/bob/screen-copy.ts'
 import { ChannelPicker, NoteLine, ScreenNav, windowQs } from '../screen-parts'
 import { BucketClock } from '../bucket-clock'
+import { CycleLine } from '../cycle-line'
 import { LevelEditor, NewThreshold, ThresholdEditor } from './threshold-editor'
 import matrix from '../performance/matrix.module.css'
 import styles from '../umbrales.module.css'
@@ -103,6 +104,7 @@ export function ThresholdsView({ a, canEdit, read, currentChannel }: ThresholdsV
       <p className={matrix.meta}>
         Estado en la última hora sellada: <BucketClock start={from.getTime()} end={to.getTime()} technical={tech} />
       </p>
+      <CycleLine cycle={read.cycle} />
       <ChannelPicker channels={read.channels} current={currentChannel} qs={windowQs(from, to)} />
 
       {read.thresholds.length === 0

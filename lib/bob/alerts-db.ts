@@ -11,6 +11,7 @@ import type { Pool } from 'pg'
 import { asBobApp } from './db.ts'
 import { alertKind, type AlertKind } from './thresholds.ts'
 import type { Durations } from './thresholds-db.ts'
+import { readEvaluationCycle, type EvaluationCycle } from './evaluation-cycle.ts'
 
 export type AlertItem = {
   id: string
@@ -80,7 +81,7 @@ function item(r: Row): AlertItem {
 
 export async function readAlerts(
   orgId: string, o: { kind?: FilterKind; limit?: number }, source?: Pool,
-): Promise<{ alerts: AlertItem[]; truncated: boolean }> {
+): Promise<{ alerts: AlertItem[]; truncated: boolean; cycle: EvaluationCycle }> {
   const limit = Math.min(Math.max(1, Math.trunc(o.limit ?? DEFAULT_LIMIT)), MAX_LIMIT)
   const having = o.kind ? `HAVING ${KIND_HAVING[o.kind]}` : ''
   return asBobApp(orgId, async (db) => {
@@ -89,7 +90,7 @@ export async function readAlerts(
        GROUP BY a.id, c.display_name ${having}
        ORDER BY coalesce(a.bucket_start, a.created_at) DESC, a.created_at DESC, a.id
        LIMIT $1`, [limit + 1])
-    return { alerts: rows.slice(0, limit).map(item), truncated: rows.length > limit }
+    return { alerts: rows.slice(0, limit).map(item), truncated: rows.length > limit, cycle: await readEvaluationCycle(db) }
   }, source)
 }
 
