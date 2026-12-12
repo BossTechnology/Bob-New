@@ -160,7 +160,7 @@ test('in the box, Alertas and Anomalías open their screens and the rest of the 
   const buttons: Record<string, { onclick: (() => void) | null }> = {
     hdrAlertsBtn: { onclick: null }, hdrAnomaliesBtn: { onclick: null },
   }
-  enableScreenLinks((id: string) => buttons[id] ?? null, (url: string) => opened.push(url))
+  enableScreenLinks(((id: string) => buttons[id] ?? null) as never,(url: string) => opened.push(url))
   buttons.hdrAlertsBtn.onclick?.()
   buttons.hdrAnomaliesBtn.onclick?.()
   assert.deepEqual(opened, ['/bob/alerts', '/bob/anomalies'])
