@@ -97,7 +97,8 @@ test('the viewer reads no jargon and no id', async () => {
 })
 
 test('read only: no form, no button, no input, and no write handler under the screen', async () => {
-  const html = await render({ a: 'technical', read: SCREEN() })
+  // The shared menu carries the sign-out button; it writes nothing on this screen.
+  const html = (await render({ a: 'technical', read: SCREEN() })).replace(/<nav[\s\S]*?<\/nav>/, '')
   assert.doesNotMatch(html, /<form|<button|<input|<textarea/)
   const dir = resolve('app/bob/anomalies')
   const files = (readdirSync(dir, { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f))
@@ -107,4 +108,17 @@ test('read only: no form, no button, no input, and no write handler under the sc
     assert.doesNotMatch(src, /export\s+(async\s+)?function\s+(PUT|POST|PATCH|DELETE)\b/, f)
     assert.doesNotMatch(src, /'use server'|"use server"/, f)
   }
+})
+
+test('the menu lists Anomalías and marks it as the current screen', async () => {
+  for (const a of ['technical', 'viewer']) {
+    const html = await render({ a, read: SCREEN() })
+    assert.match(html, /<a[^>]*href="\/bob\/anomalies"[^>]*class="[^"]*\bon\b[^"]*"[^>]*>Anomalías<\/a>|<a[^>]*class="[^"]*\bon\b[^"]*"[^>]*href="\/bob\/anomalies"[^>]*>Anomalías<\/a>/, a)
+    assert.match(html, /href="\/bob\/performance"/, a)
+  }
+})
+
+test('every screen menu offers Anomalías after Alertas and before Configuración', () => {
+  const parts = readFileSync('app/bob/screen-parts.tsx', 'utf8')
+  assert.match(parts, /\['alerts', 'Alertas'\], \['anomalies', 'Anomalías'\], \['settings', 'Configuración'\]/)
 })

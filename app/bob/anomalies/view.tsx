@@ -8,7 +8,7 @@ import {
   anomaliesAbsentText, anomaliesMissingText, anomaliesNoneText, confidenceText,
 } from '@/lib/bob/screen-copy.ts'
 import type { AnomaliesScreen, DetectionRow } from '@/lib/bob/anomalies-db.ts'
-import { ChannelPicker, ScreenHeader, windowQs } from '../screen-parts'
+import { ChannelPicker, ScreenHeader, ScreenNav, windowQs } from '../screen-parts'
 import { InstantClock } from '../bucket-clock'
 import styles from '../performance/matrix.module.css'
 import umbrales from '../umbrales.module.css'
@@ -67,6 +67,7 @@ export function AnomaliesView({ a, read, currentChannel }: AnomaliesViewProps) {
   const { from, to } = read.window
   return (
     <main className={styles.page}>
+      <ScreenNav current="anomalies" />
       <ScreenHeader screen="anomalies" a={a} from={from} to={to} orgId={read.orgId} watermark={false} />
       <ChannelPicker channels={read.channels} current={currentChannel} qs={windowQs(from, to)} />
       {!read.present
