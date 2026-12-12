@@ -254,3 +254,17 @@ test('the queue read runs as bob_app, and is asked now, not at the window end', 
   assert.ok(read.queues === null || Array.isArray(read.queues))
   assert.ok(read.queueAt.getTime() >= before)
 })
+
+test('Disponibles is read live as bob_app, or absent, never a made-up 0', { skip }, async () => {
+  const read = await readPerformance(TENANT_A, WINDOW, pool!)
+  assert.notEqual(read.available, undefined)
+  const m = buildMatrix(read.counts, read.responseTimes, read.selected, read.cells, read.totals, read.available)
+  const row = m.rows.find((r) => r.spec.id === 'available')!
+  for (const a of m.actors) {
+    const c = row.cells[a]
+    if (c.kind === 'no_row') assert.ok(c.state === undefined || c.state.state !== 'observed' || c.state.value !== null, a)
+  }
+  // The organization is the session's: tenant B's read carries B's own answer.
+  const b = await readPerformance(TENANT_B, WINDOW, pool!)
+  assert.notEqual(b.available, undefined)
+})

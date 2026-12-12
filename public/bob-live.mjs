@@ -311,7 +311,7 @@ function paintPerformance(d) {
   const m = d.matrix
   const actors = ['user', 'asa', 'human']
   const row = (id) => m.rows.find((r) => r.spec.id === id)
-  for (const a of actors) $(`avail-${a}`).innerHTML = noProjection(row('available')?.spec.source.note ?? '')
+  for (const a of actors) $(`avail-${a}`).innerHTML = span(cellText(row('available').cells[a]))
   const statRows = document.querySelectorAll('.stats-box .stat-row.click')
   const fill = (el, cells) => el && el.querySelectorAll('.stat-val').forEach((v, i) => { v.innerHTML = cells[i] })
   const rt = row('response_time')

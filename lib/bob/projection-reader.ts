@@ -18,6 +18,7 @@ import { readCellStates, readRowTotals, type CellState, type RowTotalsRead } fro
 import type { DurationByChannel, SentimentAggregate } from './screens.ts'
 import { BobConfigError, boxOrgId } from './runtime.ts'
 import { readQueueStates, type QueueRead } from './queue.ts'
+import { readAvailable, type AvailableRead } from './available-db.ts'
 
 export { asBobApp, BobConfigError, boxOrgId }
 export class UnknownChannelError extends Error {}
@@ -138,6 +139,9 @@ export type PerformanceRead = {
   // whatever the window; null without bob_queue_state, 'unreadable' if it failed.
   queueAt: Date
   queues: QueueRead
+  // Disponibles: bob_available_state over the selection, read live (Slice 3 §4);
+  // null without it, 'unreadable' if it failed.
+  available: AvailableRead
 }
 
 export type Query = { from?: string; to?: string; channel?: string; range?: string; tz?: string }
@@ -201,7 +205,8 @@ export async function readPerformance(orgId: string, q: Query, source?: Pool): P
     const totals = await readRowTotals(db, orgId, w)
     const at = new Date()
     const queues = await readQueueStates(db, orgId, w.channelIds, at)
-    return { orgId, ...scope, counts, responseTimes, presence, cells, totals, queueAt: at, queues }
+    const available = await readAvailable(db, orgId, w.channelIds)
+    return { orgId, ...scope, counts, responseTimes, presence, cells, totals, queueAt: at, queues, available }
   }, source)
 }
 
