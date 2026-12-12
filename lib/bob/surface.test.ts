@@ -62,6 +62,8 @@ test('every route in app/ resolves to one access, and new ones default to off', 
     .sort()
   assert.deepEqual(served, [
     '/',
+    // BObee (BOb-42): the question to the box's inference service, and its screen.
+    '/api/bob/bobee',
     // Configuración · Canales de origen: bob.channels, written through writeRoute.
     '/api/bob/channels', '/api/bob/channels/x',
     '/api/bob/interactions', '/api/bob/performance', '/api/bob/quality',
@@ -73,7 +75,7 @@ test('every route in app/ resolves to one access, and new ones default to off', 
     '/api/config/thresholds', '/api/config/thresholds/x',
     '/api/health',
     '/auth/logout', '/auth/me', '/auth/portal', '/auth/refresh',
-    '/bob/alerts', '/bob/alerts/x', '/bob/anomalies', '/bob/drilldown', '/bob/drilldown/bucket', '/bob/interactions', '/bob/performance', '/bob/quality',
+    '/bob/alerts', '/bob/alerts/x', '/bob/anomalies', '/bob/bobee', '/bob/drilldown', '/bob/drilldown/bucket', '/bob/interactions', '/bob/performance', '/bob/quality',
     '/bob/sentiment', '/bob/settings', '/bob/thresholds',
     '/entrar',
     '/login',
