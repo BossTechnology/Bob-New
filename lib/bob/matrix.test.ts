@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  buildMatrix, cellOf, countRow, durationRow, MATRIX_ROWS,
+  buildMatrix, cellOf, countRow, declaredBy, durationRow, MATRIX_ROWS,
   type Channel, type CountAggregate,
 } from './matrix.ts'
 
@@ -53,6 +53,7 @@ test('not configured is about declarations, and is reported apart from the cells
   assert.deepEqual(row('resolved').declaredBy, [])
   assert.deepEqual(row('abandoned').declaredBy, ['B'])
   assert.equal(row('escalations').declaredBy, null)
+  assert.equal(row('disambiguation').declaredBy, null)
   assert.equal(row('resolved').cells.user.kind, 'no_row')
 })
 
@@ -68,4 +69,12 @@ test('an arep column appears only when a row carries arep', () => {
   assert.deepEqual(buildMatrix([], [], []).actors, ['user', 'asa', 'human'])
   const m = buildMatrix([{ key: 'resolved', actor_type: 'arep', rows: 1, value: 1, open: 0 }], [], [])
   assert.deepEqual(m.actors, ['user', 'asa', 'human', 'arep'])
+})
+
+test('Derivaciones and Desambiguación carry the capability the engine names, with no figure computed from it', () => {
+  const row = (id: string) => MATRIX_ROWS.find((r) => r.id === id)!
+  assert.deepEqual(row('escalations').source, { kind: 'engine_capability', capability: 'escalation' })
+  assert.deepEqual(row('disambiguation').source, { kind: 'engine_capability', capability: 'disambiguation' })
+  // Declared or not on a channel, the declaration does not move the row.
+  assert.equal(declaredBy(row('escalations').source, [ch('A', ['escalation'])]), null)
 })

@@ -245,3 +245,17 @@ test('the gray notes go through rowSource and declared(): no undeclared capabili
   assert.ok(tones.length > 0)
   assert.deepEqual([...new Set(tones)], ['notMeasured'])
 })
+
+test('Derivaciones and Desambiguación name the capability the engine declares, not "no capability"', () => {
+  const m = buildMatrix([], [], [ch('a', [])])
+  const line = (id: string) => rowSource(m.rows.find((r) => r.spec.id === id)!, 'technical', 1)?.text ?? ''
+  assert.match(line('escalations'), /proj_metric_counts\.escalations · capacidad escalation/)
+  assert.match(line('disambiguation'), /proj_metric_counts\.disambiguation · capacidad disambiguation/)
+  for (const id of ['escalations', 'disambiguation']) assert.doesNotMatch(line(id), /no nombra capacidad/)
+  // The queue row is outside this card: it keeps the old wording.
+  assert.match(line('abandoned_in_queue'), /el contrato no nombra capacidad/)
+  // A viewer still reads nothing technical on these rows.
+  for (const id of ['escalations', 'disambiguation']) {
+    assert.equal(rowSource(m.rows.find((r) => r.spec.id === id)!, 'viewer', 1), null)
+  }
+})

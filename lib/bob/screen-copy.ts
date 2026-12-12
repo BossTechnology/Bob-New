@@ -154,6 +154,9 @@ export function rowSource(row: MatrixRow, a: Audience, selectedCount: number): N
   const tech = a === 'technical'
   const extra = row.spec.note ? ` · ${row.spec.note}` : ''
   if (s.kind === 'not_projection') return tech ? { tone: 'source', text: s.note + extra } : null
+  if (s.kind === 'engine_capability') {
+    return tech ? { tone: 'source', text: `${row.spec.table}.${row.spec.metric} · capacidad ${s.capability}, la declara el motor${extra}` } : null
+  }
   if (s.kind === 'unnamed') {
     return tech ? { tone: 'source', text: `${row.spec.table}.${row.spec.metric} · el contrato no nombra capacidad${extra}` } : null
   }
