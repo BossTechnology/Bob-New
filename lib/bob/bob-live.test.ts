@@ -149,21 +149,22 @@ test('when start() throws, the page closes', async () => {
 
 // B2 (audit 12 Dec): the header icons of the main page either open a screen
 // or are hidden in the box; none is left on screen doing nothing.
-test('in the box, Alertas and Anomalías open their screens and the rest of the header is hidden', async () => {
+test('in the box, Alertas, Anomalías and Acciones open their screens and the rest of the header is hidden', async () => {
   const { enableScreenLinks, HEADER_HIDDEN, SCREEN_LINKS } = await import('../../public/bob-live.mjs')
-  assert.deepEqual(SCREEN_LINKS, { hdrAlertsBtn: '/bob/alerts', hdrAnomaliesBtn: '/bob/anomalies' })
-  for (const id of ['hdrAlarmsBtn', 'hdrActionsBtn', 'downloadBtn']) assert.ok(HEADER_HIDDEN.includes(`#${id}`), id)
+  assert.deepEqual(SCREEN_LINKS, { hdrAlertsBtn: '/bob/alerts', hdrAnomaliesBtn: '/bob/anomalies', hdrActionsBtn: '/bob/actions' })
+  for (const id of ['hdrAlarmsBtn', 'downloadBtn']) assert.ok(HEADER_HIDDEN.includes(`#${id}`), id)
   assert.ok(HEADER_HIDDEN.includes('.bobee-btn'))
   for (const id of Object.keys(SCREEN_LINKS)) assert.ok(!HEADER_HIDDEN.includes(`#${id}`), `${id} stays visible`)
 
   const opened: string[] = []
   const buttons: Record<string, { onclick: (() => void) | null }> = {
-    hdrAlertsBtn: { onclick: null }, hdrAnomaliesBtn: { onclick: null },
+    hdrAlertsBtn: { onclick: null }, hdrAnomaliesBtn: { onclick: null }, hdrActionsBtn: { onclick: null },
   }
   enableScreenLinks(((id: string) => buttons[id] ?? null) as never,(url: string) => opened.push(url))
   buttons.hdrAlertsBtn.onclick?.()
   buttons.hdrAnomaliesBtn.onclick?.()
-  assert.deepEqual(opened, ['/bob/alerts', '/bob/anomalies'])
+  buttons.hdrActionsBtn.onclick?.()
+  assert.deepEqual(opened, ['/bob/alerts', '/bob/anomalies', '/bob/actions'])
 })
 
 test('start() wires the screen links only after bob answers', () => {
