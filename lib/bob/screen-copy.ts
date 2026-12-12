@@ -178,13 +178,14 @@ export const techNote = (text: string, a: Audience): Note | null => (a === 'tech
 
 // ── Header ───────────────────────────────────────────────────────────────────
 
-export type Screen = 'performance' | 'interactions' | 'quality' | 'sentiment'
+export type Screen = 'performance' | 'interactions' | 'quality' | 'sentiment' | 'anomalies'
 
 const TITLE: Record<Screen, Record<Audience, string>> = {
   performance: { technical: 'RENDIMIENTO · proyecciones reales (bob_app)', viewer: 'Rendimiento' },
   interactions: { technical: 'INTERACCIONES · proyecciones reales (bob_app)', viewer: 'Interacciones' },
   quality: { technical: 'CALIDAD Y EXPERIENCIA · proyecciones reales (bob_app)', viewer: 'Calidad y experiencia' },
   sentiment: { technical: 'SENTIMIENTO · bob_sentiment_panel y bob_sentiment_rollup (bob_app)', viewer: 'Sentimiento' },
+  anomalies: { technical: 'ANOMALÍAS · bob_detections (bob_app)', viewer: 'Anomalías' },
 }
 
 export const screenTitle = (s: Screen, a: Audience) => TITLE[s][a]
@@ -319,3 +320,26 @@ export function paintNoTable(a: Audience): Paint {
     ? { tone: 'noRow', text: 'sin proyección', title: 'ninguna de las ocho tablas lo lleva' }
     : { tone: 'noRow', text: 'No disponible' }
 }
+
+// ── Anomalías (Slice 8) ──────────────────────────────────────────────────────
+
+// Absent is not «none»: with no evidence that the source of detections was
+// live up to the end of the period, nobody can say there was nothing.
+export function anomaliesAbsentText(a: Audience, withDetections: boolean): string {
+  if (a === 'technical') {
+    return `detections_source_absent: no se puede saber si hubo anomalías; ninguna detección de la fuente tiene marca de agua al final de la ventana. Ausente no es «ninguna»: ${
+      withDetections ? 'lo listado es lo que hay, y puede faltar lo que aún no llegó.' : 'no hay nada que decir de este periodo.'}`
+  }
+  return `No se puede saber si hubo anomalías: la fuente de detecciones no ha llegado hasta el final del periodo. ${
+    withDetections ? 'Lo que sigue es lo que se conoce hasta ahora; puede faltar algo.' : 'Esto no significa que no haya habido ninguna.'}`
+}
+
+export const anomaliesNoneText = (a: Audience) =>
+  a === 'technical' ? 'La fuente está al día y bob_detections no devolvió detecciones para la selección.' : 'No se detectó ninguna anomalía en este periodo.'
+
+export const anomaliesMissingText = (a: Audience) =>
+  a === 'technical'
+    ? 'Detecciones del Slice 8 pendientes: bob.bob_detections no existe en esta base. Se instala con BOb-engine #108.'
+    : 'Esta pantalla todavía no está disponible.'
+
+export const confidenceText = (c: number | null) => (c === null ? '—' : `${(c * 100).toFixed(1).replace('.', ',')} %`)
