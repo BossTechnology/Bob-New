@@ -30,8 +30,8 @@ async function plant(key: string): Promise<string> {
     VALUES ($1, 'resolved', 'Resolved', 'lower', 0, 2, 'warning', $2, $3, $4, $5, 'human', '2026-11-18T14:00:00Z') RETURNING id`,
   [A, t.rows[0].id, r.rows[0].id, `${t.rows[0].id}:${WHATSAPP}:human:${key}`, WHATSAPP])
   await rb.plant(`
-    INSERT INTO bob.outbound_queue (org_id, response_rule_id, autobotz_id, alert_log_id, idempotency_key, state, suppressed_reason)
-    VALUES ($1, $2, $3, $4, $5, 'suppressed', 'rate_limit_per_hour')`, [A, r.rows[0].id, AUTOBOTZ, al.rows[0].id, key])
+    INSERT INTO bob.outbound_queue (org_id, response_rule_id, autobotz_id, alert_log_id, idempotency_key, state, suppressed_reason, mutative)
+    VALUES ($1, $2, $3, $4, $5, 'suppressed', 'rate_limit_per_hour', true)`, [A, r.rows[0].id, AUTOBOTZ, al.rows[0].id, key])
   return al.rows[0].id
 }
 
