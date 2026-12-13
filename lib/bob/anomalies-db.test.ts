@@ -40,9 +40,10 @@ beforeEach(async () => { if (rb) await rb.owner.query('SAVEPOINT test') })
 afterEach(async () => { if (rb) await rb.owner.query('ROLLBACK TO SAVEPOINT test') })
 
 async function plant(org: string, id: string, channel: string | null, i: number, watermark: Date) {
+  await rb.owner.query(`SELECT bob.proj_ensure_partition('bob.proj_detections'::regclass, '2026-12-01')`)
   await rb.plant(`
-    INSERT INTO bob.proj_detections (org_id, detection_id, channel_id, detection, detected_at, confidence, source_watermark)
-    VALUES ($1, $2, $3, 'Patrón demo', $4, 0.9, $5)`, [org, id, channel, at(i), watermark])
+    INSERT INTO bob.proj_detections (org_id, detection_id, channel_id, detection, detected_at, confidence, source_watermark, correlation_id, feeder_version)
+    VALUES ($1, $2, $3, 'Patrón demo', $4, 0.9, $5, 'corr-demo', 'demo')`, [org, id, channel, at(i), watermark])
 }
 const screen = (org = A) => readAnomaliesScreen(org, { from: FROM, to: TO }, rb.pool)
 
