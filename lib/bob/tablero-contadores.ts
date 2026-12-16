@@ -1,10 +1,10 @@
 // The header's figures, each read on its own: one that fails is absent, not zero.
 import type { Pool } from 'pg'
-import { readActions } from './actions-db.ts'
 import { readAlerts } from './alerts-db.ts'
 import { readAnomaliesScreen } from './anomalies-db.ts'
 import type { Query } from './projection-reader.ts'
 import { enCola } from './tablero-centros.ts'
+import { readCola } from './tablero-cola.ts'
 import { alertasAbiertas, type Contador, type Contadores } from './tablero-alertas.ts'
 
 const MAX = 500
@@ -31,10 +31,13 @@ export async function readContadores(orgId: string, source?: Pool, periodo: Quer
       const r = await readAlerts(orgId, { limit: MAX }, source)
       return { n: alertasAbiertas(r.alerts), mas: r.truncated, que: 'alertas sin recuperar' }
     }),
+    alarmas: await leer('alarm', async () => {
+      const r = await readCola(orgId, 'alarm', source)
+      return { n: r.items.filter(enCola).length, mas: r.truncated, que: 'alarmas en cola, sin enviar' }
+    }),
     acciones: await leer('action', async () => {
-      const r = await readActions(orgId, { limit: MAX }, source)
-      const n = r.actions.filter(enCola).length
-      return { n, mas: r.truncated, que: 'acciones en cola, sin enviar' }
+      const r = await readCola(orgId, 'action', source)
+      return { n: r.items.filter(enCola).length, mas: r.truncated, que: 'acciones en cola, sin enviar' }
     }),
   }
 }
