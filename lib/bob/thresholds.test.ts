@@ -1,4 +1,5 @@
-import { aCampo, cifraLimite, deCampo } from './thresholds.ts'
+import { aCampo, cifraLimite, deCampo, ventanasTexto,
+} from './thresholds.ts'
 // Slice 5 on the web (BOb-engine docs/slice-5-thresholds.md): what the
 // threshold and alert screens decide with no database. The limits are the
 // database's (floors of 300 s, the trigger_level side, the shape of
@@ -206,4 +207,31 @@ test('a duration limit is typed in minutes and stored in seconds', () => {
   assert.equal(cifraLimite(90, true), '1.5 min')
   assert.equal(cifraLimite(12, false), '12')
   assert.equal(cifraLimite(null, true), '—')
+})
+
+const form = { upper: '', lower: '', peak_mode: 'manual', cooldown: '', escalation: '', dwell: '' }
+
+test('a window keeps its days and the threshold its time zone (BOB-50 3.5)', () => {
+  const r = parseThresholdBody({ ...form, timezone: 'America/Bogota', windows: [{ start: '09:00', end: '11:00', days: [1, 2, 3] }, { start: '14:00', end: '16:00' }] })
+  assert.equal(r.ok, true)
+  if (!r.ok) return
+  assert.equal(r.patch.peak_timezone, 'America/Bogota')
+  assert.deepEqual(r.patch.peak_windows, [{ start: '09:00', end: '11:00', days: [1, 2, 3] }, { start: '14:00', end: '16:00' }])
+  // Which days are valid is the base's CHECK; only the shape is read here.
+  assert.equal(parseThresholdBody({ ...form, windows: [{ start: '09:00', end: '11:00', days: [9] }] }).ok, true)
+  for (const bad of [{ timezone: 5, windows: [] }, { windows: [{ start: '09:00', end: '11:00', days: 'weekdays' }] }, { windows: [{ start: '09:00', end: '11:00', days: ['1'] }] }]) {
+    assert.equal(parseThresholdBody({ ...form, ...bad }).ok, false, JSON.stringify(bad))
+  }
+  // With no time zone in the body, none is written: the stored one stays.
+  const sin = parseThresholdBody({ ...form, windows: [] })
+  assert.equal(sin.ok && 'peak_timezone' in sin.patch, false)
+})
+
+test('windows are said with their days and their zone', () => {
+  const w = (days?: number[]) => ({ start: '09:00', end: '11:00', days })
+  assert.equal(ventanasTexto([w()], 'UTC'), '09:00–11:00 UTC')
+  assert.equal(ventanasTexto([w([1, 2, 3, 4, 5])], 'America/Bogota'), '09:00–11:00 (Lun a Vie) America/Bogota')
+  assert.equal(ventanasTexto([w([1, 3]), w([1, 2, 3, 4, 5, 6, 7])], null), '09:00–11:00 (Lun, Mié), 09:00–11:00 UTC')
+  // An old row of the simulator may hold a word here; the engine before 3.5 ignores it.
+  assert.equal(ventanasTexto([{ start: '09:00', end: '11:00', days: 'weekdays' as unknown as number[] }], 'UTC'), '09:00–11:00 UTC')
 })

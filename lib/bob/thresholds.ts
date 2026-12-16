@@ -178,13 +178,37 @@ export function parseBound(text: string): ParsedNumber {
   return { ok: true, value: n }
 }
 
-export type PeakWindow = { start: string; end: string }
+// `days`: ISO weekdays, 1 = Monday; absent means every day (BOb-engine 3.5).
+export type PeakWindow = { start: string; end: string; days?: number[] }
+
+export const DIAS = [[1, 'Lun'], [2, 'Mar'], [3, 'Mié'], [4, 'Jue'], [5, 'Vie'], [6, 'Sáb'], [7, 'Dom']] as const
+
+// «Lun a Vie», «Lun, Mié». Empty for every day.
+function diasTexto(days: unknown): string {
+  // Before 3.5 the column could hold anything under this key; only a list means days.
+  if (!Array.isArray(days)) return ''
+  const on = DIAS.filter(([n]) => days.includes(n))
+  if (on.length === 0 || on.length === DIAS.length) return ''
+  const seguidos = on.length > 2 && on[on.length - 1][0] - on[0][0] === on.length - 1
+  return seguidos ? `${on[0][1]} a ${on[on.length - 1][1]}` : on.map(([, d]) => d).join(', ')
+}
+
+// The windows as a screen says them, in the zone they are read in.
+export function ventanasTexto(windows: PeakWindow[], zona: string | null | undefined): string {
+  const lista = windows.map((w) => {
+    const d = diasTexto(w.days)
+    return `${w.start}–${w.end}${d ? ` (${d})` : ''}`
+  }).join(', ')
+  return `${lista} ${zona || 'UTC'}`
+}
 
 export type ThresholdForm = {
   upper: string
   lower: string
   peak_mode: string
   windows: PeakWindow[]
+  // Absent where the screen cannot offer it: the stored zone is left alone.
+  timezone?: string
   cooldown: string
   escalation: string
   dwell: string
@@ -195,10 +219,13 @@ export type ThresholdPatch = {
   lower_bound: number | null
   peak_mode: string
   peak_windows: PeakWindow[]
+  peak_timezone?: string
   cooldown_seconds: number | null
   escalation_after_seconds: number | null
   recovery_dwell_seconds: number | null
 }
+
+const ventana = (w: PeakWindow): PeakWindow => ({ start: w.start, end: w.end, ...(w.days ? { days: w.days } : {}) })
 
 export function thresholdPatch(f: ThresholdForm): { ok: true; patch: ThresholdPatch } | { ok: false; error: string } {
   const upper = parseBound(f.upper)
@@ -214,7 +241,8 @@ export function thresholdPatch(f: ThresholdForm): { ok: true; patch: ThresholdPa
       lower_bound: (lower as { value: number | null }).value,
       peak_mode: f.peak_mode,
       // As written: the shape of a window is the base's CHECK (F-54).
-      peak_windows: f.windows.map((w) => ({ start: w.start, end: w.end })),
+      peak_windows: f.windows.map(ventana),
+      ...(f.timezone === undefined ? {} : { peak_timezone: f.timezone }),
       cooldown_seconds: (cooldown as { value: number | null }).value,
       escalation_after_seconds: (escalation as { value: number | null }).value,
       recovery_dwell_seconds: (dwell as { value: number | null }).value,
@@ -308,7 +336,7 @@ export function alcanceTexto(
 // ── The bodies of the write routes: shape only ───────────────────────────────
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
-const THRESHOLD_KEYS = ['upper', 'lower', 'peak_mode', 'windows', 'cooldown', 'escalation', 'dwell']
+const THRESHOLD_KEYS = ['upper', 'lower', 'peak_mode', 'windows', 'timezone', 'cooldown', 'escalation', 'dwell']
 
 // What the editor sends: the form's fields, as text. A body of another shape is
 // a bad request. What the values mean, and whether the base accepts them, is
@@ -322,10 +350,13 @@ export function parseThresholdBody(body: unknown): { ok: true; patch: ThresholdP
   if (!Array.isArray(windows) || windows.length > 24) return bad
   for (const w of windows) {
     if (!isRecord(w) || typeof w.start !== 'string' || typeof w.end !== 'string') return bad
+    if (w.days !== undefined && (!Array.isArray(w.days) || w.days.length > 7 || w.days.some((d) => typeof d !== 'number'))) return bad
   }
+  if (body.timezone !== undefined && (typeof body.timezone !== 'string' || body.timezone.length > 64)) return bad
   return thresholdPatch({
     upper: body.upper as string, lower: body.lower as string, peak_mode: body.peak_mode as string,
-    windows: (windows as PeakWindow[]).map((w) => ({ start: w.start, end: w.end })),
+    windows: windows as PeakWindow[],
+    timezone: body.timezone as string | undefined,
     cooldown: body.cooldown as string, escalation: body.escalation as string, dwell: body.dwell as string,
   })
 }

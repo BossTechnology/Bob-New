@@ -4,7 +4,7 @@
 // bob_threshold_status, the floors and the sides are the base's.
 import { ACTOR_LABEL, type Channel } from '@/lib/bob/matrix.ts'
 import {
-  alcanceTexto, cifraLimite, durationLabel, metricLabel, statusPaint, subjectStatuses, type StatusRow, type StatusTone,
+  alcanceTexto, cifraLimite, durationLabel, metricLabel, statusPaint, subjectStatuses, ventanasTexto, type StatusRow, type StatusTone,
 } from '@/lib/bob/thresholds.ts'
 import type { ResponseLevelRow, ThresholdRow, ThresholdsScreen } from '@/lib/bob/thresholds-db.ts'
 import type { Audience } from '@/lib/bob/screen-copy.ts'
@@ -102,7 +102,7 @@ export function ThresholdCard({ t, a, canEdit, read, compacto = false }: { t: Th
               </p>
               <p className={matrix.meta}>
                 Horas pico: {t.peak_mode === 'off' ? 'sin ventanas' : t.peak_mode === 'observed' ? 'observado (todavía no soportado: no se evalúa)'
-                  : t.peak_windows.length === 0 ? 'manual, sin ventanas' : `manual · ${t.peak_windows.map((w) => `${w.start}–${w.end}`).join(', ')} UTC`}
+                  : t.peak_windows.length === 0 ? 'manual, sin ventanas' : `manual · ${ventanasTexto(t.peak_windows, t.peak_timezone)}`}
               </p>
               {compacto
                 ? <details><summary>Estado por canal y actor</summary><StatusTable rows={rows} channels={read.channels} a={a} min={min} /></details>
@@ -115,7 +115,7 @@ export function ThresholdCard({ t, a, canEdit, read, compacto = false }: { t: Th
                   <summary>Editar umbral</summary>
                   <ThresholdEditor technical={tech} t={{
                     metricId: t.metric_id, duration: min, upper: t.upper_bound, lower: t.lower_bound, peakMode: t.peak_mode,
-                    windows: t.peak_windows, cooldown: t.cooldown_seconds, escalation: t.escalation_after_seconds,
+                    windows: t.peak_windows, zone: read.zonas ? t.peak_timezone ?? 'UTC' : undefined, cooldown: t.cooldown_seconds, escalation: t.escalation_after_seconds,
                     dwell: t.recovery_dwell_seconds, defaults: read.defaults,
                   }} />
                 </details>

@@ -164,6 +164,21 @@ test('a peak window that is not {start, end} in HH:MM is refused by the base (F-
   assert.deepEqual(ok.peak_windows, [{ start: '09:00', end: '11:00' }])
 })
 
+test('days and time zone round-trip, and the base refuses a zone or a day it does not know (3.5)', { skip }, async () => {
+  const windows = [{ start: '09:00', end: '11:00', days: [1, 2, 3, 4, 5] }]
+  await saveThreshold(A, 'resolved', patch({ peak_mode: 'manual', peak_windows: windows, peak_timezone: 'America/Bogota' }) as never, rb.pool)
+  // A save that carries no zone keeps the stored one.
+  await saveThreshold(A, 'resolved', patch({ peak_mode: 'manual', peak_windows: windows }) as never, rb.pool)
+  const r = await readThresholds(A, rb.pool)
+  const t = r.thresholds.find((x) => x.metric_id === 'resolved')!
+  assert.equal(r.zonas, true)
+  assert.equal(t.peak_timezone, 'America/Bogota')
+  assert.deepEqual(t.peak_windows, windows)
+  for (const bad of [{ peak_timezone: 'Marte/Olimpo' }, { peak_windows: [{ start: '09:00', end: '11:00', days: [8] }] }]) {
+    assert.equal((await refusalOf(saveThreshold(A, 'resolved', patch({ peak_mode: 'manual', ...bad }) as never, rb.pool)))?.status, 422)
+  }
+})
+
 test('a trigger_level inside the bounds is refused, and so are bounds that would cross it (F-59)', { skip }, async () => {
   const id = (await saveThreshold(A, 'resolved', patch({ upper_bound: 10 }) as never, rb.pool)).id
   const { rows } = await rb.owner.query(
