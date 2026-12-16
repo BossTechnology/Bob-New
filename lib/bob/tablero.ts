@@ -5,6 +5,8 @@ import type { AvailableRead } from './available-db.ts'
 import { BOBEE_URL_VAR } from './bobee.ts'
 import type { CellState, RowTotalsRead } from './cell-state.ts'
 import { buildMatrix, type Cell, type Channel, type CountAggregate, type DurationAggregate, type MatrixRow } from './matrix.ts'
+import { nivelesDe, type Nivel } from './tablero-alertas.ts'
+import type { StatusRow } from './thresholds.ts'
 import { paintCell, sentimentLabel, type Audience, type Paint } from './screen-copy.ts'
 import { buildInteractions, SENTIMENT_STATES, type DurationByChannel, type SentimentState } from './screens.ts'
 import { shareText, sourceView, type RollupRow, type SourceName, type SourceView } from './sentiment.ts'
@@ -28,6 +30,8 @@ export type TableroRead = {
   available: AvailableRead
   // null: no Slice 4 in this database.
   sentiment: RollupRow[] | null | 'unreadable'
+  // null: not the live view, so nothing is coloured.
+  status: StatusRow[] | null | 'unreadable'
 }
 
 // A cell as the dashboard paints it: the viewer's short word for everyone (the
@@ -110,6 +114,8 @@ export type RendimientoRow = {
   icon: string | null
   total: Paint
   cells: Record<VisibleActor, Paint>
+  // Against its limit, as bob_threshold_status answered. Only on a figure.
+  nivel: Partial<Record<'total' | VisibleActor, Nivel>>
 }
 
 const ROW_ICONS: Record<string, string> = {
@@ -162,14 +168,29 @@ export function rendimientoView(read: TableroRead, a: Audience): RendimientoRow[
   const matrix = buildMatrix(read.counts, read.responseTimes, read.selected, read.cells, read.totals, read.available)
   const each = (f: (actor: VisibleActor) => Paint) =>
     Object.fromEntries(VISIBLE_ACTORS.map((actor) => [actor, f(actor)])) as Record<VisibleActor, Paint>
+  const niveles = nivelesDe(Array.isArray(read.status) ? read.status : [])
+  const conCifra = (p: Paint) => p.tone === 'value' || p.tone === 'zero'
+  const nivelDe = (metric: string | undefined, total: Paint, cells: Record<VisibleActor, Paint>): RendimientoRow['nivel'] => {
+    const out: RendimientoRow['nivel'] = {}
+    if (!metric) return out
+    const fila = niveles.fila.get(metric)
+    if (fila && conCifra(total)) out.total = fila
+    for (const x of VISIBLE_ACTORS) {
+      const n = niveles.celda.get(`${metric}:${x}`)
+      if (n && conCifra(cells[x])) out[x] = n
+    }
+    return out
+  }
   return matrix.rows.map((row) => {
     const { id, label, table } = row.spec
-    const base = { id, label, icon: ROW_ICONS[id] ? `/tablero/${ROW_ICONS[id]}` : null }
+    const base = { id, label, icon: ROW_ICONS[id] ? `/tablero/${ROW_ICONS[id]}` : null, nivel: {} }
     if (id === 'quality') return { ...base, total: { ...NOT_RECEIVED, text: 'Sin dato' }, cells: each(() => NOT_RECEIVED) }
     if (id === 'available') return { ...base, total: EMPTY, cells: each((x) => paint(row.cells[x], a)) }
     // A mean is per actor; there is no mean over actors (§6.3).
     if (table === 'proj_durations') return { ...base, total: EMPTY, cells: each((x) => paint(row.cells[x], a, duration)) }
-    return { ...base, total: paint(row.total, a), cells: countCells(row, a) }
+    const total = paint(row.total, a)
+    const cells = countCells(row, a)
+    return { ...base, total, cells, nivel: nivelDe(row.spec.metric, total, cells) }
   })
 }
 

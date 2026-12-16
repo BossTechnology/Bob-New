@@ -4,6 +4,8 @@ import assert from 'node:assert/strict'
 import { channelIcon, durationParts, interactionsView, rendimientoView, sentimientoView, shares, type TableroRead } from './tablero.ts'
 import { existsSync } from 'node:fs'
 import type { Channel } from './matrix.ts'
+import { alertasAbiertas, nivelesDe } from './tablero-alertas.ts'
+import type { StatusRow } from './thresholds.ts'
 import type { RollupRow, SourceName } from './sentiment.ts'
 
 const channel = (id: string, type = 'chat'): Channel =>
@@ -15,7 +17,7 @@ const read = (over: Partial<TableroRead> = {}): TableroRead => ({
   window: { from: new Date('2026-01-15T10:00:00Z'), to: new Date('2026-01-15T11:00:00Z'), channelIds: ['a', 'b', 'c'] },
   watermark: new Date('2026-01-15T10:55:00Z'),
   durations: [d('a', 3, 1_800_000), d('b', 0, 0)], previous: [d('a', 2, 600_000)], cells: null,
-  counts: [], responseTimes: [], totals: null, available: null, sentiment: null, ...over,
+  counts: [], responseTimes: [], totals: null, available: null, sentiment: null, status: null, ...over,
 })
 
 test('each channel reads its own closed conversations: a figure, a written zero, or no row', () => {
@@ -135,4 +137,40 @@ test('without a blend the percentage is «—», and a source without readings s
 
 test('no Slice 4, or a failed read, is «sin dato» and never zeros', () => {
   for (const sentiment of [null, 'unreadable' as const]) assert.equal(sentimientoView(read({ sentiment }), 'viewer').kind, 'sin_dato')
+})
+
+const status = (metric: string, actor_type: string | null, st: StatusRow['status'], proximity_pct: 10 | 20 | null = null, over: Partial<StatusRow> = {}): StatusRow => ({
+  threshold_id: 't', subject_key: `${metric}:${actor_type}:${over.channel_id ?? 'a'}`, channel_id: 'a', metric, actor_type,
+  bucket_start: new Date('2026-01-15T10:50:00Z'), status: st, side: null, bound: null, value: null, severity: null,
+  proximity_pct, sealed: true, in_peak_window: false, reasons: [], ...over,
+})
+
+test('each cell wears its status and the row total its worst part', () => {
+  const r = row('resolved', {
+    counts: [count('resolved', 'asa', 3), count('resolved', 'human', 1)],
+    status: [status('resolved', 'asa', 'near', 20), status('resolved', 'human', 'breach'), status('resolved', 'user', 'breach')],
+  })
+  // The user cell holds no figure, so it takes no colour.
+  assert.deepEqual(r.nivel, { total: 'roto', asa: 'lento', human: 'roto' })
+})
+
+test('near within 10 % beats fast; a later bucket that was not evaluated keeps the breach', () => {
+  const later = { bucket_start: new Date('2026-01-15T10:55:00Z') }
+  const n = nivelesDe([
+    status('escalations', 'asa', 'near', 10),
+    status('abandoned', 'asa', 'breach'), status('abandoned', 'asa', 'not_evaluated', null, later),
+    status('disambiguation', 'asa', 'breach'), status('disambiguation', 'asa', 'ok', null, later),
+  ])
+  assert.equal(n.celda.get('escalations:asa'), 'rapido')
+  assert.equal(n.celda.get('abandoned:asa'), 'roto')
+  assert.equal(n.celda.get('disambiguation:asa'), undefined)
+})
+
+test('only counts are coloured until the engine evaluates the other measures', () => {
+  assert.equal(nivelesDe([status('response_time', 'asa', 'breach')]).fila.size, 0)
+})
+
+test('an alert is open until a recovery is the newest word on its subject', () => {
+  const a = (id: string, subject_key: string | null, alert_type: string) => ({ id, subject_key, alert_type })
+  assert.equal(alertasAbiertas([a('4', 'x', 'recovery'), a('3', 'y', 'escalation'), a('2', 'x', 'upper'), a('1', 'y', 'upper'), a('0', null, 'upper')]), 2)
 })
