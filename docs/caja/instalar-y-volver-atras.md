@@ -236,7 +236,7 @@ vuelven a copiar al mover el pin. Ninguno lleva un secreto; la credencial llega 
 **Antes de instalarlo** (no es de este paquete):
 1. el alta de Bzzz creó el rol `bob_evaluador` (bzzz#600, `ROLES=` de `bob.conf`);
 2. `resto` de BOb-engine aplicó `20261209100000_evaluador_role.sql`, que le da USAGE en `bob` y EXECUTE en
-   `bob.bob_evaluate(uuid)`. El motor de `release/febor-v2` no la trae: hace falta un motor con #101;
+   `bob.bob_evaluate(uuid)`. Hace falta un motor con #101, y `main` en `2d96ecb` lo trae;
 3. `generar-secretos-bob.sh --evaluador` de Bzzz (con sudo) dejó `/opt/bob/secrets/evaluador.env`, de root y 600, con
    `EVALUADOR_USUARIO`, `EVALUADOR_CLAVE`, `EVALUADOR_HOST`, `EVALUADOR_PUERTO` y `EVALUADOR_BASE`. Nunca en el repo;
 4. el host tiene `psql` 16 o más (el guion lo exige, por `PGREQUIREAUTH`) y systemd con `LoadCredential` (247 o más);
