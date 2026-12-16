@@ -7,7 +7,7 @@
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { aCampo, deCampo, type PeakWindow } from '@/lib/bob/thresholds.ts'
-import { conGrupo, GRUPOS_DE_DIAS, grupoDeVentana, MODOS_PICO } from '@/lib/bob/tablero-umbral.ts'
+import { conGrupo, GRUPOS_DE_DIAS, grupoDeVentana, MODOS_PICO, nuevaVentana } from '@/lib/bob/tablero-umbral.ts'
 import { escribir } from './escribir'
 import styles from './tablero.module.css'
 
@@ -117,7 +117,7 @@ export function Umbral({ t, puedeEditar, children }: { t: UmbralDeMetrica; puede
                 </div>
               ))}
               <div className={styles.botones}>
-                <button type="button" onClick={() => { const v = [...ventanas, { start: '09:00', end: '11:00' }]; setVentanas(v); void guardar({ ventanas: v }) }}>+ Ventana</button>
+                <button type="button" onClick={() => { const v = [...ventanas, nuevaVentana(t.zonas)]; setVentanas(v); void guardar({ ventanas: v }) }}>+ Ventana</button>
               </div>
               <p className={styles.nota}>{t.zonas ? `Horas de ${t.zona ?? 'UTC'}.` : 'Horas en UTC.'}</p>
             </>

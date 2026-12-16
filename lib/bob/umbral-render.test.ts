@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { pathToFileURL } from 'node:url'
 import { resolve } from 'node:path'
 import { registerPageHooks } from './render-pages.ts'
-import { conGrupo, diasDeGrupo, grupoDeVentana } from './tablero-umbral.ts'
+import { conGrupo, diasDeGrupo, grupoDeVentana, nuevaVentana } from './tablero-umbral.ts'
 
 registerPageHooks()
 
@@ -116,4 +116,10 @@ test('Content rules: «+ Regla», a card with name, kind and number, its respons
   assert.match(html, /aria-label="Posición"[^>]*value="3"|value="3"[^>]*aria-label="Posición"/)
   assert.match(html, /\+ Respuesta/)
   assert.match(html, /aria-label="Quitar Quejas"/)
+})
+
+test('a new window starts on weekdays, as in the demo; every day where days cannot be stored', () => {
+  assert.equal(grupoDeVentana(nuevaVentana(true)), 'weekdays')
+  assert.deepEqual(nuevaVentana(true), { start: '09:00', end: '11:00', days: [1, 2, 3, 4, 5] })
+  assert.deepEqual(nuevaVentana(false), { start: '09:00', end: '11:00' })
 })

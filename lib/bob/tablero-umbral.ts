@@ -31,3 +31,10 @@ export function conGrupo(w: PeakWindow, g: keyof typeof GRUPOS_DE_DIAS): PeakWin
 }
 
 export const MODOS_PICO = { manual: 'Manual', observed: 'Observado', off: 'Apagado' } as const
+
+// A new window, as the demo adds it: 09:00 to 11:00 on weekdays. Where the engine
+// cannot store days (before 3.5) it is every day, the only thing it can keep.
+export function nuevaVentana(conDias: boolean): PeakWindow {
+  const w: PeakWindow = { start: '09:00', end: '11:00' }
+  return conDias ? conGrupo(w, 'weekdays') : w
+}
