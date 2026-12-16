@@ -5,7 +5,8 @@ import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import pg from 'pg'
 import { interactionsView } from './tablero.ts'
-import { readBots, readContactos } from './tablero-ajustes-db.ts'
+import { asBobApp } from './db.ts'
+import { createRegla, readBots, readContactos, readReglas, setReglaActiva } from './tablero-ajustes-db.ts'
 import { readCola } from './tablero-cola.ts'
 import { readContadores } from './tablero-contadores.ts'
 import { readDetalleMetrica, readQuien, readTablero } from './tablero-db.ts'
@@ -68,4 +69,17 @@ test('contacts read as bob_app, of one organization', { skip }, async () => {
 test('AutoBotz read as bob_app, of one organization', { skip }, async () => {
   const foreign = new Set((await readBots(TENANT_B, pool!)).map((b) => b.id))
   for (const b of await readBots(TENANT_A, pool!)) assert.ok(!foreign.has(b.id))
+})
+
+test('an anomaly rule is created complete and on, and only its organization turns it off', { skip }, async () => {
+  const id = await createRegla(TENANT_A, { metric_id: 'abandoned', name: 'Prueba', deviation: 3, direction: 'up', seasonality: 'none', baseline_days: 7 }, pool!)
+  try {
+    const mine = (await readReglas(TENANT_A, pool!)).anomalias.find((r) => r.id === id)
+    assert.ok(mine?.enabled && mine.completa)
+    assert.ok(!(await readReglas(TENANT_B, pool!)).anomalias.some((r) => r.id === id))
+    assert.equal(await setReglaActiva(TENANT_B, id, false, pool!), false)
+    assert.equal(await setReglaActiva(TENANT_A, id, false, pool!), true)
+  } finally {
+    await asBobApp(TENANT_A, (db) => db.query('DELETE FROM bob.anomaly_rules WHERE id = $1', [id]), pool!, { write: true })
+  }
 })

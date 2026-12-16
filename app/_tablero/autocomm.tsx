@@ -3,23 +3,11 @@
 // not transmit yet, so nothing here sends or says it did.
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
+import { escribir } from './escribir'
 import { leerDestinos, TIPOS_CONTACTO, type Contacto, type TipoContacto } from '@/lib/bob/tablero-ajustes.ts'
 import styles from './tablero.module.css'
 
 const SIN_ENVIO = 'BOb todavía no transmite avisos.'
-
-async function escribir(url: string, method: string, body?: unknown): Promise<string | null> {
-  try {
-    const res = await fetch(url, {
-      method, cache: 'no-store', headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body),
-    })
-    if (res.ok) return null
-    const json = (res.headers.get('content-type') ?? '').includes('application/json') ? await res.json() : null
-    return json?.error ?? `No se pudo guardar (${res.status}).`
-  } catch {
-    return 'No se pudo guardar: sin conexión con BOb.'
-  }
-}
 
 function Formulario({ inicial, alGuardar, alCancelar }: { inicial?: Contacto; alGuardar: () => void; alCancelar?: () => void }) {
   const [tipo, setTipo] = useState<TipoContacto>((inicial?.type as TipoContacto) ?? 'email')
