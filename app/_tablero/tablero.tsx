@@ -1,9 +1,14 @@
 // The dashboard at `/` (BOB-50): the demo's screen painted from bob. The demo
 // is the visual reference (BOb-engine docs/demo-bob/). A piece with no data
 // keeps its place and says so: nothing here is invented.
+import { boxOrgId } from '@/lib/bob/runtime.ts'
+import { audienceFor } from '@/lib/bob/screen-copy.ts'
 import { requireScreen } from '@/lib/bob/screen-gate.ts'
-import { bobeeConfigured } from '@/lib/bob/tablero.ts'
+import { bobeeConfigured, interactionsView, type TableroRead } from '@/lib/bob/tablero.ts'
+import { readTablero } from '@/lib/bob/tablero-db.ts'
 import { Barra } from './barra'
+import { Interacciones } from './interacciones'
+import { Refresco } from './refresco'
 import { SinDato } from './sin-dato'
 import styles from './tablero.module.css'
 
@@ -18,23 +23,28 @@ export async function Tablero(props: { search: TableroSearch }) {
   const gate = await requireScreen()
   if (gate === 'unavailable') return <Aviso texto="BOb no puede leer su base. Vuelve a intentarlo en un momento." />
   if (gate === 'forbidden') return <Aviso texto="Esta cuenta no tiene acceso a BOb en esta caja." />
+  const audience = audienceFor(gate.role)
+
+  let read: TableroRead
+  try {
+    // «Ahora», the frame the demo opens on.
+    read = await readTablero(boxOrgId(), { range: 'now' })
+  } catch (e) {
+    console.error('tablero: read failed', e)
+    // The page keeps trying; meanwhile no figure of another moment is shown.
+    return <><Refresco /><Aviso texto="BOb no puede leer sus datos en este momento. Se reintenta solo." /></>
+  }
 
   return (
     <div className={styles.root}>
       {/* The demo's face, from the origin the box's CSP already allows. */}
       {/* eslint-disable-next-line @next/next/no-page-custom-font */}
       <link rel="stylesheet" precedence="default" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700;800&display=swap" />
-      <Barra bobee={bobeeConfigured()} />
+      <Barra bobee={bobeeConfigured()} hasta={read.watermark?.toISOString() ?? null} />
+      <Refresco />
       <main className={styles.grid}>
         <div className={styles.izquierda}>
-          <section>
-            <h2 className={styles.seccion}>Interacciones</h2>
-            <div className={styles.interacciones}>
-              <div className={styles.panel}><h3 className={styles.titulo}>Sesiones</h3><SinDato /></div>
-              <div className={styles.panel}><h3 className={styles.titulo}>Canales</h3><SinDato /></div>
-              <div className={styles.panel}><h3 className={styles.titulo}>Tiempo Prom.</h3><SinDato /></div>
-            </div>
-          </section>
+          <Interacciones view={interactionsView(read, audience)} />
           <section className={styles.crece}>
             <div className={styles.calidadTop}><h2 className={styles.seccion}>Calidad y experiencia</h2></div>
             <div className={styles.sentimiento}><h3 className={styles.titulo}>Ánimo &amp; Sentimiento</h3><SinDato /></div>

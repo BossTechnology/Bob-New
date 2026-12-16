@@ -77,3 +77,23 @@
   .lista+.lista{border-left:none;border-top:1px solid var(--gray-border)}
 }
 @media (prefers-reduced-motion:reduce){.root *{animation:none!important;transition:none!important}}
+
+/* Figures that are words */
+.root .palabra{color:var(--gray-light);font-size:11px;font-weight:600;letter-spacing:0;line-height:1.2}
+.root .inactivo{color:var(--red);font-size:10px;font-weight:600;letter-spacing:0;line-height:1.2}
+.hasta{font-size:11px;color:var(--gray-mid);white-space:nowrap}
+
+/* Canales: five in view, the rest scroll */
+.root .canales{display:flex;align-items:stretch;overflow-x:auto;margin-top:8px;scroll-snap-type:x proximity}
+.canal{flex:0 0 20%;min-width:64px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:0 5px;scroll-snap-align:start;text-align:center}
+.canal+.canal{border-left:1px solid var(--gray-border)}
+.canalCifra{font-size:20px;font-weight:800;letter-spacing:-.5px;min-height:28px;display:flex;align-items:center}
+.canalNombre{font-size:10px;color:var(--gray-mid);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+
+/* Tiempo Prom. */
+.root .promedio{display:flex;align-items:baseline;gap:6px;font-size:38px;font-weight:800;letter-spacing:-1.5px;margin-top:6px;flex-wrap:wrap}
+.unidad{font-size:20px;font-weight:400;color:var(--gray-mid);letter-spacing:0}
+.sube,.baja{font-size:18px}
+.sube{color:var(--red)}
+.baja{color:#4E7A3C}
+@media (max-width:700px){.hasta{display:none}}
