@@ -4,6 +4,7 @@ import { readActions } from './actions-db.ts'
 import { readAlerts } from './alerts-db.ts'
 import { readAnomaliesScreen } from './anomalies-db.ts'
 import type { Query } from './projection-reader.ts'
+import { enCola } from './tablero-centros.ts'
 import { alertasAbiertas, type Contador, type Contadores } from './tablero-alertas.ts'
 
 const MAX = 500
@@ -32,7 +33,7 @@ export async function readContadores(orgId: string, source?: Pool, periodo: Quer
     }),
     acciones: await leer('action', async () => {
       const r = await readActions(orgId, { limit: MAX }, source)
-      const n = r.actions.filter((a) => a.state === 'queued' || a.state === 'awaiting_approval').length
+      const n = r.actions.filter(enCola).length
       return { n, mas: r.truncated, que: 'acciones en cola, sin enviar' }
     }),
   }

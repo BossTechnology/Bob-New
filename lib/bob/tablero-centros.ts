@@ -3,6 +3,8 @@
 // sent: BOb does not transmit yet.
 import type { ActionItem } from './actions-db.ts'
 import type { AlertItem } from './alerts-db.ts'
+import type { DetectionRow } from './anomalies-db.ts'
+import type { Audience } from './screen-copy.ts'
 import { ACTOR_LABEL } from './matrix.ts'
 import { ALERT_KIND_LABEL, intentionReasonText, metricLabel } from './thresholds.ts'
 
@@ -130,4 +132,44 @@ export function patrones(alerts: AlertItem[]): string[] {
     `Métrica más frecuente: ${metricLabel(metrica, 'viewer')} (${n} de ${disparadas.length}).`,
     `Críticas: ${criticas} de ${disparadas.length}.`,
   ]
+}
+
+export const FILTROS_ANOMALIA = [['todas', 'Active'], ['resueltas', 'Resolved'], ['respuestas', 'Responses']] as const
+
+// A detection is shown as it came; BOb neither evaluates it nor knows when it
+// ends. Evidence is for the technical reader only.
+export function tarjetaAnomalia(d: DetectionRow, nombreCanal: (id: string) => string, a: Audience): Tarjeta {
+  const evidencia = a === 'technical'
+    ? [d.infra_evidence, d.business_evidence].filter((e) => e !== null && e !== undefined).map((e) => JSON.stringify(e))
+    : []
+  return {
+    id: d.detection_id ?? `${d.channel_id}:${d.detected_at?.toISOString()}`,
+    tono: 'advertencia',
+    // The source writes codes (escalation_spike); a viewer reads no codes.
+    titulo: a === 'technical' ? d.detection ?? 'Anomalía sin nombre'
+      : d.detection && !/[_]/.test(d.detection) ? d.detection : 'Anomalía detectada',
+    tipo: d.channel_id ? nombreCanal(d.channel_id) : 'Toda la organización',
+    cuando: d.detected_at?.toISOString() ?? null,
+    lineas: [...(d.confidence !== null ? [`Confianza ${Math.round(d.confidence * 100)} %`] : []), ...evidencia],
+    enlace: null,
+  }
+}
+
+export const FILTROS_ACCION = [['todas', 'En cola'], ['configuradas', 'Configuradas'], ['historial', 'Historial']] as const
+
+// Waiting to be transmitted: what the header counts.
+export const enCola = (x: Pick<ActionItem, 'state'>) => x.state === 'queued' || x.state === 'awaiting_approval'
+
+export type Configurada = { id: string; nombre: string; metrica: string; alcance: string | null; nivel: number | null }
+
+export function tarjetaConfigurada(r: Configurada): Tarjeta {
+  return {
+    id: r.id,
+    tono: 'neutra',
+    titulo: r.nombre,
+    tipo: metricLabel(r.metrica, 'viewer'),
+    cuando: null,
+    lineas: [r.nivel !== null ? `Desde ${r.nivel}` : 'Al pasar el límite'],
+    enlace: '/bob/thresholds',
+  }
 }
