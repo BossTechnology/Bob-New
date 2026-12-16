@@ -1,0 +1,41 @@
+// What each tab of the panel shows.
+import Link from 'next/link'
+import type { Audience } from '@/lib/bob/screen-copy.ts'
+import type { TableroRead } from '@/lib/bob/tablero.ts'
+import { actividad, type DetalleMetrica, type Panel } from '@/lib/bob/tablero-panel.ts'
+import { readDetalleMetrica } from '@/lib/bob/tablero-db.ts'
+import { Bloques } from './panel'
+import styles from './tablero.module.css'
+
+const Nota = ({ children }: { children: React.ReactNode }) => <p className={styles.nota}>{children}</p>
+
+// Times are written by the server in the zone the browser said it is in.
+const horaEn = (tz: string | undefined) => (d: Date) =>
+  new Date(d.getTime() - (Number(tz) || 0) * 60_000).toISOString().slice(11, 16) + (tz === undefined ? ' UTC' : '')
+
+export async function contenidoDe(
+  panel: Panel, read: TableroRead, a: Audience, orgId: string, tz: string | undefined, bobee: boolean,
+): Promise<React.ReactNode> {
+  if (panel.pestana === 'actividad') {
+    let detalle: DetalleMetrica | null = null
+    if (panel.clave.startsWith('metrica:') && panel.metrica) {
+      try {
+        detalle = await readDetalleMetrica(orgId, panel.metrica, read.window)
+      } catch (e) {
+        console.error('tablero: metric detail failed', e)
+      }
+    }
+    return <Bloques bloques={actividad(panel, read, a, detalle, horaEn(tz))} />
+  }
+  if (panel.pestana === 'alarmas') return <Nota>Todavía no hay alarmas en BOb.</Nota>
+  if (panel.pestana === 'bobee') {
+    return bobee
+      ? <Nota><Link href="/bob/bobee">Abrir BObee</Link></Nota>
+      : <Nota>BObee está apagado en esta caja.</Nota>
+  }
+  const [href, texto] = panel.pestana === 'alertas' ? ['/bob/alerts', 'Alertas']
+    : panel.pestana === 'anomalias' ? ['/bob/anomalies', 'Anomalías']
+      : panel.pestana === 'acciones' ? ['/bob/actions', 'Acciones']
+        : ['/bob/thresholds', 'Umbrales']
+  return <Nota>Todavía no está en este panel. <Link href={href}>Abrir {texto}</Link>.</Nota>
+}

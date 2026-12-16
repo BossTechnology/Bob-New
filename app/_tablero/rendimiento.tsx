@@ -3,6 +3,7 @@
 import type { Paint } from '@/lib/bob/screen-copy.ts'
 import type { Nivel } from '@/lib/bob/tablero-alertas.ts'
 import type { RendimientoRow, VisibleActor } from '@/lib/bob/tablero.ts'
+import { Abre } from './abre'
 import { Icono } from './barra'
 import { Cifra } from './cifra'
 import styles from './tablero.module.css'
@@ -21,7 +22,10 @@ const Nivelada = ({ nivel, p }: { nivel?: Nivel; p: Paint }) => (
     : <Cifra p={p} />
 )
 
-export function Rendimiento({ rows, aviso }: { rows: RendimientoRow[]; aviso?: string }) {
+// The panel a row's name opens.
+const CLAVE: Record<string, string> = { available: 'disponibles', quality: 'calidad' }
+
+export function Rendimiento({ rows, aviso, consulta }: { rows: RendimientoRow[]; aviso?: string; consulta: string }) {
   // The card flashes once when something in it goes past its limit: the class
   // stays while it is past, so a refresh does not replay it.
   const roto = rows.some((r) => Object.values(r.nivel).includes('roto'))
@@ -40,7 +44,7 @@ export function Rendimiento({ rows, aviso }: { rows: RendimientoRow[]; aviso?: s
           {r.icon && <Icono src={r.icon} size={20} />}
           <span className={styles.nombre} role="rowheader">
             {r.id === 'available' && <span className={styles.punto} />}
-            {r.label}
+            <Abre clave={CLAVE[r.id] ?? `metrica:${r.id}`} consulta={consulta} nombre={r.label}>{r.label}</Abre>
           </span>
           {r.total.tone !== 'empty' && <span className={styles.total} role="cell"><Nivelada nivel={r.nivel.total} p={r.total} /></span>}
           {ACTORS.map((a, i) => (

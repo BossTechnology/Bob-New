@@ -167,3 +167,22 @@
   .periodo{max-width:112px;padding:3px 4px 3px 10px;font-size:12px}
   .bobee,.bobeeApagado{gap:0;padding:4px 2px;font-size:0}
 }
+
+/* Actionables: 440 px from the right, seven tabs */
+.abre{color:inherit;text-decoration:none;cursor:pointer;border-radius:4px}
+.abre:hover{background:var(--gray-bg)}
+.veloPanel{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:200;animation:aparece .3s}
+.accionables{position:fixed;top:0;right:0;height:100vh;width:min(440px,100vw);background:var(--white);z-index:201;box-shadow:-4px 0 24px rgba(0,0,0,.13);display:flex;flex-direction:column;animation:entra .32s cubic-bezier(.4,0,.2,1)}
+@keyframes entra{from{transform:translateX(101%)}}
+@keyframes aparece{from{opacity:0}}
+.pestanas{display:flex;overflow-x:auto;border-bottom:1px solid var(--gray-border);flex-shrink:0;padding:0 8px}
+.pestanas a{padding:10px 6px;font-size:11px;font-weight:700;color:var(--gray-mid);text-decoration:none;white-space:nowrap;border-bottom:2px solid transparent}
+.pestanas a[aria-current]{color:var(--black);border-bottom-color:var(--black)}
+.cuerpo{overflow-y:auto;padding:16px 20px 32px;flex:1}
+.bloque{margin-bottom:20px}
+.root .bloque h3{font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--gray-light);margin:0 0 8px}
+.root .nota{color:var(--gray-mid);font-size:12px}
+.tabla{width:100%;border-collapse:collapse;font-size:12px}
+.tabla th,.tabla td{border-bottom:1px solid var(--gray-border);padding:7px 6px 7px 0;text-align:right;font-weight:600}
+.tabla th:first-child{text-align:left;font-weight:500}
+.tabla thead th{font-size:10px;color:var(--gray-light);font-weight:700}

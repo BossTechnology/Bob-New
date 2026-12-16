@@ -1,6 +1,7 @@
 // ÁNIMO & SENTIMIENTO: five states, a stem per source, the blend underneath.
 import type { CSSProperties } from 'react'
 import type { SentimientoView, Varilla } from '@/lib/bob/tablero.ts'
+import { Abre } from './abre'
 import { SinDato } from './sin-dato'
 import styles from './tablero.module.css'
 
@@ -12,11 +13,11 @@ const Stem = ({ v, kind }: { v: Varilla; kind: 'orga' | 'meca' }) => v && (
   />
 )
 
-export function Sentimiento({ view }: { view: SentimientoView }) {
+export function Sentimiento({ view, consulta }: { view: SentimientoView; consulta: string }) {
   return (
     <div className={styles.sentimiento}>
       <div className={styles.sentimientoCabeza}>
-        <h3 className={styles.titulo}>Ánimo &amp; Sentimiento</h3>
+        <h3 className={styles.titulo}><Abre clave="sentimiento" consulta={consulta} nombre="Ánimo y sentimiento">Ánimo &amp; Sentimiento</Abre></h3>
         <p className={styles.leyenda}>
           <span><i className={styles.orga} />ORGA</span><span><i className={styles.meca} />MECA</span>
         </p>

@@ -11,6 +11,7 @@ import { readStatusRows } from './thresholds-db.ts'
 import type { StatusRow } from './thresholds.ts'
 import { BUCKET_MS } from './matrix.ts'
 import { elegidos } from './tablero-filtros.ts'
+import type { DetalleMetrica } from './tablero-panel.ts'
 import type { TableroRead } from './tablero.ts'
 
 // The last hour of buckets: a breached subject whose newest bucket is absent
@@ -72,5 +73,24 @@ export async function readTablero(
       channels: scope.channels, selected, window: w, watermark: scope.watermark,
       durations, previous, cells, sinEstados, counts, responseTimes, totals, available, sentiment, status,
     }
+  }, source)
+}
+
+// A metric's panel: its counts per channel and actor, and its newest buckets.
+const RECIENTES = 12
+export async function readDetalleMetrica(
+  orgId: string, metric: string, w: { from: Date; to: Date; channelIds: string[] }, source?: Pool,
+): Promise<DetalleMetrica> {
+  return asBobApp(orgId, async (db) => {
+    const frame = [metric, w.from, w.to, w.channelIds]
+    const where = 'WHERE metric_id = $1 AND bucket_start >= $2 AND bucket_start < $3 AND channel_id = ANY($4::uuid[])'
+    const porCanal = (await db.query(`
+      SELECT channel_id, actor_type, sum(event_count)::int AS value FROM bob.proj_metric_counts ${where}
+       GROUP BY channel_id, actor_type`, frame)).rows as DetalleMetrica['porCanal']
+    const recientes = (await db.query(`
+      SELECT channel_id, bucket_start, sum(event_count)::int AS value, bool_or(NOT sealed) AS open
+        FROM bob.proj_metric_counts ${where}
+       GROUP BY channel_id, bucket_start ORDER BY bucket_start DESC, channel_id LIMIT ${RECIENTES}`, frame)).rows as DetalleMetrica['recientes']
+    return { porCanal, recientes }
   }, source)
 }

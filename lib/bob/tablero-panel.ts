@@ -1,0 +1,178 @@
+// BOB-50 2.1: the Actionables panel. Which one is open comes from the URL
+// (?panel, ?pestana); what Activity shows is derived from what the dashboard
+// already read, plus one read for a metric. Pure.
+import type { Audience, Paint } from './screen-copy.ts'
+import {
+  durationParts, interactionsView, rendimientoView, sentimientoView, sinCanales, VISIBLE_ACTORS, type TableroRead,
+} from './tablero.ts'
+
+export const PESTANAS = [
+  ['actividad', 'Activity'], ['alertas', 'Alertas'], ['alarmas', 'Alarmas'], ['acciones', 'Acciones'],
+  ['anomalias', 'Anomalías'], ['bobee', 'BObee'], ['configuracion', 'Configuración'],
+] as const
+export type Pestana = (typeof PESTANAS)[number][0]
+
+export const ACTORES = { user: 'Usuario', asa: 'Agente IA', human: 'Agente humano' } as const
+
+const TITULOS: Record<string, string> = {
+  sesiones: 'Sesiones', tiempo: 'Tiempo Prom.', nps: 'NPS', sentimiento: 'Ánimo & Sentimiento', disponibles: 'Disponibles',
+  calidad: 'Calidad de respuesta', temas: 'Temas', 'lista-acciones': 'Acciones', preguntas: 'Preguntas Frecuentes',
+  palabras: 'Palabras Populares',
+}
+const METRICAS: Record<string, string> = {
+  resolved: 'Resueltos', abandoned: 'Abandonados', disambiguation: 'Desambiguación', escalations: 'Derivaciones',
+  hallucinations: 'Alucinaciones', abandoned_in_queue: 'Abandonados en cola', response_time: 'Tiempo de respuesta',
+}
+
+export type Panel = {
+  clave: string
+  pestana: Pestana
+  // The metric its alerts, limits and actions hang from. null: it has none.
+  metrica: string | null
+  canal: string | null
+}
+
+type Search = Record<string, string | string[] | undefined>
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)
+
+// An unknown key opens nothing: the URL is anyone's to write.
+export function leerPanel(search: Search): Panel | null {
+  const clave = one(search.panel)
+  if (!clave) return null
+  const [tipo, ...resto] = clave.split(':')
+  const arg = resto.join(':')
+  const metrica = tipo === 'metrica' && arg in METRICAS ? arg : clave === 'tiempo' ? 'interaction_duration' : null
+  const canal = tipo === 'canal' && arg ? arg : null
+  if (!(clave in TITULOS) && !(tipo === 'metrica' && metrica) && !canal) return null
+  const pedida = one(search.pestana)
+  const pestana = PESTANAS.find(([id]) => id === pedida)?.[0] ?? 'actividad'
+  return { clave, pestana, metrica, canal }
+}
+
+export function tituloDe(p: Panel, channels: { id: string; name: string }[]): string {
+  if (p.canal) return channels.find((c) => c.id === p.canal)?.name ?? 'Canal'
+  if (p.clave.startsWith('metrica:')) return METRICAS[p.metrica as string]
+  return TITULOS[p.clave]
+}
+
+// The URL with one panel open, one tab of it, or none. `consulta` is the page's
+// own query: the period and the channels stay as they are.
+export function conPanel(consulta: string, clave: string | null, pestana?: Pestana): string {
+  const p = new URLSearchParams(consulta)
+  p.delete('panel')
+  p.delete('pestana')
+  if (clave) p.set('panel', clave)
+  if (clave && pestana && pestana !== 'actividad') p.set('pestana', pestana)
+  const q = p.toString()
+  return q ? `/?${q}` : '/'
+}
+
+export type Fila = { etiqueta: string; valores: Paint[] }
+export type Bloque =
+  | { tipo: 'tabla'; titulo: string; columnas: string[]; filas: Fila[] }
+  | { tipo: 'nota'; titulo?: string; texto: string }
+
+// What a metric's panel reads on top of the dashboard.
+export type DetalleMetrica = {
+  porCanal: { channel_id: string; actor_type: string; value: number }[]
+  recientes: { channel_id: string; bucket_start: Date; value: number; open: boolean }[]
+}
+
+const cifra = (v: number, title?: string): Paint => ({ tone: v === 0 ? 'zero' : 'value', text: String(v), title })
+const SIN_FILA: Paint = { tone: 'noRow', text: '—', title: 'No hay registros en este periodo.' }
+const sinDato = (titulo: string, texto = 'BOb todavía no recibe este dato.'): Bloque => ({ tipo: 'nota', titulo, texto })
+
+export function actividad(
+  p: Panel, read: TableroRead, a: Audience, detalle: DetalleMetrica | null, hora: (d: Date) => string,
+): Bloque[] {
+  const nombre = (id: string) => read.channels.find((c) => c.id === id)?.name ?? 'Canal'
+  const porActor = (id: string): Bloque => {
+    const r = rendimientoView(read, a).find((x) => x.id === id)!
+    return {
+      tipo: 'tabla', titulo: 'Por actor', columnas: ['', 'Cifra'],
+      filas: VISIBLE_ACTORS.map((x) => ({ etiqueta: ACTORES[x], valores: [r.cells[x]] })),
+    }
+  }
+  const canales = () => interactionsView(read, a).channels
+
+  if (p.canal) {
+    const c = canales().find((x) => x.id === p.canal)
+    if (!c) return [{ tipo: 'nota', texto: 'Ese canal no existe.' }]
+    const solo = interactionsView({ ...read, selected: read.channels.filter((x) => x.id === p.canal) }, a).average
+    return [
+      {
+        tipo: 'tabla', titulo: 'En el periodo', columnas: ['', 'Cifra'],
+        filas: [
+          { etiqueta: 'Conversaciones cerradas', valores: [c.count] },
+          { etiqueta: `Tiempo promedio${solo.unit ? ` (${solo.unit})` : ''}`, valores: [solo.value] },
+        ],
+      },
+      sinDato('Salud técnica', 'Rendimiento, latencia, errores, disponibilidad y desconexiones: sin dato.'),
+    ]
+  }
+  if (p.metrica && p.clave.startsWith('metrica:')) {
+    if (p.metrica === 'response_time') return [porActor('response_time')]
+    const out: Bloque[] = [porActor(p.metrica)]
+    if (sinCanales(read)) return out
+    if (!detalle) return [...out, sinDato('Por canal', 'No se pudo leer el detalle.')]
+    out.push({
+      tipo: 'tabla', titulo: 'Por canal', columnas: ['Canal', ...VISIBLE_ACTORS.map((x) => ACTORES[x])],
+      filas: read.selected.map((c) => ({
+        etiqueta: c.name,
+        valores: VISIBLE_ACTORS.map((x) => {
+          const hit = detalle.porCanal.find((d) => d.channel_id === c.id && d.actor_type === x)
+          return hit ? cifra(hit.value) : SIN_FILA
+        }),
+      })),
+    })
+    out.push(detalle.recientes.length === 0
+      ? sinDato('Últimos tramos', 'No hay registros en este periodo.')
+      : {
+        tipo: 'tabla', titulo: 'Últimos tramos de 5 minutos', columnas: ['Hora y canal', 'Cuántas'],
+        filas: detalle.recientes.map((r) => ({
+          etiqueta: `${hora(r.bucket_start)} · ${nombre(r.channel_id)}`,
+          valores: [{ ...cifra(r.value), open: r.open ? 'El periodo aún no cierra.' : undefined }],
+        })),
+      })
+    out.push(sinDato('Conversación por conversación', 'Tema y resultado de cada conversación: sin dato.'))
+    return out
+  }
+  if (p.clave === 'tiempo') {
+    const t = rendimientoView(read, a).find((x) => x.id === 'response_time')!
+    return [
+      {
+        tipo: 'tabla', titulo: 'Duración promedio por canal', columnas: ['Canal', 'Minutos'],
+        filas: read.selected.map((c) => {
+          const d = read.durations.find((x) => x.channel_id === c.id)
+          return { etiqueta: c.name, valores: [d && d.n > 0 ? { tone: 'value', text: `${durationParts(d.sum_ms / d.n).value} ${durationParts(d.sum_ms / d.n).unit}` } : SIN_FILA] }
+        }),
+      },
+      {
+        tipo: 'tabla', titulo: 'Tiempo de respuesta: IA contra humano', columnas: ['', 'Promedio'],
+        filas: (['asa', 'human'] as const).map((x) => ({ etiqueta: ACTORES[x], valores: [t.cells[x]] })),
+      },
+      sinDato('Límite', 'BOb todavía no evalúa límites de duración.'),
+    ]
+  }
+  if (p.clave === 'sentimiento') {
+    const s = sentimientoView(read, a)
+    if (s.kind === 'sin_dato') return [sinDato('Cinco estados', s.porque)]
+    const stem = (v: { share: number } | null): Paint => (v ? { tone: 'value', text: `${Math.round(v.share * 100)} %` } : SIN_FILA)
+    return [
+      {
+        tipo: 'tabla', titulo: 'Cinco estados', columnas: ['Estado', 'ORGA', 'MECA', 'Mezcla'],
+        filas: s.estados.map((e) => ({ etiqueta: e.name, valores: [stem(e.orga), stem(e.meca), { tone: 'value', text: e.mezcla.text, title: e.mezcla.title }] })),
+      },
+      ...s.notas.map((n): Bloque => ({ tipo: 'nota', texto: n.text })),
+      sinDato('Causas y frustración'),
+    ]
+  }
+  if (p.clave === 'disponibles') {
+    return [
+      porActor('available'),
+      { tipo: 'nota', titulo: 'Cómo se calcula', texto: 'Lo responde BOb en vivo para los canales elegidos: personas en turno e instancias de IA activas. No se suman entre actores.' },
+    ]
+  }
+  if (p.clave === 'sesiones') return [sinDato('Sesiones', 'Falta definir cómo se cuenta.')]
+  return [sinDato(TITULOS[p.clave])]
+}

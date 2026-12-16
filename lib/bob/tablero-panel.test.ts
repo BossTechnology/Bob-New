@@ -1,0 +1,52 @@
+// BOB-50 2.1: the Actionables panel. Invented data.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { actividad, conPanel, leerPanel, tituloDe, type DetalleMetrica, type Panel } from './tablero-panel.ts'
+import type { TableroRead } from './tablero.ts'
+
+const canal = { id: 'a', name: 'Canal Demo', type: 'chat', lag_seconds: null, idle_bound_seconds: null, capabilities: ['resolution'] }
+const read: TableroRead = {
+  channels: [canal], selected: [canal],
+  window: { from: new Date('2026-01-15T10:00:00Z'), to: new Date('2026-01-15T11:00:00Z'), channelIds: ['a'] },
+  watermark: null, durations: [{ channel_id: 'a', rows: 1, n: 2, sum_ms: 240_000, open: 0 }], previous: [], cells: null,
+  counts: [{ key: 'resolved', actor_type: 'asa', rows: 1, value: 3, open: 0 }], responseTimes: [], totals: null, available: null,
+  sentiment: null, status: null,
+}
+const hora = (d: Date) => d.toISOString().slice(11, 16)
+const abre = (panel: string, pestana?: string) => leerPanel({ panel, pestana }) as Panel
+const texto = (p: Panel, detalle: DetalleMetrica | null = null) => JSON.stringify(actividad(p, read, 'viewer', detalle, hora))
+
+test('the URL opens only what the board has', () => {
+  assert.equal(leerPanel({}), null)
+  for (const bad of ['metrica:drop table', 'metrica:', 'canal:', 'otra']) assert.equal(leerPanel({ panel: bad }), null, bad)
+  assert.deepEqual(abre('metrica:resolved', 'alertas'), { clave: 'metrica:resolved', pestana: 'alertas', metrica: 'resolved', canal: null })
+  assert.equal(abre('tiempo', 'nada').pestana, 'actividad')
+  assert.equal(tituloDe(abre('canal:a'), [canal]), 'Canal Demo')
+  assert.equal(tituloDe(abre('metrica:escalations'), []), 'Derivaciones')
+})
+
+test('opening and closing keeps the period and the channels', () => {
+  assert.equal(conPanel('periodo=hoy&canales=a', 'tiempo', 'alertas'), '/?periodo=hoy&canales=a&panel=tiempo&pestana=alertas')
+  assert.equal(conPanel('periodo=hoy&panel=tiempo&pestana=alertas', null), '/?periodo=hoy')
+  assert.equal(conPanel('panel=tiempo', null), '/')
+})
+
+test('a metric shows its actors, its channels and its newest buckets; no row is never 0', () => {
+  const t = texto(abre('metrica:resolved'), {
+    porCanal: [{ channel_id: 'a', actor_type: 'asa', value: 3 }],
+    recientes: [{ channel_id: 'a', bucket_start: new Date('2026-01-15T10:55:00Z'), value: 3, open: true }],
+  })
+  assert.match(t, /10:55 · Canal Demo/)
+  assert.match(t, /"Agente humano","valores":\[\{"tone":"noRow","text":"—"/)
+  assert.match(texto(abre('metrica:resolved')), /No se pudo leer el detalle/)
+})
+
+test('what BOb does not receive says so', () => {
+  for (const clave of ['sesiones', 'nps', 'temas', 'lista-acciones', 'preguntas', 'palabras', 'calidad']) {
+    const b = actividad(abre(clave), read, 'viewer', null, hora)
+    assert.equal(b.length, 1)
+    assert.equal(b[0].tipo, 'nota', clave)
+  }
+  assert.match(texto(abre('canal:a')), /Salud técnica/)
+  assert.match(texto(abre('tiempo')), /2\.0 min/)
+})
