@@ -6,6 +6,7 @@ import { asBobApp } from './db.ts'
 import { readAvailable } from './available-db.ts'
 import { readCellStates, readRowTotals } from './cell-state.ts'
 import { readInteractionDurations, readMetricCounts, readResponseTimes, readScope, type Query } from './projection-reader.ts'
+import { readSentimentRollup } from './sentiment-db.ts'
 import type { TableroRead } from './tablero.ts'
 
 export async function readTablero(orgId: string, q: Query, source?: Pool): Promise<TableroRead> {
@@ -23,9 +24,10 @@ export async function readTablero(orgId: string, q: Query, source?: Pool): Promi
     const responseTimes = await readResponseTimes(db, w)
     const totals = await readRowTotals(db, orgId, w)
     const available = await readAvailable(db, orgId, w.channelIds)
+    const sentiment = await readSentimentRollup(db, orgId, w)
     return {
       channels: scope.channels, selected: scope.selected, window: w, watermark: scope.watermark,
-      durations, previous, cells, counts, responseTimes, totals, available,
+      durations, previous, cells, counts, responseTimes, totals, available, sentiment,
     }
   }, source)
 }

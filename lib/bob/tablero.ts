@@ -5,8 +5,9 @@ import type { AvailableRead } from './available-db.ts'
 import { BOBEE_URL_VAR } from './bobee.ts'
 import type { CellState, RowTotalsRead } from './cell-state.ts'
 import { buildMatrix, type Cell, type Channel, type CountAggregate, type DurationAggregate, type MatrixRow } from './matrix.ts'
-import { paintCell, type Audience, type Paint } from './screen-copy.ts'
-import { buildInteractions, type DurationByChannel } from './screens.ts'
+import { paintCell, sentimentLabel, type Audience, type Paint } from './screen-copy.ts'
+import { buildInteractions, SENTIMENT_STATES, type DurationByChannel, type SentimentState } from './screens.ts'
+import { shareText, sourceView, type RollupRow, type SourceName, type SourceView } from './sentiment.ts'
 
 type Env = Record<string, string | undefined>
 
@@ -25,6 +26,8 @@ export type TableroRead = {
   responseTimes: DurationAggregate[]
   totals: RowTotalsRead
   available: AvailableRead
+  // null: no Slice 4 in this database.
+  sentiment: RollupRow[] | null | 'unreadable'
 }
 
 // A cell as the dashboard paints it: the viewer's short word for everyone (the
@@ -168,4 +171,62 @@ export function rendimientoView(read: TableroRead, a: Audience): RendimientoRow[
     if (table === 'proj_durations') return { ...base, total: EMPTY, cells: each((x) => paint(row.cells[x], a, duration)) }
     return { ...base, total: paint(row.total, a), cells: countCells(row, a) }
   })
+}
+
+// ── Ánimo y sentimiento ─────────────────────────────────────────────────────
+
+export type Varilla = { share: number; title: string } | null
+
+export type EstadoView = {
+  id: SentimentState
+  name: string
+  orga: Varilla
+  meca: Varilla
+  // The blend's share, or «—»: ORGA and MECA are never added up here.
+  mezcla: { text: string; title?: string }
+}
+
+export type SentimientoView =
+  | { kind: 'sin_dato'; porque: string }
+  | { kind: 'estados'; estados: EstadoView[]; notas: { text: string; title?: string; alert: boolean }[] }
+
+const SOURCE_NAME: Record<SourceName, string> = { orga: 'ORGA', meca: 'MECA', blended: 'Mezcla' }
+
+export function sentimientoView(read: TableroRead, a: Audience): SentimientoView {
+  const rows = read.sentiment
+  if (rows === 'unreadable') return { kind: 'sin_dato', porque: 'BOb no pudo leer el sentimiento en este momento.' }
+  if (rows === null || rows.length === 0) return { kind: 'sin_dato', porque: 'BOb todavía no recibe este dato.' }
+  const views = new Map<SourceName, SourceView>(rows.map((r) => [r.source, sourceView(r, a, rows)]))
+  const item = (source: SourceName, state: SentimentState) => {
+    const v = views.get(source)
+    if (v?.kind !== 'distribution') return null
+    const i = v.items.find((x) => x.state === state)
+    return i ? { ...i, provisional: v.provisional } : null
+  }
+  const stem = (source: 'orga' | 'meca', state: SentimentState): Varilla => {
+    const i = item(source, state)
+    if (!i) return null
+    const sessions = i.count === null ? '' : ` · ${i.count} lecturas`
+    return { share: i.share, title: `${SOURCE_NAME[source]}: ${shareText(i.share)}${sessions}` }
+  }
+  const estados = SENTIMENT_STATES.map((s): EstadoView => {
+    const blend = item('blended', s)
+    return {
+      id: s,
+      name: sentimentLabel(s, 'viewer'), // the demo's names, for everyone
+      orga: stem('orga', s),
+      meca: stem('meca', s),
+      mezcla: blend
+        ? { text: `${shareText(blend.share)}${blend.provisional ? '*' : ''}`, title: 'Mezcla de ORGA y MECA' }
+        : { text: '—', title: 'No hay mezcla de ORGA y MECA en este periodo.' },
+    }
+  })
+  // A source with no distribution says why, instead of leaving a bare gap.
+  const notas = (['orga', 'meca'] as const).flatMap((source) => {
+    const v = views.get(source)
+    if (!v) return [{ text: `${SOURCE_NAME[source]}: sin registros`, alert: false }]
+    if (v.kind === 'distribution') return v.gap ? [{ text: `${SOURCE_NAME[source]}: ${v.gap}`, alert: true }] : []
+    return [{ text: `${SOURCE_NAME[source]}: ${v.paint.text || '—'}`, title: v.paint.title, alert: v.paint.tone === 'notConfigured' }]
+  })
+  return { kind: 'estados', estados, notas }
 }

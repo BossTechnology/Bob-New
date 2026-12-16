@@ -115,3 +115,26 @@
 .parteIA{font-size:11px;font-weight:700}
 .marcoIA{position:absolute;top:-12px;bottom:-12px;right:68px;width:54px;border:3px solid var(--accent);border-radius:12px;pointer-events:none}
 .total .palabra,.total .inactivo,.parte .palabra,.parte .inactivo,.parteIA .palabra,.parteIA .inactivo{font-size:9px}
+
+/* Sentimiento: one column per state, a filled circle for ORGA, a hollow square for MECA */
+.nps{font-size:12px;font-weight:700;color:var(--gray-mid);background:var(--gray-bg);border-radius:6px;padding:4px 12px;margin-bottom:10px}
+.sentimientoCabeza{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 10px;flex-wrap:wrap}
+.leyenda{display:flex;gap:12px;font-size:10px;font-weight:700;color:var(--gray-light);letter-spacing:.5px}
+.leyenda span{display:flex;align-items:center;gap:5px}
+.leyenda i{width:7px;height:7px}
+.leyenda i.orga{background:var(--accent);border-radius:50%}
+.leyenda i.meca{border:1.5px solid var(--accent)}
+.root .notas{display:flex;gap:14px;flex-wrap:wrap;padding:4px 10px 0;font-size:11px;font-weight:600;color:var(--gray-light)}
+.notas .alerta{color:var(--red)}
+.root .estados{flex:1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin-top:8px;min-height:180px}
+.estado{display:flex;flex-direction:column;min-width:0}
+.estado+.estado{border-left:1px dashed var(--gray-border)}
+.varillas{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:14px;position:relative}
+.varilla{width:12px;height:var(--alto);min-height:10px;position:relative;display:flex;justify-content:center;transition:height .6s cubic-bezier(.34,1.2,.64,1)}
+.varilla::before{content:'';width:2px;height:100%;background:var(--gray-border)}
+.varilla::after{content:'';position:absolute;top:-6px;left:0;width:12px;height:12px;box-sizing:border-box}
+.varilla.orga::after{background:var(--accent);border-radius:50%}
+.varilla.meca::after{background:var(--white);border:2px solid var(--accent)}
+.root .mezcla{text-align:center;padding:4px 2px 9px;color:var(--gray-mid);font-size:13px}
+.mezcla b{color:var(--black);font-weight:700;margin-right:4px}
+@media (max-width:700px){.varillas{gap:6px}.root .mezcla{font-size:11px}.mezcla b{display:block;margin:0}}

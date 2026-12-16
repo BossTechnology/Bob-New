@@ -47,6 +47,29 @@ async function readWeight(db: PoolClient, orgId: string): Promise<{ weight: numb
   return { weight: r ? num(r.mechanical_weight) : null, updatedAt: r ? new Date(r.updated_at) : null }
 }
 
+// The rollup over a frame, for a reader already inside asBobApp. null: this
+// database has no Slice 4. 'unreadable': the read failed; the rest of the
+// page still reads (savepoint).
+export async function readSentimentRollup(
+  db: PoolClient, orgId: string, w: { from: Date; to: Date; channelIds: string[] },
+): Promise<RollupRow[] | null | 'unreadable'> {
+  await db.query('SAVEPOINT bob_sentiment_read')
+  try {
+    const rows = (await hasSentimentPanel(db))
+      ? (await db.query(`
+          SELECT ${ROLLUP_COLUMNS.join(', ')}
+            FROM bob.bob_sentiment_rollup($1::uuid, $2::uuid[], $3, $4)`,
+        [orgId, w.channelIds, w.from, w.to])).rows.map(toRollupRow)
+      : null
+    await db.query('RELEASE SAVEPOINT bob_sentiment_read')
+    return rows
+  } catch (e) {
+    await db.query('ROLLBACK TO SAVEPOINT bob_sentiment_read')
+    console.error('bob/sentiment: rollup failed', e)
+    return 'unreadable'
+  }
+}
+
 export async function readSentimentScreen(orgId: string, q: Query, source?: Pool): Promise<SentimentScreen> {
   return asBobApp(orgId, async (db) => {
     const scope = await readScope(db, q)
