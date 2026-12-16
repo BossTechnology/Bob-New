@@ -1,33 +1,45 @@
-// The panel's Configuración tab: the limit and responses of one metric, with
-// the same cards and editors as /bob/thresholds and the same write routes.
+// The panel's Configuración tab: the limit and responses of one metric, drawn as
+// the demo draws them and saved through the same write routes as /bob/thresholds.
 import { metricLabel } from '@/lib/bob/thresholds.ts'
-import { readThresholdsScreen } from '@/lib/bob/thresholds-db.ts'
-import type { Query } from '@/lib/bob/projection-reader.ts'
-import type { Audience } from '@/lib/bob/screen-copy.ts'
+import { readThresholds } from '@/lib/bob/thresholds-db.ts'
 import { NewThreshold } from '../bob/thresholds/threshold-editor'
-import { ThresholdCard } from '../bob/thresholds/view'
+import type { Audience } from '@/lib/bob/screen-copy.ts'
 import { Nota } from './centros'
+import { Respuestas } from './respuestas'
+import { Umbral } from './umbral'
 import styles from './tablero.module.css'
 
-export async function limitesDePanel(orgId: string, metrica: string | null, a: Audience, canEdit: boolean, periodo: Query) {
+export async function limitesDePanel(orgId: string, metrica: string | null, a: Audience, canEdit: boolean) {
   if (!metrica) return <Nota>Esta pieza no tiene límites propios.</Nota>
   try {
-    // The status of the last sealed hour, whatever period the board shows.
-    const todo = await readThresholdsScreen(orgId, { tz: periodo.tz })
-    // ARep exists in the model and is never shown on the dashboard.
-    const read = { ...todo, status: todo.status.filter((r) => r.actor_type !== 'arep') }
+    const read = await readThresholds(orgId)
     if (!read.metrics.includes(metrica)) return <Nota>BOb todavía no evalúa límites de duración.</Nota>
-    const mios = read.thresholds.filter((t) => t.metric_id === metrica)
+    const t = read.thresholds.find((x) => x.metric_id === metrica && x.scope_kind === 'company')
+    if (!t) {
+      return (
+        <div className={styles.limites}>
+          <Nota>Esta métrica no tiene límite.</Nota>
+          {canEdit && (
+            <section>
+              <h3>Nuevo umbral</h3>
+              <NewThreshold metrics={[{ id: metrica, label: metricLabel(metrica, a), duration: read.durations?.includes(metrica) }]} defaults={read.defaults} />
+            </section>
+          )}
+        </div>
+      )
+    }
     return (
       <div className={styles.limites}>
-        {mios.length === 0 && <Nota>Esta métrica no tiene límite.</Nota>}
-        {mios.map((t) => <ThresholdCard key={t.id} t={t} a={a} canEdit={canEdit} read={read} compacto dias />)}
-        {canEdit && !mios.some((t) => t.scope_kind === 'company') && (
-          <section>
-            <h3>Nuevo umbral</h3>
-            <NewThreshold metrics={[{ id: metrica, label: metricLabel(metrica, a), duration: read.durations?.includes(metrica) }]} defaults={read.defaults} />
-          </section>
-        )}
+        <Umbral
+          puedeEditar={canEdit}
+          t={{
+            metricId: t.metric_id, duracion: read.durations?.includes(t.metric_id) === true, upper: t.upper_bound, lower: t.lower_bound,
+            peakMode: t.peak_mode, windows: t.peak_windows, zonas: read.zonas === true, zona: t.peak_timezone ?? null,
+            cooldown: t.cooldown_seconds, escalation: t.escalation_after_seconds, dwell: t.recovery_dwell_seconds,
+          }}
+        >
+          <Respuestas lista={read.responses.filter((r) => r.threshold_id === t.id)} puedeEditar={canEdit} duracion={read.durations?.includes(t.metric_id) === true} />
+        </Umbral>
       </div>
     )
   } catch (e) {

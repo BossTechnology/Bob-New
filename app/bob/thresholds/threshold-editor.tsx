@@ -3,8 +3,8 @@
 // the user typed them and show what the server answers: when the base refuses
 // (the 300 s floors, the shape of a peak window, the side of a trigger level)
 // its own message is what appears, not one of ours.
-import { useState, useSyncExternalStore } from 'react'
-import { aCampo, deCampo, DIAS, durationLabel, type PeakWindow } from '@/lib/bob/thresholds.ts'
+import { useState } from 'react'
+import { aCampo, deCampo, durationLabel, type PeakWindow } from '@/lib/bob/thresholds.ts'
 import type { Durations } from '@/lib/bob/thresholds-db.ts'
 import styles from '../umbrales.module.css'
 
@@ -41,45 +41,10 @@ export type EditableThreshold = {
   lower: number | null
   peakMode: string
   windows: PeakWindow[]
-  // The zone the windows are read in. Absent: the base has no days or zones.
-  zone?: string
   cooldown: number | null
   escalation: number | null
   dwell: number | null
   defaults: Durations
-}
-
-// The browser's list, read after mounting: the server's may differ.
-const none = () => () => {}
-let conocidas: string[] | undefined
-const zonasDelNavegador = () => (conocidas ??= ['UTC', ...Intl.supportedValuesOf('timeZone').filter((z) => z !== 'UTC')])
-
-function Zona({ value, onChange }: { value: string; onChange: (z: string) => void }) {
-  const lista = useSyncExternalStore(none, zonasDelNavegador, () => null)
-  const opciones = lista?.includes(value) ? lista : [value, ...(lista ?? [])]
-  return (
-    <label className={styles.field}>Zona horaria
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
-        {opciones.map((z) => <option key={z} value={z}>{z}</option>)}
-      </select>
-    </label>
-  )
-}
-
-// All seven is every day, which a window says by having no days at all.
-function Dias({ w, onChange }: { w: PeakWindow; onChange: (w: PeakWindow) => void }) {
-  const on = (n: number) => w.days?.includes(n) ?? true
-  function toggle(n: number) {
-    const days = DIAS.map(([d]) => d).filter((d) => (d === n ? !on(d) : on(d)))
-    onChange({ start: w.start, end: w.end, ...(days.length === DIAS.length ? {} : { days }) })
-  }
-  return (
-    <span className={styles.days} role="group" aria-label="Días">
-      {DIAS.map(([n, texto]) => (
-        <label key={n}><input type="checkbox" checked={on(n)} onChange={() => toggle(n)} />{texto}</label>
-      ))}
-    </span>
-  )
 }
 
 export function ThresholdEditor({ t, technical }: { t: EditableThreshold; technical: boolean }) {
@@ -87,10 +52,7 @@ export function ThresholdEditor({ t, technical }: { t: EditableThreshold; techni
   const [upper, setUpper] = useState(aCampo(t.upper, min))
   const [lower, setLower] = useState(aCampo(t.lower, min))
   const [mode, setMode] = useState(t.peakMode)
-  // A list is the only thing that means days: an older row may hold a word there.
-  const guardadas = t.windows.map((w) => ({ start: w.start, end: w.end, ...(t.zone && Array.isArray(w.days) ? { days: w.days } : {}) }))
-  const [windows, setWindows] = useState<PeakWindow[]>(guardadas)
-  const [zone, setZone] = useState(t.zone)
+  const [windows, setWindows] = useState<PeakWindow[]>(t.windows)
   const [cooldown, setCooldown] = useState(show(t.cooldown))
   const [escalation, setEscalation] = useState(show(t.escalation))
   const [dwell, setDwell] = useState(show(t.dwell))
@@ -100,7 +62,7 @@ export function ThresholdEditor({ t, technical }: { t: EditableThreshold; techni
     e.preventDefault()
     setState({ kind: 'busy' })
     const r = await put(`/api/bob/thresholds/${encodeURIComponent(t.metricId)}`,
-      { upper: deCampo(upper, min), lower: deCampo(lower, min), peak_mode: mode, windows, ...(zone === undefined ? {} : { timezone: zone }), cooldown, escalation, dwell })
+      { upper: deCampo(upper, min), lower: deCampo(lower, min), peak_mode: mode, windows, cooldown, escalation, dwell })
     setState(r)
     if (r.kind === 'saved') setTimeout(() => window.location.reload(), 600)
   }
@@ -110,8 +72,7 @@ export function ThresholdEditor({ t, technical }: { t: EditableThreshold; techni
     setUpper(aCampo(t.upper, min))
     setLower(aCampo(t.lower, min))
     setMode(t.peakMode)
-    setWindows(guardadas)
-    setZone(t.zone)
+    setWindows(t.windows)
     setCooldown(show(t.cooldown))
     setEscalation(show(t.escalation))
     setDwell(show(t.dwell))
@@ -147,10 +108,7 @@ export function ThresholdEditor({ t, technical }: { t: EditableThreshold; techni
         <span className={styles.hint}>Tiempo de vuelta dentro del límite antes de recuperar.</span>
       </label>
       <fieldset className={styles.windows} style={{ border: 0, padding: 0, margin: 0 }}>
-        <legend className={styles.dim}>
-          Ventanas pico (hora {zone === undefined ? 'UTC' : 'de la zona elegida'}{technical ? ', HH:MM' : ''})
-        </legend>
-        {zone === undefined ? null : <Zona value={zone} onChange={setZone} />}
+        <legend className={styles.dim}>Ventanas pico (hora {technical ? 'UTC, HH:MM' : 'UTC'})</legend>
         {windows.map((w, i) => (
           <div className={styles.windowRow} key={i}>
             <input aria-label="Inicio" value={w.start} placeholder="09:00"
@@ -158,7 +116,6 @@ export function ThresholdEditor({ t, technical }: { t: EditableThreshold; techni
             <span>→</span>
             <input aria-label="Fin" value={w.end} placeholder="11:00"
               onChange={(e) => setWindows(windows.map((x, j) => (j === i ? { ...x, end: e.target.value } : x)))} />
-            {zone === undefined ? null : <Dias w={w} onChange={(n) => setWindows(windows.map((x, j) => (j === i ? n : x)))} />}
             <button type="button" className={`${styles.button} ${styles.quiet}`} onClick={() => setWindows(windows.filter((_, j) => j !== i))}>Quitar</button>
           </div>
         ))}

@@ -57,5 +57,5 @@ export async function contenidoDe(
   }
   if (panel.pestana === 'anomalias') return anomaliasDePanel(orgId, read, panel.canal, periodo, a)
   if (panel.pestana === 'acciones') return respuestasDePanel(orgId, 'action', panel.metrica)
-  return limitesDePanel(orgId, panel.metrica, a, canEdit, periodo)
+  return limitesDePanel(orgId, panel.metrica, a, canEdit)
 }

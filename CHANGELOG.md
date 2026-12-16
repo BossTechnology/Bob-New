@@ -3,7 +3,7 @@
 Una línea por cambio entregado, en lenguaje de usuario.
 
 ## Sin publicar
-- Tablero (`/`), pestaña Configuración: las ventanas de hora pico llevan días de la semana y una zona horaria; el editor las muestra y las guarda (/bob/thresholds no cambia), y la base rechaza una zona o un día que no conoce. Sin esa versión del motor, el editor sigue como antes.
+- Tablero (`/`), pestaña Configuración, como en la demo: el umbral con su límite activo o apagado y la excepción en hora pico (Manual, Observado, Apagado), y cada ventana con sus días (entre semana, fines de semana o todos). Se guarda en la zona horaria que ya tiene el umbral (UTC si no tiene); la caja no guarda una zona de la organización. /bob/thresholds no cambia.
 - BOb al lado de la caja: `deploy.sh` y `rollback.sh` aceptan `secrets/evaluador.env`, la credencial del timer del evaluador, y exigen que sea de root. Antes, con el evaluador preparado en la caja, ninguno de los dos empezaba.
 - Rendimiento: el total de cada fila lo decide el motor, no la web; donde no hay dato se lee sin dato, nunca 0. BOb al lado de la caja: el timer que evalúa las reglas cada 60 s viene en el paquete, con su instalación y su vuelta atrás en el runbook.
 - Sentimiento y Abandonados, para el cliente (viewer): una fuente de ánimo que ningún canal elegido mide se lee «No se mide aquí» en gris, no «No activo» en rojo, y la Mezcla que la echa en falta también. Una falla real sigue en rojo. La nota de la fila de Abandonados pasa a gris mientras no haya umbral de inactividad; el umbral es otra decisión. Admin y analyst no cambian, y `dashboard.html` tampoco.
