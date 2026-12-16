@@ -1,9 +1,10 @@
 // The dashboard at `/` (BOB-50): what it derives from what was read. Pure: no
 // React, no database. The rule is the screens' one (contract §5): a figure
 // with no row is never painted as 0.
+import type { AvailableRead } from './available-db.ts'
 import { BOBEE_URL_VAR } from './bobee.ts'
-import type { CellState } from './cell-state.ts'
-import type { Cell, Channel } from './matrix.ts'
+import type { CellState, RowTotalsRead } from './cell-state.ts'
+import { buildMatrix, type Cell, type Channel, type CountAggregate, type DurationAggregate, type MatrixRow } from './matrix.ts'
 import { paintCell, type Audience, type Paint } from './screen-copy.ts'
 import { buildInteractions, type DurationByChannel } from './screens.ts'
 
@@ -20,6 +21,10 @@ export type TableroRead = {
   durations: DurationByChannel[]
   previous: DurationByChannel[]
   cells: CellState[] | null
+  counts: CountAggregate[]
+  responseTimes: DurationAggregate[]
+  totals: RowTotalsRead
+  available: AvailableRead
 }
 
 // A cell as the dashboard paints it: the viewer's short word for everyone (the
@@ -88,4 +93,79 @@ export function interactionsView(read: TableroRead, a: Audience): InteractionsVi
       trend: shown === null || before === null || shown === before ? null : shown > before ? 'sube' : 'baja',
     },
   }
+}
+
+// ── Rendimiento ─────────────────────────────────────────────────────────────
+
+// The three the dashboard shows. AREP exists in the model and has no column.
+export const VISIBLE_ACTORS = ['user', 'asa', 'human'] as const
+export type VisibleActor = (typeof VISIBLE_ACTORS)[number]
+
+export type RendimientoRow = {
+  id: string
+  label: string
+  icon: string | null
+  total: Paint
+  cells: Record<VisibleActor, Paint>
+}
+
+const ROW_ICONS: Record<string, string> = {
+  resolved: 'metrica-check.png', abandoned: 'metrica-abandon.png', disambiguation: 'metrica-disambig.png',
+  escalations: 'metrica-escalate.png', hallucinations: 'metrica-halluc.png', abandoned_in_queue: 'metrica-abandon.png',
+}
+
+// Whole percentages that add up to 100 (largest remainder). Rounding each on
+// its own would leave 99 or 101 on the screen.
+export function shares(values: number[]): number[] | null {
+  const total = values.reduce((s, v) => s + v, 0)
+  if (total <= 0) return null
+  const exact = values.map((v) => (v * 100) / total)
+  const out = exact.map(Math.floor)
+  const left = 100 - out.reduce((s, v) => s + v, 0)
+  exact.map((v, i) => [v - out[i], i]).sort((a, b) => b[0] - a[0] || a[1] - b[1])
+    .slice(0, left).forEach(([, i]) => { out[i] += 1 })
+  return out
+}
+
+const NOT_RECEIVED: Paint = { tone: 'noRow', text: '—', title: 'BOb todavía no recibe este dato.' }
+const EMPTY: Paint = { tone: 'empty', text: '' }
+
+// A count cell that holds a figure reads as its share of what the three visible
+// actors add up to; the count itself is in the tooltip. Any other cell keeps
+// the word bob answered with, and takes no part of the 100.
+function countCells(row: MatrixRow, a: Audience): Record<VisibleActor, Paint> {
+  const painted = VISIBLE_ACTORS.map((actor) => paint(row.cells[actor], a))
+  const counted = painted.map((p) => p.tone === 'value' || p.tone === 'zero')
+  const values = VISIBLE_ACTORS.map((actor) => {
+    const c = row.cells[actor]
+    return c.kind === 'value' ? c.value : 0
+  }).filter((_, i) => counted[i])
+  const pct = shares(values)
+  let next = 0
+  return Object.fromEntries(VISIBLE_ACTORS.map((actor, i) => {
+    const p = painted[i]
+    if (!counted[i] || !pct) return [actor, p]
+    const at = next++
+    return [actor, { ...p, text: `${pct[at]}%`, title: [`${values[at]} en el periodo`, p.title].filter(Boolean).join('\n') }]
+  })) as Record<VisibleActor, Paint>
+}
+
+const duration = (v: number) => {
+  const d = durationParts(v)
+  return `${d.value} ${d.unit}`
+}
+
+export function rendimientoView(read: TableroRead, a: Audience): RendimientoRow[] {
+  const matrix = buildMatrix(read.counts, read.responseTimes, read.selected, read.cells, read.totals, read.available)
+  const each = (f: (actor: VisibleActor) => Paint) =>
+    Object.fromEntries(VISIBLE_ACTORS.map((actor) => [actor, f(actor)])) as Record<VisibleActor, Paint>
+  return matrix.rows.map((row) => {
+    const { id, label, table } = row.spec
+    const base = { id, label, icon: ROW_ICONS[id] ? `/tablero/${ROW_ICONS[id]}` : null }
+    if (id === 'quality') return { ...base, total: { ...NOT_RECEIVED, text: 'Sin dato' }, cells: each(() => NOT_RECEIVED) }
+    if (id === 'available') return { ...base, total: EMPTY, cells: each((x) => paint(row.cells[x], a)) }
+    // A mean is per actor; there is no mean over actors (§6.3).
+    if (table === 'proj_durations') return { ...base, total: EMPTY, cells: each((x) => paint(row.cells[x], a, duration)) }
+    return { ...base, total: paint(row.total, a), cells: countCells(row, a) }
+  })
 }

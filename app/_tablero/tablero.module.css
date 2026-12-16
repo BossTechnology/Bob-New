@@ -52,7 +52,6 @@
 .calidadTop{display:flex;align-items:center;justify-content:space-between}
 .sentimiento{border:1px solid var(--gray-border);border-radius:8px;padding:14px 8px 0;flex:1;display:flex;flex-direction:column;min-height:240px}
 .sentimiento>.titulo,.sentimiento>.sinDato{padding:0 10px}
-.rendimiento{border:1px solid var(--gray-border);border-radius:8px}
 .listas{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--gray-border);border-radius:8px}
 .lista{padding:16px 18px;min-height:180px}
 .lista+.lista{border-left:1px solid var(--gray-border)}
@@ -97,3 +96,22 @@
 .sube{color:var(--red)}
 .baja{color:#4E7A3C}
 @media (max-width:700px){.hasta{display:none}}
+
+/* Rendimiento: the matrix and the frame around the AI column */
+.rendimiento{position:relative;border:1px solid var(--gray-border);border-radius:8px}
+.fila,.filaCabeza{display:grid;grid-template-columns:28px minmax(0,1fr) 40px 52px 58px 52px;align-items:center;padding:0 15px 0 12px;min-height:45px}
+.fila+.fila,.filaCabeza+.fila{border-top:1px solid var(--gray-border)}
+.filaCabeza{min-height:55px}
+.fila_available{min-height:38px}
+.fila_response_time,.fila_quality{min-height:36px}
+.filaCabeza>.titulo{grid-column:1/4}
+.actor{display:flex;justify-content:center}
+.nombre{grid-column:2;padding-right:4px}
+.fila_available>.nombre,.fila_response_time>.nombre,.fila_quality>.nombre{grid-column:1/3}
+.punto{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--black);margin-right:6px;vertical-align:middle}
+.total,.parte,.parteIA{display:flex;justify-content:center;text-align:center;min-width:0}
+.total{grid-column:3;font-size:13px;font-weight:800}
+.parte{font-size:11px;color:var(--gray-mid)}
+.parteIA{font-size:11px;font-weight:700}
+.marcoIA{position:absolute;top:-12px;bottom:-12px;right:68px;width:54px;border:3px solid var(--accent);border-radius:12px;pointer-events:none}
+.total .palabra,.total .inactivo,.parte .palabra,.parte .inactivo,.parteIA .palabra,.parteIA .inactivo{font-size:9px}
