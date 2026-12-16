@@ -1,6 +1,6 @@
 // BOB-50 wave 3: the settings the menu opens on top of the board (?ajustes=).
 // Pure.
-export const SECCIONES = { autocomm: 'AutoComm · quién se entera' } as const
+export const SECCIONES = { autocomm: 'AutoComm · quién se entera', autobotz: 'AutoBotz · qué se hace' } as const
 export type Seccion = keyof typeof SECCIONES
 
 type Search = Record<string, string | string[] | undefined>
@@ -44,3 +44,28 @@ export function leerDestinos(tipo: TipoContacto, texto: string): { ok: true; val
 }
 
 export type Contacto = { id: string; type: string; label: string; values: string[]; usos: number }
+
+export const TIPOS_BOT: Record<string, string> = { webhook: 'Webhook', rpa: 'RPA', synthetics: 'Sintético', agent: 'Agente de IA' }
+
+export type Bot = {
+  id: string; type: string; label: string; provider: string; reference: string
+  verify_state: string; verified_at: Date | null; enabled: boolean; requires_approval: boolean; usos: number
+}
+
+// A verification lasts 30 days (RS-32); editing the bot drops it in the database.
+export function verificacion(state: string, verifiedAt: Date | null, ahora: Date): string {
+  if (state === 'failed') return 'La verificación falló'
+  if (state !== 'ok' || !verifiedAt) return 'Sin verificar'
+  return ahora.getTime() - verifiedAt.getTime() > 30 * 86_400_000 ? 'Verificación vencida' : 'Verificado'
+}
+
+// A reference written as an address can carry a key in its path or query:
+// only the host is shown.
+export function referenciaVisible(reference: string): string {
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(reference)) return reference
+  try {
+    return new URL(reference).host || 'dirección oculta'
+  } catch {
+    return 'dirección oculta'
+  }
+}
