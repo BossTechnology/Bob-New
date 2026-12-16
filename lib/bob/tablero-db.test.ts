@@ -1,0 +1,28 @@
+// BOB-50: the dashboard's read against BOb-engine's two-tenant fixture, as
+// bob_app. It reads only. Skips without BOB_TEST_DATABASE_URL, like the other
+// readers' tests.
+import { test, after } from 'node:test'
+import assert from 'node:assert/strict'
+import pg from 'pg'
+import { interactionsView } from './tablero.ts'
+import { readTablero } from './tablero-db.ts'
+
+const URL = process.env.BOB_TEST_DATABASE_URL
+const TENANT_A = 'aaaaaaaa-0000-4000-8000-000000000001'
+const TENANT_B = 'bbbbbbbb-0000-4000-8000-000000000002'
+const WINDOW = { from: '2026-11-18T14:00:00Z', to: '2026-11-18T14:30:00Z' }
+const skip = URL ? false : 'BOB_TEST_DATABASE_URL not set'
+const pool = URL ? new pg.Pool({ connectionString: URL, max: 2 }) : null
+after(() => pool?.end())
+
+test('the dashboard reads its own organization and nothing of another', { skip }, async () => {
+  const a = await readTablero(TENANT_A, WINDOW, pool!)
+  const b = await readTablero(TENANT_B, WINDOW, pool!)
+  assert.ok(a.channels.length > 0)
+  const mine = new Set(a.channels.map((c) => c.id))
+  assert.ok(b.channels.every((c) => !mine.has(c.id)))
+  assert.ok(a.durations.every((d) => mine.has(d.channel_id)))
+  const v = interactionsView(a, 'viewer')
+  assert.equal(v.channels.length, a.channels.length)
+  assert.ok(v.channels.every((c) => c.checked))
+})

@@ -29,7 +29,8 @@ const STUBS: Record<string, string> = {
   'next-link.mjs': `import { createElement } from 'react'
 export default function Link({ children, ...props }) { return createElement('a', props, children) }`,
   'next-navigation.mjs': `export function notFound() { throw new Error('NEXT_NOT_FOUND') }
-export function redirect(to) { throw new Error('NEXT_REDIRECT ' + to) }`,
+export function redirect(to) { throw new Error('NEXT_REDIRECT ' + to) }
+export function useRouter() { return { push() {}, replace() {}, refresh() {} } }`,
   'screen-gate.mjs': `export async function requireScreen() { return globalThis.__bobGate }`,
   'projection-reader.mjs': `export * from '${READER}?real'
 export async function readPerformance() { return globalThis.__bobRead }

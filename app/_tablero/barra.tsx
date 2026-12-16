@@ -4,6 +4,7 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { SignOut } from '../bob/sign-out'
+import { Hora } from './hora'
 import styles from './tablero.module.css'
 
 export const MENU_LINKS: readonly (readonly [string, string])[] = [
@@ -26,7 +27,7 @@ const CENTROS: readonly (readonly [string, string, string | null])[] = [
 // eslint-disable-next-line @next/next/no-img-element
 export const Icono = ({ src, size, alt = '' }: { src: string; size: number; alt?: string }) => <img src={src} width={size} height={size} alt={alt} className={styles.icono} />
 
-export function Barra({ bobee }: { bobee: boolean }) {
+export function Barra({ bobee, hasta = null }: { bobee: boolean; hasta?: string | null }) {
   const [menu, setMenu] = useState(false)
   useEffect(() => {
     if (!menu) return
@@ -55,6 +56,7 @@ export function Barra({ bobee }: { bobee: boolean }) {
           </span>
         ))}
       <span className={styles.espacio} />
+      {hasta && <span className={styles.hasta}>Datos hasta <Hora iso={hasta} /></span>}
       {bobee
         ? <Link href="/bob/bobee" className={styles.bobee}><Icono src="/tablero/bobee.png" size={26} />BOb</Link>
         : <span className={styles.bobeeApagado} title="BObee está apagado en esta caja"><Icono src="/tablero/bobee.png" size={26} />BOb</span>}

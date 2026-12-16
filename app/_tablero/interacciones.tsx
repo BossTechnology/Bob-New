@@ -1,0 +1,50 @@
+// INTERACCIONES: Sesiones, Canales, Tiempo Prom. (demo guide §5).
+import type { InteractionsView } from '@/lib/bob/tablero.ts'
+import { Icono } from './barra'
+import { Cifra } from './cifra'
+import { SinDato } from './sin-dato'
+import styles from './tablero.module.css'
+
+export function Interacciones({ view }: { view: InteractionsView }) {
+  const { channels, average } = view
+  return (
+    <section>
+      <h2 className={styles.seccion}>Interacciones</h2>
+      <div className={styles.interacciones}>
+        <div className={styles.panel}>
+          <h3 className={styles.titulo}>Sesiones</h3>
+          {/* BOB-50: «conversaciones que está atendiendo un agente»; not in the contract yet. */}
+          <SinDato porque="Falta definir cómo se cuenta." />
+        </div>
+        <div className={styles.panel}>
+          <h3 className={styles.titulo}>Canales</h3>
+          {channels.length === 0
+            ? <SinDato porque="No hay canales declarados." />
+            : (
+              <ul className={styles.canales}>
+                {channels.map((c) => (
+                  <li key={c.id} className={styles.canal} title={`${c.name} · conversaciones cerradas en el periodo · salud técnica: sin dato`}>
+                    <Icono src={c.icon} size={20} alt={c.name} />
+                    <Cifra p={c.count} className={styles.canalCifra} />
+                    <span className={styles.canalNombre}>{c.name}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+        </div>
+        <div className={styles.panel}>
+          <h3 className={styles.titulo}>Tiempo Prom.</h3>
+          <p className={styles.promedio}>
+            <Cifra p={average.value} />
+            {average.unit && <span className={styles.unidad}>{average.unit}</span>}
+            {average.trend && (
+              <span className={average.trend === 'sube' ? styles.sube : styles.baja} title={`${average.trend === 'sube' ? 'Sube' : 'Baja'} frente al periodo anterior`}>
+                {average.trend === 'sube' ? '↑' : '↓'}
+              </span>
+            )}
+          </p>
+        </div>
+      </div>
+    </section>
+  )
+}
