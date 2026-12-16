@@ -64,7 +64,7 @@ export async function Tablero({ search }: { search: TableroSearch }) {
   // Settings, a centre and a panel are never open together.
   const puedeEditar = gate.role === 'admin' || gate.role === 'analyst'
   const ajustes = leerAjustes(search)
-  const enAjustes = ajustes ? await contenidoDeAjustes(ajustes, boxOrgId(), puedeEditar, audienceFor(gate.role) === 'technical') : null
+  const enAjustes = ajustes ? await contenidoDeAjustes(ajustes, boxOrgId(), gate.role) : null
   const centro = ajustes ? null : leerCentro(search)
   const enCentro = centro
     ? await contenidoDeCentro(centro.centro, centro.filtro, boxOrgId(), read, consulta, filtros.q, audience)

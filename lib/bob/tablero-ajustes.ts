@@ -1,6 +1,6 @@
 // BOB-50 wave 3: the settings the menu opens on top of the board (?ajustes=).
 // Pure.
-export const SECCIONES = { autocomm: 'AutoComm · quién se entera', autobotz: 'AutoBotz · qué se hace', reglas: 'Reglas' } as const
+export const SECCIONES = { autocomm: 'AutoComm · quién se entera', autobotz: 'AutoBotz · qué se hace', reglas: 'Reglas', cuenta: 'Identidad, idioma y canales' } as const
 export type Seccion = keyof typeof SECCIONES
 
 type Search = Record<string, string | string[] | undefined>
@@ -108,3 +108,6 @@ export function leerRegla(body: unknown): { ok: true; regla: NuevaRegla } | { ok
     },
   }
 }
+
+const ROLES: Record<string, string> = { admin: 'Administrador', analyst: 'Analista', viewer: 'Consulta' }
+export const rolVisible = (role: string | null) => (role && Object.hasOwn(ROLES, role) ? ROLES[role] : 'Sin rol')
