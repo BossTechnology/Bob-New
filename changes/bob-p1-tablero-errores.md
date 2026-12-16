@@ -1,0 +1,2 @@
+- Tablero nuevo: el tiempo de respuesta se colorea según su límite; el panel de Tiempo Prom. muestra el límite configurado; los centros y pestañas quedan en español; las horas salen en la zona de quien mira.
+- Una duración sin muestras dice que no hay dato en vez de «0», en el tablero nuevo y en `/bob/performance` y `/bob/interactions`.

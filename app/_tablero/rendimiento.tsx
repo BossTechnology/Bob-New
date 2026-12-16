@@ -35,7 +35,7 @@ export function Rendimiento({ rows, aviso, consulta }: { rows: RendimientoRow[];
   return (
     <div className={roto ? `${styles.rendimiento} ${styles.destello}` : styles.rendimiento} role="table" aria-label="Rendimiento">
       <div className={styles.filaCabeza} role="row">
-        <h3 className={styles.titulo} role="columnheader">Stats</h3>
+        <h3 className={styles.titulo} role="columnheader">Cifras</h3>
         {ACTORS.map((a) => (
           <span key={a.id} className={styles.actor} role="columnheader" title={a.name}>
             <Icono src={a.icon} size={22} alt={a.name} />

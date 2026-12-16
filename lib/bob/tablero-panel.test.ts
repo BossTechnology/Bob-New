@@ -12,9 +12,8 @@ const read: TableroRead = {
   counts: [{ key: 'resolved', actor_type: 'asa', rows: 1, value: 3, open: 0 }], responseTimes: [], totals: null, available: null,
   sentiment: null, status: null,
 }
-const hora = (d: Date) => d.toISOString().slice(11, 16)
 const abre = (panel: string, pestana?: string) => leerPanel({ panel, pestana }) as Panel
-const texto = (p: Panel, detalle: DetalleMetrica | null = null) => JSON.stringify(actividad(p, read, 'viewer', detalle, hora))
+const texto = (p: Panel, detalle: DetalleMetrica | null = null) => JSON.stringify(actividad(p, read, 'viewer', detalle))
 
 test('the URL opens only what the board has', () => {
   assert.equal(leerPanel({}), null)
@@ -39,17 +38,40 @@ test('a metric shows its actors, its channels and its newest buckets; no row is 
     porCanal: [{ channel_id: 'a', actor_type: 'asa', value: 3 }],
     recientes: [{ channel_id: 'a', bucket_start: new Date('2026-01-15T10:55:00Z'), value: 3, open: true }],
   })
-  assert.match(t, /10:55 · Canal Demo/)
+  // The instant travels whole: the browser writes it in the reader's own zone.
+  assert.match(t, /"etiqueta":"Canal Demo","cuando":"2026-01-15T10:55:00.000Z"/)
+  assert.doesNotMatch(t, /10:55 ·|UTC/)
   assert.match(t, /"Agente humano","valores":\[\{"tone":"noRow","text":"—"/)
   assert.match(texto(abre('metrica:resolved')), /No se pudo leer el detalle/)
 })
 
 test('what BOb does not receive says so', () => {
   for (const clave of ['sesiones', 'nps', 'temas', 'lista-acciones', 'preguntas', 'palabras', 'calidad']) {
-    const b = actividad(abre(clave), read, 'viewer', null, hora)
+    const b = actividad(abre(clave), read, 'viewer', null)
     assert.equal(b.length, 1)
     assert.equal(b[0].tipo, 'nota', clave)
   }
   assert.match(texto(abre('canal:a')), /Salud técnica/)
   assert.match(texto(abre('tiempo')), /2\.0 min/)
+})
+
+const limite = (over = {}) => ({
+  id: 't', metric_id: 'interaction_duration', scope_kind: 'company', scope_ref: null, upper_bound: 120, lower_bound: null, ...over,
+})
+const tiempo = (limites?: Parameters<typeof actividad>[4]) =>
+  JSON.stringify(actividad(abre('tiempo'), read, 'viewer', null, limites))
+
+test('Tiempo Prom. shows its real limit, or that it has none (BOB-50)', () => {
+  const t = tiempo({ evalua: true, filas: [limite(), limite({ id: 'u', scope_kind: 'entity', scope_ref: 'a', upper_bound: null, lower_bound: 30 })] })
+  assert.doesNotMatch(t, /todavía no evalúa/)
+  assert.match(t, /"Toda la organización","valores":\[\{"tone":"value","text":"2 min"/)
+  assert.match(t, /"Canal: Canal Demo","valores":\[\{"tone":"noRow","text":"—"[^\]]*"text":"0.5 min"/)
+  assert.match(tiempo({ evalua: true, filas: [] }), /no tiene límite/)
+  assert.match(tiempo(null), /No se pudieron leer los límites/)
+  // Before BOb-engine 0.2 nothing compares an average with a limit.
+  assert.match(tiempo({ evalua: false, filas: [limite()] }), /todavía no evalúa límites de duración/)
+})
+
+test('Sesiones says BOb does not receive it yet', () => {
+  assert.match(texto(abre('sesiones')), /BOb todavía no recibe este dato/)
 })

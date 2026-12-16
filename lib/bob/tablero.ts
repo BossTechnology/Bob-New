@@ -209,7 +209,10 @@ export function rendimientoView(read: TableroRead, a: Audience): RendimientoRow[
     if (id === 'quality') return { ...base, total: { ...NOT_RECEIVED, text: 'Sin dato' }, cells: each(() => NOT_RECEIVED) }
     if (id === 'available') return { ...base, total: EMPTY, cells: each((x) => paint(row.cells[x], a)) }
     // A mean is per actor; there is no mean over actors (§6.3).
-    if (table === 'proj_durations') return { ...base, total: EMPTY, cells: each((x) => paint(row.cells[x], a, duration)) }
+    if (table === 'proj_durations') {
+      const cells = each((x) => paint(row.cells[x], a, duration))
+      return { ...base, total: EMPTY, cells, nivel: nivelDe(row.spec.metric, EMPTY, cells) }
+    }
     const total = paint(row.total, a)
     const cells = countCells(row, a)
     return { ...base, total, cells, nivel: nivelDe(row.spec.metric, total, cells) }

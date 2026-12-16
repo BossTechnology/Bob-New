@@ -21,7 +21,7 @@ test('interaction duration is sum_ms / n, per channel and in total', () => {
     { channel_id: 'wa', rows: 2, n: 4, sum_ms: 400_000, open: 1 },
     { channel_id: 'voice', rows: 1, n: 1, sum_ms: 100_000, open: 0 },
   ], [WA, VOICE])
-  assert.deepEqual(s.avgDuration, { kind: 'value', value: 100_000, rows: 3, open: 1, pct: null })
+  assert.deepEqual(s.avgDuration, { kind: 'value', value: 100_000, rows: 3, open: 1, pct: null, mean: true })
   assert.equal(s.closed.kind === 'value' && s.closed.value, 5)
   assert.equal(s.byChannel.find((c) => c.channel.id === 'wa')!.avgDuration.kind, 'value')
 })

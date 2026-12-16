@@ -9,7 +9,8 @@ import { ACTOR_LABEL } from './matrix.ts'
 import { ALERT_KIND_LABEL, cifraLimite, intentionReasonText, metricLabel } from './thresholds.ts'
 
 export const CENTROS = {
-  alertas: 'Alert Intelligence', anomalias: 'Anomaly Intelligence', alarmas: 'Alarm Intelligence', acciones: 'Action Intelligence',
+  alertas: 'Inteligencia de alertas', anomalias: 'Inteligencia de anomalías', alarmas: 'Inteligencia de alarmas',
+  acciones: 'Inteligencia de acciones',
 } as const
 export type Centro = keyof typeof CENTROS
 
@@ -108,7 +109,7 @@ export function alertasDelTablero(alerts: AlertItem[], w: { from: Date; to: Date
 }
 
 export const FILTROS_ALERTA = [
-  ['todas', 'Todas'], ['criticas', 'Critical'], ['advertencias', 'Warning'], ['recuperadas', 'Recovered'], ['respuestas', 'Responses'],
+  ['todas', 'Todas'], ['criticas', 'Críticas'], ['advertencias', 'Advertencias'], ['recuperadas', 'Recuperadas'], ['respuestas', 'Respuestas'],
 ] as const
 
 export function filtrarAlertas(alerts: AlertItem[], filtro: string): AlertItem[] {
@@ -134,7 +135,7 @@ export function patrones(alerts: AlertItem[]): string[] {
   ]
 }
 
-export const FILTROS_ANOMALIA = [['todas', 'Active'], ['resueltas', 'Resolved'], ['respuestas', 'Responses']] as const
+export const FILTROS_ANOMALIA = [['todas', 'Activas'], ['resueltas', 'Resueltas'], ['respuestas', 'Respuestas']] as const
 
 // A detection is shown as it came; BOb neither evaluates it nor knows when it
 // ends. Evidence is for the technical reader only.
@@ -155,7 +156,7 @@ export function tarjetaAnomalia(d: DetectionRow, nombreCanal: (id: string) => st
   }
 }
 
-export const FILTROS_ALARMA = [['todas', 'Configuradas'], ['disparadas', 'Disparadas'], ['respuestas', 'Responses']] as const
+export const FILTROS_ALARMA = [['todas', 'Configuradas'], ['disparadas', 'Disparadas'], ['respuestas', 'Respuestas']] as const
 
 export const FILTROS_ACCION = [['todas', 'En cola'], ['configuradas', 'Configuradas'], ['historial', 'Historial']] as const
 

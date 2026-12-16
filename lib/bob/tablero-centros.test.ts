@@ -2,8 +2,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  alertasDelTablero, conCentro, enCola, tarjetaAnomalia, tarjetaConfigurada, filtrarAlertas, leerCentro, patrones, tarjetaAccion, tarjetaAlerta,
+  alertasDelTablero, conCentro, enCola, tarjetaAnomalia, tarjetaConfigurada, filtrarAlertas, leerCentro, patrones, tarjetaAccion, tarjetaAlerta, CENTROS, FILTROS_ACCION, FILTROS_ALARMA, FILTROS_ALERTA, FILTROS_ANOMALIA,
 } from './tablero-centros.ts'
+import { PESTANAS } from './tablero-panel.ts'
 import type { AlertItem } from './alerts-db.ts'
 
 const at = (m: number) => new Date(Date.UTC(2026, 0, 15, 10, m))
@@ -70,4 +71,11 @@ test('a detection shows as it came; evidence is for the technical reader', () =>
 test('only what waits to be transmitted is «en cola»; a configured rule says from where', () => {
   assert.deepEqual(['queued', 'awaiting_approval', 'drained', 'suppressed'].map((state) => enCola({ state })), [true, true, false, false])
   assert.deepEqual(tarjetaConfigurada({ id: 'r', nombre: 'Reiniciar', metrica: 'abandoned', alcance: null, nivel: null }).lineas, ['Al pasar el límite'])
+})
+
+test('the centres speak Spanish; product names stay (BOB-50)', () => {
+  const textos = [CENTROS, FILTROS_ALERTA, FILTROS_ANOMALIA, FILTROS_ALARMA, FILTROS_ACCION, PESTANAS]
+    .flatMap((x) => Object.values(x).flat())
+  for (const t of textos) assert.doesNotMatch(t, /Intelligence|Critical|Warning|Recovered|Responses|^Active$|Resolved|Activity|Alert |Action |Alarm /, t)
+  assert.ok(textos.includes('BObee'))
 })

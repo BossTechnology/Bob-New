@@ -34,10 +34,10 @@ export type InteractionsScreen = {
 }
 
 function durationCells(rows: number, n: number, sum_ms: number, open: number): { avg: Cell; closed: Cell } {
-  if (rows === 0) return { avg: { kind: 'no_row' }, closed: { kind: 'no_row' } }
-  if (n === 0) return { avg: { kind: 'zero', rows, open }, closed: { kind: 'zero', rows, open } }
+  if (rows === 0) return { avg: { kind: 'no_row', mean: true }, closed: { kind: 'no_row' } }
+  if (n === 0) return { avg: { kind: 'zero', rows, open, mean: true }, closed: { kind: 'zero', rows, open } }
   return {
-    avg: { kind: 'value', value: sum_ms / n, rows, open, pct: null },
+    avg: { kind: 'value', value: sum_ms / n, rows, open, pct: null, mean: true },
     closed: { kind: 'value', value: n, rows, open, pct: null },
   }
 }

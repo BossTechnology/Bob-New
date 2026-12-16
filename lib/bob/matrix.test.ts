@@ -6,6 +6,8 @@ import {
   type Channel, type CountAggregate,
 } from './matrix.ts'
 import type { AvailableRead } from './available-db.ts'
+import type { StateInfo } from './cell-state.ts'
+import { paintCell } from './screen-copy.ts'
 
 const ch = (name: string, capabilities: string[], idle: number | null = null): Channel =>
   ({ id: name, name, type: 'chat', lag_seconds: 60, idle_bound_seconds: idle, capabilities })
@@ -58,7 +60,7 @@ test('not configured is about declarations, and is reported apart from the cells
   assert.equal(row('resolved').cells.user.kind, 'no_row')
 })
 
-test('a response time with rows but n = 0 is zero; no rows is no_row', () => {
+test('a response time with rows but n = 0 keeps its rows; no rows is no_row', () => {
   const r = durationRow(spec('response_time'),
     [{ actor_type: 'asa', rows: 1, n: 0, sum_ms: 0, open: 0 }],
     [ch('A', ['response_time'])], ['user', 'asa', 'human'])
@@ -131,4 +133,20 @@ test('without the function, or when it failed, every Disponibles cell is absent 
     }
     assert.equal(m.rows.length, MATRIX_ROWS.length)
   }
+})
+
+test('a mean over no samples has no figure: never a 0, with or without a state (BOB-50)', () => {
+  const r = durationRow(spec('response_time'),
+    [{ actor_type: 'asa', rows: 1, n: 0, sum_ms: 0, open: 0 }],
+    [ch('A', ['response_time'])], ['user', 'asa', 'human'])
+  const observed: StateInfo = { state: 'observed', reasons: [], provisional: false, coverage: { n: 1, m: 1, excluded: [] }, value: 0 }
+  for (const cell of [r.cells.asa, { ...r.cells.asa, state: observed }, { ...r.cells.user, state: observed }]) {
+    for (const a of ['viewer', 'technical'] as const) {
+      const p = paintCell(cell, a)
+      assert.equal(p.tone, 'noRow', `${a} ${cell.kind}`)
+      assert.doesNotMatch(p.text, /0/)
+    }
+  }
+  // How many responses there were is a count, and zero of them is a figure.
+  assert.equal(paintCell(r.total, 'viewer').text, '0')
 })

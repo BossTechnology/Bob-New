@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { conPanel, PESTANAS, type Bloque, type Panel } from '@/lib/bob/tablero-panel.ts'
 import { Cifra } from './cifra'
+import { Hora } from './hora'
 import { PanelMarco } from './panel-marco'
 import styles from './tablero.module.css'
 
@@ -15,7 +16,7 @@ export function Bloques({ bloques }: { bloques: Bloque[] }) {
           <thead><tr>{b.columnas.map((c, j) => <th key={j} scope="col">{c}</th>)}</tr></thead>
           <tbody>
             {b.filas.map((f, j) => (
-              <tr key={j}><th scope="row">{f.etiqueta}</th>{f.valores.map((v, k) => <td key={k}><Cifra p={v} /></td>)}</tr>
+              <tr key={j}><th scope="row">{f.cuando && <><Hora iso={f.cuando} /> · </>}{f.etiqueta}</th>{f.valores.map((v, k) => <td key={k}><Cifra p={v} /></td>)}</tr>
             ))}
           </tbody>
         </table>

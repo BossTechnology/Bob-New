@@ -48,7 +48,7 @@ async function alertas(orgId: string, read: TableroRead, consulta: string, filtr
     return (
       <>
         {pildoras}
-        <Seccion titulo="Responses">
+        <Seccion titulo="Respuestas">
           <Tarjetas tarjetas={acciones.actions.filter((x) => ids.has(x.alert_log_id)).map(tarjetaAccion)} vacio="Ninguna alerta tiene una respuesta registrada." />
         </Seccion>
       </>
