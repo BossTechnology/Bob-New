@@ -62,6 +62,8 @@ test('every route in app/ resolves to one access, and new ones default to off', 
     .sort()
   assert.deepEqual(served, [
     '/',
+    // Reglas on the new dashboard: what the anomaly evaluator reads, through writeRoute.
+    '/api/bob/anomaly-rules', '/api/bob/anomaly-rules/x',
     // BObee (BOb-42): the question to the box's inference service, and its screen.
     '/api/bob/bobee',
     // Configuración · Canales de origen: bob.channels, written through writeRoute.
