@@ -13,7 +13,10 @@ export async function contenidoDeAjustes(seccion: Seccion, orgId: string, role: 
   const puedeEditar = role === 'admin' || role === 'analyst'
   try {
     if (seccion === 'autobotz') return <AutoBotz bots={await readBots(orgId)} ahora={new Date()} tecnico={audienceFor(role) === 'technical'} />
-    if (seccion === 'reglas') return <Reglas {...await readReglas(orgId)} puedeEditar={puedeEditar} />
+    if (seccion === 'reglas') {
+      const [reglas, contactos, bots] = await Promise.all([readReglas(orgId), puedeEditar ? readContactos(orgId) : [], puedeEditar ? readBots(orgId) : []])
+      return <Reglas {...reglas} puedeEditar={puedeEditar} contactos={contactos} bots={bots} />
+    }
     if (seccion === 'cuenta') {
       // Loaded here: it reads the request's cookies, and only this section asks.
       const { boxSession } = await import('@/lib/bob/box-auth.ts')

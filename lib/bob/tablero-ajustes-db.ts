@@ -2,7 +2,7 @@
 // claim. Writes go through the /api/config and /api/bob routes.
 import type { Pool } from 'pg'
 import { asBobApp } from './db.ts'
-import type { Bot, Contacto, NuevaRegla, ReglaAnomalia, ReglaContenido } from './tablero-ajustes.ts'
+import type { Bot, Contacto, NuevaRegla, NuevaReglaContenido, NuevaRespuesta, PadreDeRespuesta, ReglaAnomalia, ReglaContenido, RespuestaDeRegla } from './tablero-ajustes.ts'
 
 export async function readContactos(orgId: string, source?: Pool): Promise<Contacto[]> {
   return asBobApp(orgId, async (db) => (await db.query(`
@@ -20,7 +20,7 @@ export async function readBots(orgId: string, source?: Pool): Promise<Bot[]> {
      ORDER BY a.created_at, a.id`)).rows as Bot[], source)
 }
 
-export async function readReglas(orgId: string, source?: Pool): Promise<{ anomalias: ReglaAnomalia[]; contenido: ReglaContenido[] }> {
+export async function readReglas(orgId: string, source?: Pool): Promise<{ anomalias: ReglaAnomalia[]; contenido: ReglaContenido[]; respuestas: RespuestaDeRegla[] }> {
   return asBobApp(orgId, async (db) => ({
     anomalias: (await db.query(`
       SELECT id, metric_id, name, enabled, method IS NOT NULL AS completa, direction,
@@ -29,6 +29,11 @@ export async function readReglas(orgId: string, source?: Pool): Promise<{ anomal
        ORDER BY created_at, id`)).rows as ReglaAnomalia[],
     contenido: (await db.query(`
       SELECT id, metric_id, name, condition, value FROM bob.text_rules ORDER BY created_at, id`)).rows as ReglaContenido[],
+    respuestas: (await db.query(`
+      SELECT id, anomaly_rule_id, text_rule_id, type, name
+        FROM bob.response_rules
+       WHERE anomaly_rule_id IS NOT NULL OR text_rule_id IS NOT NULL
+       ORDER BY created_at, id`)).rows as RespuestaDeRegla[],
   }), source)
 }
 
@@ -54,4 +59,59 @@ export async function setReglaActiva(orgId: string, id: string, enabled: boolean
 export async function readOrganizacion(orgId: string, source?: Pool): Promise<string | null> {
   return asBobApp(orgId, async (db) => (await db.query(
     'SELECT name FROM bob.organizations WHERE id = $1', [orgId])).rows[0]?.name ?? null, source)
+}
+
+// ── Create and delete (BOB-50 wave 5, P3) ───────────────────────────────────
+// As bob_app under the org claim; RLS limits every statement to the box's
+// organization. The foreign keys of a response do not look at the org, so the
+// parent and the contacts are checked here, under RLS, in the same statement.
+
+export async function deleteRegla(orgId: string, id: string, source?: Pool): Promise<boolean> {
+  return asBobApp(orgId, async (db) => (await db.query(
+    'DELETE FROM bob.anomaly_rules WHERE id = $1 AND org_id = $2', [id, orgId])).rowCount === 1, source, { write: true })
+}
+
+export async function createReglaContenido(orgId: string, r: NuevaReglaContenido, source?: Pool): Promise<string> {
+  return asBobApp(orgId, async (db) => (await db.query(`
+    INSERT INTO bob.text_rules (org_id, metric_id, name, condition, value)
+    VALUES ($1, $2, $3, $4, $5) RETURNING id`, [orgId, r.metric_id, r.name, r.condition, r.value])).rows[0].id as string,
+  source, { write: true })
+}
+
+export async function deleteReglaContenido(orgId: string, id: string, source?: Pool): Promise<boolean> {
+  return asBobApp(orgId, async (db) => (await db.query(
+    'DELETE FROM bob.text_rules WHERE id = $1 AND org_id = $2', [id, orgId])).rowCount === 1, source, { write: true })
+}
+
+const TABLA_PADRE: Record<PadreDeRespuesta, string> = {
+  threshold_id: 'bob.threshold_configs', anomaly_rule_id: 'bob.anomaly_rules', text_rule_id: 'bob.text_rules',
+}
+
+// null: the parent or one of the contacts is not this organization's.
+export async function createRespuesta(orgId: string, r: NuevaRespuesta, source?: Pool): Promise<string | null> {
+  return asBobApp(orgId, async (db) => {
+    const parent = (k: PadreDeRespuesta) => (r.parent === k ? r.parent_id : null)
+    const { rows } = await db.query(`
+      INSERT INTO bob.response_rules
+        (org_id, threshold_id, anomaly_rule_id, text_rule_id, type, name, channel_ids, subject, message, autobotz_id)
+      SELECT $1, $2::uuid, $3::uuid, $4::uuid, $5, $6, $7::uuid[], $8, $9, $10::uuid
+       WHERE EXISTS (SELECT 1 FROM ${TABLA_PADRE[r.parent]} p WHERE p.id = $11::uuid AND p.org_id = $1)
+         AND (SELECT count(*) FROM bob.notification_channels c WHERE c.id = ANY($7::uuid[]) AND c.org_id = $1) = cardinality($7::uuid[])
+      RETURNING id`,
+    [orgId, parent('threshold_id'), parent('anomaly_rule_id'), parent('text_rule_id'), r.type, r.name, r.channel_ids,
+      r.subject, r.message, r.autobotz_id, r.parent_id])
+    return (rows[0]?.id as string | undefined) ?? null
+  }, source, { write: true })
+}
+
+export async function deleteRespuesta(orgId: string, id: string, source?: Pool): Promise<boolean> {
+  return asBobApp(orgId, async (db) => (await db.query(
+    'DELETE FROM bob.response_rules WHERE id = $1 AND org_id = $2', [id, orgId])).rowCount === 1, source, { write: true })
+}
+
+// The company-wide threshold of one metric, with its responses (cascade).
+export async function deleteUmbral(orgId: string, metricId: string, source?: Pool): Promise<boolean> {
+  return asBobApp(orgId, async (db) => (await db.query(
+    "DELETE FROM bob.threshold_configs WHERE org_id = $1 AND metric_id = $2 AND scope_kind = 'company'", [orgId, metricId])).rowCount === 1,
+  source, { write: true })
 }
