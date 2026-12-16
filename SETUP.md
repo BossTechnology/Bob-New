@@ -160,6 +160,7 @@ Configuración (no secreta, sin `NEXT_PUBLIC_`, leída al arrancar, nunca al con
 | `BOB_GOTRUE_URL` | El GoTrue de la caja por dentro, en su raíz (`http://bzzz-supabase-auth:9999`, sin `/auth/v1`) |
 | `BOB_DB_HOST`, `BOB_DB_PORT` (5432), `BOB_DB_NAME` (`postgres`) | `supabase-db` por `bzzz-app` |
 | `BOB_PROXY_HOPS` (1) | Cuántos proxies delante de bob-web añaden a `X-Forwarded-For`. En la caja es Traefik solo: 1. Si se pone un balanceador delante, 2. El límite de intentos de inicio de sesión por dirección depende de que sea exacto |
+| `BOB_TIMEZONE` (UTC) | La zona horaria de la caja, un nombre IANA (`America/Bogota`). Las ventanas pico de los umbrales se guardan en ella; no hay selector en pantalla |
 | `BOB_SECRETS_FILE` | Solo para pruebas; por omisión `/run/secrets/bob/app.env` |
 
 **bob-web no publica puertos.** Solo Traefik le habla, por la red interna de la caja. Si el

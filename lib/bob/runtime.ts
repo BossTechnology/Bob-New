@@ -165,6 +165,18 @@ export function portalUrl(env: Env = process.env): string {
   return u.origin
 }
 
+// The box's time zone (Henry, BOB-50: one per box, in config/caja.env, no
+// selector on screen). Peak windows are written in it. Unset means UTC, what
+// the engine assumes. An IANA name; the base's trigger has the last word.
+export function boxTimezone(env: Env = process.env): string {
+  const raw = env.BOB_TIMEZONE
+  if (!raw) return 'UTC'
+  let ok = /^[A-Za-z][A-Za-z0-9_+\-]*(\/[A-Za-z0-9_+\-]+){0,2}$/.test(raw)
+  if (ok) { try { new Intl.DateTimeFormat('en', { timeZone: raw }) } catch { ok = false } }
+  if (!ok) throw new BobConfigError('BOB_TIMEZONE no es un nombre de zona horaria (America/Bogota)')
+  return raw
+}
+
 // Every problem at once, by name, never by value. Empty means it may start.
 // How many proxies in front of bob-web append to X-Forwarded-For. In a box it
 // is Traefik alone: 1. The client address is the entry the outermost trusted
@@ -188,6 +200,7 @@ export function boxEnvProblems(env: Env = process.env, read: Reader = defaultRea
     ['BOB_PORTAL_URL', () => portalUrl(env)],
     ['BOB_DB_HOST', () => dbTarget(env, read)],
     ['BOB_PROXY_HOPS', () => proxyHops(env)],
+    ['BOB_TIMEZONE', () => boxTimezone(env)],
   ]
   for (const [, check] of checks) {
     try { check() } catch (e) { problems.push((e as Error).message) }

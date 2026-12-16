@@ -21,9 +21,8 @@ export type UmbralDeMetrica = {
   lower: number | null
   peakMode: string
   windows: PeakWindow[]
-  // Where days and a zone can be stored (BOb-engine 3.5), and the zone they are read in.
+  // Where days and a zone can be stored (BOb-engine 3.5). The zone is the box's (BOB_TIMEZONE).
   zonas: boolean
-  zona: string | null
   cooldown: number | null
   escalation: number | null
   dwell: number | null
@@ -119,7 +118,6 @@ export function Umbral({ t, puedeEditar, children }: { t: UmbralDeMetrica; puede
               <div className={styles.botones}>
                 <button type="button" onClick={() => { const v = [...ventanas, nuevaVentana(t.zonas)]; setVentanas(v); void guardar({ ventanas: v }) }}>+ Ventana</button>
               </div>
-              <p className={styles.nota}>{t.zonas ? `Horas de ${t.zona ?? 'UTC'}.` : 'Horas en UTC.'}</p>
             </>
           )}
           {error && <p className={styles.error} role="alert">{error}</p>}

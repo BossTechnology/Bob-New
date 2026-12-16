@@ -10,8 +10,8 @@ repo contra una caja de cliente sin su visto bueno en cada corrida.
   compose.yml              copia de deploy/caja/compose.yml
   .env                     BOB_HOST y las imágenes (las escribe deploy.sh; no lleva secretos)
   config/caja.env          BOB_ORG_ID, BOB_GOTRUE_URL, BOB_DB_HOST, BOB_PORTAL_URL (el origen https del portal
-                           de BzzzBX: BOb no tiene login propio) y, si no son los de siempre, BOB_DB_PORT y
-                           BOB_DB_NAME (configuración, no secretos)
+                           de BzzzBX: BOb no tiene login propio), BOB_TIMEZONE (la zona horaria de la caja) y,
+                           si no son los de siempre, BOB_DB_PORT y BOB_DB_NAME (configuración, no secretos)
   secrets/app.env          bob_app            600, del usuario 65534
   secrets/feeder.env       bob_feeder         600, del usuario 65534 (cuando haya feeder)
   secrets/vecinos.{crt,key} y vecinos-ca.crt  mTLS hacia bzzz-vecinos (cuando haya feeder)
@@ -217,7 +217,7 @@ temporizador del host porque sería «un lector más de `bob/app.env`». Este no
   `config/caja.env`. Por eso esos tres tienen que ser legibles para `bzzzops`;
 - `deploy.sh` y `rollback.sh` no empiezan si `config/caja.env` lleva algo que no sea configuración. Solo aceptan
   `BOB_ORG_ID`, `BOB_GOTRUE_URL`, `BOB_DB_HOST` y `BOB_PORTAL_URL`, y si hacen falta `BOB_DB_PORT`, `BOB_DB_NAME`,
-  `BOB_PROXY_HOPS` y `BOB_VECINOS_TENANT`. Tampoco aceptan una URL con contraseña, un token en un parámetro ni nada con
+  `BOB_PROXY_HOPS`, `BOB_VECINOS_TENANT` y `BOB_TIMEZONE`. Tampoco aceptan una URL con contraseña, un token en un parámetro ni nada con
   forma de JWT.
 
 `deploy.sh --feeder` y `rollback.sh --feeder` no empiezan sin `flock`, `timeout`, `crontab`, `runuser`, la casa de
@@ -324,6 +324,19 @@ cambian con el interruptor.
 `response_time` o `interaction_duration` se compara como promedio en segundos; antes se comparaba la cantidad de
 muestras. Los que ya estén guardados no se convierten: al instalar ese motor, revisarlos con la consulta de
 `docs/umbral-duracion.md` §4 del motor. En pantalla se escriben en minutos. Con un motor anterior la web no cambia.
+
+**Zona horaria de la caja.** Una por caja (BOB-50): `BOB_TIMEZONE` en `config/caja.env`, un nombre IANA
+(`BOB_TIMEZONE=America/Bogota`). Sin la línea es UTC. No hay selector en pantalla: cada vez que se guarda un umbral
+desde el tablero, sus ventanas pico se guardan en esta zona (`threshold_configs.peak_timezone`, que lee el motor).
+`bob-web` no arranca con un nombre que no sea una zona. Los umbrales ya guardados conservan su zona hasta que se
+vuelvan a guardar; para dejarlos todos en la de la caja de una vez, al poner o cambiar la línea:
+
+```bash
+sudo docker exec bzzz-supabase-db psql -X -U postgres -d postgres -c "update bob.threshold_configs set peak_timezone = '<zona>' where org_id = '<BOB_ORG_ID>' and peak_timezone <> '<zona>' returning metric_id, peak_timezone"
+```
+
+Las ventanas se siguen leyendo con la hora que tenían escrita, ahora en la zona nueva: revisar que digan lo que se
+quiere (en la caja de Febor, hasta ahora se leían en UTC).
 
 ## Volver atrás
 

@@ -571,7 +571,7 @@ poner_feeder_con_cerrojo() {
 
 # config/caja.env lo pasa compose por env_file a bob-web y al feeder, y lo lee el cliente de compose que corre bzzzops
 # desde cron. Solo configuración: las claves que documenta el runbook y ningún valor con forma de secreto.
-CAJA_ENV_CLAVES=" BOB_ORG_ID BOB_GOTRUE_URL BOB_DB_HOST BOB_PORTAL_URL BOB_DB_PORT BOB_DB_NAME BOB_PROXY_HOPS BOB_VECINOS_TENANT "
+CAJA_ENV_CLAVES=" BOB_ORG_ID BOB_GOTRUE_URL BOB_DB_HOST BOB_PORTAL_URL BOB_DB_PORT BOB_DB_NAME BOB_PROXY_HOPS BOB_VECINOS_TENANT BOB_TIMEZONE "
 comprobar_caja_env() {
   local f=$BOB_RAIZ/config/caja.env l k v n=0
   [ -f "$f" ] || no_empieza "no está $f"

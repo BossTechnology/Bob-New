@@ -15,7 +15,7 @@ registerPageHooks()
 const base = {
   metricId: 'resolved', duracion: false, upper: 1000, lower: null, peakMode: 'manual',
   windows: [{ start: '09:00', end: '11:00', days: [1, 2, 3, 4, 5] }, { start: '14:00', end: '16:00' }],
-  zonas: true, zona: 'UTC', cooldown: null, escalation: null, dwell: null,
+  zonas: true, cooldown: null, escalation: null, dwell: null,
 }
 
 async function pinta(props: object, hijos?: unknown) {
@@ -34,13 +34,14 @@ test('three day sets per window, no day boxes and no zone selector', async () =>
   assert.match(html, /Fines de semana/)
   assert.doesNotMatch(html, /Zona horaria/)
   assert.doesNotMatch(html, /type="checkbox"[^>]*aria-label="Lun/)
-  assert.match(html, /Horas de UTC/)
+  // The zone is the box's (BOB_TIMEZONE): no note, as in the demo.
+  assert.doesNotMatch(html, /Horas (de|en) /)
 })
 
 test('a base without days offers no day set', async () => {
   const html = await pinta({ t: { ...base, zonas: false } })
   assert.doesNotMatch(html, /aria-label="Días"/)
-  assert.match(html, /Horas en UTC/)
+  assert.doesNotMatch(html, /Horas (de|en) /)
 })
 
 test('a viewer sees the threshold and cannot change it', async () => {

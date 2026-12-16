@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  BobConfigError, assertBoxEnv, boxEnvProblems, proxyHops, dbTarget, gotrueUrl, parseEnvFile, readSecrets,
+  BobConfigError, assertBoxEnv, boxEnvProblems, boxTimezone, proxyHops, dbTarget, gotrueUrl, parseEnvFile, readSecrets,
 } from './runtime.ts'
 
 const ORG = 'aaaaaaaa-0000-4000-8000-000000000001'
@@ -114,6 +114,15 @@ test('the number of trusted proxies is configuration, checked at start-up', () =
   assert.equal(proxyHops({ BOB_PROXY_HOPS: '2' }), 2)
   for (const bad of ['0', '-1', 'x', '1.5', '9']) assert.throws(() => proxyHops({ BOB_PROXY_HOPS: bad }), /BOB_PROXY_HOPS/)
   assert.match(boxEnvProblems(box({ BOB_PROXY_HOPS: 'x' }), mounted).join(), /BOB_PROXY_HOPS/)
+})
+
+test('the box time zone is configuration: UTC when unset, an IANA name when set (BOB-50)', () => {
+  assert.equal(boxTimezone({}), 'UTC')
+  assert.equal(boxTimezone({ BOB_TIMEZONE: 'America/Bogota' }), 'America/Bogota')
+  assert.equal(boxTimezone({ BOB_TIMEZONE: 'UTC' }), 'UTC')
+  for (const bad of ['Marte/Olimpo', '-05:00', 'America/Bogota; x', '../etc']) assert.throws(() => boxTimezone({ BOB_TIMEZONE: bad }), /BOB_TIMEZONE/)
+  assert.match(boxEnvProblems(box({ BOB_TIMEZONE: 'Marte/Olimpo' }), mounted).join(), /BOB_TIMEZONE/)
+  assert.ok(!boxEnvProblems(box({ BOB_TIMEZONE: 'America/Bogota' }), mounted).join().includes('BOB_TIMEZONE'))
 })
 
 // Review of #56 (defense in depth): what the first pattern let through.
