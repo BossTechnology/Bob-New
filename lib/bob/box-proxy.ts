@@ -18,7 +18,7 @@
 import { NextResponse, type NextRequest } from 'next/server.js'
 import { boxAccess } from './surface.ts'
 import { refuseWrite } from './request-guard.ts'
-import { boxOrgId, gotrueUrl, portalUrl } from './runtime.ts'
+import { boxOrgId, gotrueUrl, homePath, portalUrl } from './runtime.ts'
 import { PORTAL_COOKIE, portalLoginUrl, portalMark } from './portal.ts'
 import { resolveSession, type CookieJar, type CookieOptions, type SessionState } from './session.ts'
 import { logSecurity } from './security-log.ts'
@@ -58,11 +58,11 @@ const DEFAULT_DEPS: BoxProxyDeps = {
   throttleLogged: THROTTLE_LOGGED,
 }
 
-// The routes that read or write bob for the account need a role; signing in
-// and out, refreshing and /auth/me do not.
+// The routes that read or write bob for the account need a role (`/`, the
+// dashboard, among them); signing in and out, refreshing and /auth/me do not.
 const NEEDS_ROLE = ['/bob/', '/api/bob/', '/api/config/']
 export const needsRole = (path: string) =>
-  NEEDS_ROLE.some((p) => path === p.slice(0, -1) || path.startsWith(p))
+  path === '/' || NEEDS_ROLE.some((p) => path === p.slice(0, -1) || path.startsWith(p))
 
 const plain = (status: number, body: string) =>
   new NextResponse(body, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } })
@@ -133,7 +133,7 @@ async function decide(request: NextRequest, deps: BoxProxyDeps): Promise<NextRes
     logSecurity('access.write_refused', { status: refused.status, method: request.method, path })
     return NextResponse.json({ ok: false, error: refused.error }, { status: refused.status })
   }
-  if (path === '/login') return toPortal(request, deps, '/bob/performance')
+  if (path === '/login') return toPortal(request, deps, homePath())
   if (access === 'public') return NextResponse.next({ request })
 
   let base: string

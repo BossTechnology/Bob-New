@@ -23,6 +23,13 @@ const defaultRead: Reader = (p) => readFileSync(p, 'utf8')
 
 export const isBox = (env: Env = process.env) => env.BOB_CAJA === '1'
 
+// The new dashboard at `/` (BOB-50). A box switch, off unless the box says
+// BOB_TABLERO=1: off, `/` keeps sending to the current page.
+export const tableroOn = (env: Env = process.env) => isBox(env) && env.BOB_TABLERO === '1'
+
+// Where a person lands after signing in.
+export const homePath = (env: Env = process.env) => (tableroOn(env) ? '/' : '/bob/performance')
+
 export const SECRETS_FILE = '/run/secrets/bob/app.env'
 
 // What a box must never hand to BOb in its environment (P5 §3.4, insumos §5.1).

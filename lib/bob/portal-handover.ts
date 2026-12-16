@@ -5,10 +5,11 @@ const HOME = '/bob/performance'
 
 // One of BOb's own paths, or the screens. Never another origin, never the
 // handover itself or /login (each would go straight back to the portal).
-export function safeNext(ir: unknown): string {
-  if (typeof ir !== 'string' || !/^\/(?![/\\])[\x21-\x7e]*$/.test(ir) || /%0[ad]/i.test(ir)) return HOME
+// `home` is where the box lands by default (runtime.ts, homePath).
+export function safeNext(ir: unknown, home: string = HOME): string {
+  if (typeof ir !== 'string' || !/^\/(?![/\\])[\x21-\x7e]*$/.test(ir) || /%0[ad]/i.test(ir)) return home
   const path = ir.split(/[?#]/)[0].replace(/\/+$/, '')
-  if (path === '/entrar' || path === '/login') return HOME
+  if (path === '/entrar' || path === '/login') return home
   return ir
 }
 
@@ -18,6 +19,7 @@ export type HandoverDeps = {
   post: (url: string, init?: RequestInit) => Promise<Response>
   replace: (url: string) => void
   show: (message: string) => void
+  home?: string
 }
 
 export const HANDOVER_TEXT = {
@@ -44,6 +46,6 @@ export async function handover(d: HandoverDeps): Promise<void> {
   } catch {
     return d.show(HANDOVER_TEXT.unavailable)
   }
-  if (status === 200) return d.replace(safeNext(p.get('ir')))
+  if (status === 200) return d.replace(safeNext(p.get('ir'), d.home))
   d.show(status === 503 ? HANDOVER_TEXT.unavailable : HANDOVER_TEXT.refused)
 }
