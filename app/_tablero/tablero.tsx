@@ -4,11 +4,12 @@
 import { boxOrgId } from '@/lib/bob/runtime.ts'
 import { audienceFor } from '@/lib/bob/screen-copy.ts'
 import { requireScreen } from '@/lib/bob/screen-gate.ts'
-import { bobeeConfigured, interactionsView, type TableroRead } from '@/lib/bob/tablero.ts'
+import { bobeeConfigured, interactionsView, rendimientoView, type TableroRead } from '@/lib/bob/tablero.ts'
 import { readTablero } from '@/lib/bob/tablero-db.ts'
 import { Barra } from './barra'
 import { Interacciones } from './interacciones'
 import { Refresco } from './refresco'
+import { Rendimiento } from './rendimiento'
 import { SinDato } from './sin-dato'
 import styles from './tablero.module.css'
 
@@ -52,7 +53,7 @@ export async function Tablero(props: { search: TableroSearch }) {
         </div>
         <div className={styles.derecha}>
           <h2 className={styles.seccion}>Rendimiento</h2>
-          <div className={styles.rendimiento}><div className={styles.panel}><h3 className={styles.titulo}>Stats</h3><SinDato /></div></div>
+          <Rendimiento rows={rendimientoView(read, audience)} />
         </div>
         <div className={styles.abajoIzquierda}>
           <div className={styles.listas}>

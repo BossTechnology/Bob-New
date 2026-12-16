@@ -3,8 +3,9 @@
 // piece of the page is of the same moment.
 import type { Pool } from 'pg'
 import { asBobApp } from './db.ts'
-import { readCellStates } from './cell-state.ts'
-import { readInteractionDurations, readScope, type Query } from './projection-reader.ts'
+import { readAvailable } from './available-db.ts'
+import { readCellStates, readRowTotals } from './cell-state.ts'
+import { readInteractionDurations, readMetricCounts, readResponseTimes, readScope, type Query } from './projection-reader.ts'
 import type { TableroRead } from './tablero.ts'
 
 export async function readTablero(orgId: string, q: Query, source?: Pool): Promise<TableroRead> {
@@ -18,9 +19,13 @@ export async function readTablero(orgId: string, q: Query, source?: Pool): Promi
       from: new Date(2 * w.from.getTime() - w.to.getTime()), to: w.from, channelIds: w.channelIds,
     })
     const cells = await readCellStates(db, orgId, w)
+    const counts = await readMetricCounts(db, w)
+    const responseTimes = await readResponseTimes(db, w)
+    const totals = await readRowTotals(db, orgId, w)
+    const available = await readAvailable(db, orgId, w.channelIds)
     return {
       channels: scope.channels, selected: scope.selected, window: w, watermark: scope.watermark,
-      durations, previous, cells,
+      durations, previous, cells, counts, responseTimes, totals, available,
     }
   }, source)
 }
