@@ -1,9 +1,10 @@
 // BOB-50: what the dashboard derives from what was read. Invented data.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { channelIcon, durationParts, interactionsView, rendimientoView, shares, type TableroRead } from './tablero.ts'
+import { channelIcon, durationParts, interactionsView, rendimientoView, sentimientoView, shares, type TableroRead } from './tablero.ts'
 import { existsSync } from 'node:fs'
 import type { Channel } from './matrix.ts'
+import type { RollupRow, SourceName } from './sentiment.ts'
 
 const channel = (id: string, type = 'chat'): Channel =>
   ({ id, name: `Canal ${id}`, type, lag_seconds: null, idle_bound_seconds: null, capabilities: ['resolution'] })
@@ -14,7 +15,7 @@ const read = (over: Partial<TableroRead> = {}): TableroRead => ({
   window: { from: new Date('2026-01-15T10:00:00Z'), to: new Date('2026-01-15T11:00:00Z'), channelIds: ['a', 'b', 'c'] },
   watermark: new Date('2026-01-15T10:55:00Z'),
   durations: [d('a', 3, 1_800_000), d('b', 0, 0)], previous: [d('a', 2, 600_000)], cells: null,
-  counts: [], responseTimes: [], totals: null, available: null, ...over,
+  counts: [], responseTimes: [], totals: null, available: null, sentiment: null, ...over,
 })
 
 test('each channel reads its own closed conversations: a figure, a written zero, or no row', () => {
@@ -99,4 +100,39 @@ test('response time reads per actor with no total, and quality says there is no 
 
 test('every row icon exists', () => {
   for (const r of rendimientoView(read(), 'viewer')) if (r.icon) assert.ok(existsSync(`public${r.icon}`), r.id)
+})
+
+const five = (v: number[] | null) => Object.fromEntries(['s0', 's1', 's2', 's3', 's4'].map((k, i) => [k, v ? v[i] : null])) as RollupRow['counts']
+const source = (name: SourceName, over: Partial<RollupRow>): RollupRow => ({
+  source: name, state: 'observed', reasons: [], provisional: false, counts: five(null), labelled: null, shares: five(null), blend_partial: null, ...over,
+})
+
+test('each sentiment source draws its own stems; the percentage under a state is the blend', () => {
+  const v = sentimientoView(read({ sentiment: [
+    source('orga', { counts: five([1, 1, 4, 3, 1]), labelled: 10 }),
+    source('meca', { counts: five([0, 0, 2, 0, 0]), labelled: 2 }),
+    source('blended', { shares: five([0.05, 0.05, 0.7, 0.15, 0.05]) }),
+  ] }), 'viewer')
+  assert.equal(v.kind, 'estados')
+  if (v.kind !== 'estados') return
+  assert.equal(v.estados[2].orga?.share, 0.4)
+  assert.equal(v.estados[2].meca?.share, 1)
+  assert.equal(v.estados[2].mezcla.text, '70 %')
+  assert.match(v.estados[2].orga?.title ?? '', /ORGA: 40 % · 4 lecturas/)
+  assert.deepEqual(v.notas, [])
+})
+
+test('without a blend the percentage is «—», and a source without readings says so', () => {
+  const v = sentimientoView(read({ sentiment: [
+    source('orga', { counts: five([0, 0, 1, 0, 0]), labelled: 1 }),
+    source('meca', { labelled: 0 }),
+  ] }), 'viewer')
+  if (v.kind !== 'estados') return assert.fail('expected states')
+  assert.equal(v.estados[2].mezcla.text, '—')
+  assert.equal(v.estados[2].meca, null)
+  assert.deepEqual(v.notas.map((n) => n.text), ['MECA: Sin lecturas'])
+})
+
+test('no Slice 4, or a failed read, is «sin dato» and never zeros', () => {
+  for (const sentiment of [null, 'unreadable' as const]) assert.equal(sentimientoView(read({ sentiment }), 'viewer').kind, 'sin_dato')
 })

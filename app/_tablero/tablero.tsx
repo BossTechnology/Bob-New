@@ -4,12 +4,13 @@
 import { boxOrgId } from '@/lib/bob/runtime.ts'
 import { audienceFor } from '@/lib/bob/screen-copy.ts'
 import { requireScreen } from '@/lib/bob/screen-gate.ts'
-import { bobeeConfigured, interactionsView, rendimientoView, type TableroRead } from '@/lib/bob/tablero.ts'
+import { bobeeConfigured, interactionsView, rendimientoView, sentimientoView, type TableroRead } from '@/lib/bob/tablero.ts'
 import { readTablero } from '@/lib/bob/tablero-db.ts'
 import { Barra } from './barra'
 import { Interacciones } from './interacciones'
 import { Refresco } from './refresco'
 import { Rendimiento } from './rendimiento'
+import { Sentimiento } from './sentimiento'
 import { SinDato } from './sin-dato'
 import styles from './tablero.module.css'
 
@@ -47,8 +48,11 @@ export async function Tablero(props: { search: TableroSearch }) {
         <div className={styles.izquierda}>
           <Interacciones view={interactionsView(read, audience)} />
           <section className={styles.crece}>
-            <div className={styles.calidadTop}><h2 className={styles.seccion}>Calidad y experiencia</h2></div>
-            <div className={styles.sentimiento}><h3 className={styles.titulo}>Ánimo &amp; Sentimiento</h3><SinDato /></div>
+            <div className={styles.calidadTop}>
+              <h2 className={styles.seccion}>Calidad y experiencia</h2>
+              <span className={styles.nps} title="BOb todavía no recibe encuestas NPS.">NPS: sin dato</span>
+            </div>
+            <Sentimiento view={sentimientoView(read, audience)} />
           </section>
         </div>
         <div className={styles.derecha}>
