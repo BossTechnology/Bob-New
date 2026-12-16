@@ -229,7 +229,7 @@
 .formulario label{display:flex;flex-direction:column;gap:3px;font-weight:700}
 .formulario input,.formulario select,.formulario textarea{font:inherit;font-weight:400;border:1px solid var(--gray-border);border-radius:6px;padding:6px 8px;background:var(--white);color:var(--black)}
 .botones{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}
-.root .botones button{border:1px solid var(--gray-border);background:var(--white);border-radius:6px;padding:4px 12px;font-size:11px;font-weight:700;cursor:pointer}
+.root .botones button{border:1px solid var(--gray-border);background:var(--white);border-radius:6px;padding:4px 12px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap}
 .root .botones button[type=submit]{background:var(--black);border-color:var(--black);color:var(--white)}
 .root .botones button:disabled{opacity:.45;cursor:default}
 .root .error{color:var(--red);font-size:12px;font-weight:600}
@@ -251,6 +251,8 @@
 /* Responses and content rules */
 .cabezaRespuestas{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .cabezaRespuestas .nota{margin:0}
+/* «+ Respuesta» and «+ Regla» keep their one line, even at 390 px: the note wraps instead. */
+.cabezaRespuestas .botones{flex-shrink:0;margin-top:0}
 .filaRespuesta{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .asunto{color:var(--gray-dark);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chips{display:flex;gap:4px;flex-wrap:wrap}
@@ -259,9 +261,12 @@
 .sello{border:1px dashed var(--gray-border);border-radius:3px;padding:0 4px;font-size:8px;letter-spacing:.5px;color:var(--gray-mid)}
 .campo{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:700;margin-top:8px}
 .campo input,.campo select,.campo textarea{font:inherit;font-weight:400;border:1px solid var(--gray-border);border-radius:6px;padding:6px 8px;background:var(--white);color:var(--black)}
-.confirma{flex-basis:100%;order:-1;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:#FBEDED;border:1px solid #E6B8B8;border-radius:8px;padding:8px 12px;font-size:12px;margin-bottom:6px}
-.confirma p{margin:0}
-.root .botones button.peligro{background:var(--red);border-color:var(--red);color:var(--white)}
+.confirma{flex-basis:100%;order:-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#F5ECEC;border:1px solid rgba(224,82,82,.45);border-radius:8px;padding:9px 11px;font-size:10.5px;color:var(--gray-dark);margin-bottom:6px}
+.confirma>span{flex:1;min-width:0;line-height:1.45}
+.confirma .error{flex-basis:100%}
+.root .confirma button{flex-shrink:0;font-size:10.5px;font-weight:600;padding:5px 14px;border-radius:6px;cursor:pointer;white-space:nowrap;border:1px solid var(--gray-border);background:var(--white);color:var(--gray-mid)}
+.root .confirma button.peligro{border-color:var(--red);background:var(--red);color:var(--white)}
+.root .confirma button:disabled{opacity:.45;cursor:default}
 .root .botones button.negro{background:var(--black);border-color:var(--black);color:var(--white)}
 .respuesta .equis,.filaRegla .equis{margin-left:auto}
 .reglaTarjeta{border:1px solid var(--gray-border);border-radius:10px;padding:12px;margin-top:10px;display:flex;flex-direction:column;gap:8px}
@@ -270,3 +275,8 @@
 .filaRegla input{flex:1}
 .bloqueRespuestas{margin-top:4px}
 .etiquetaRegla{font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--gray-light);margin:8px 0 4px}
+
+/* A new response: its row (icon, kind, subject, ×) over the form */
+.cuerpoNueva{border-top:1px solid var(--gray-border);margin-top:8px;padding-top:4px}
+/* The demo's notice at the foot of the screen, «Respuesta guardada» */
+.avisoGuardado{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#111;color:#fff;padding:9px 18px;border-radius:8px;font-size:12px;font-weight:500;z-index:9999;pointer-events:none;white-space:nowrap}

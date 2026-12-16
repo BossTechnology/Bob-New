@@ -104,6 +104,13 @@ test('the new response form: Enviar a with the company contacts, Asunto, Plantil
   assert.match(accion, /AutoBotz/); assert.match(accion, /Bot Demo/); assert.doesNotMatch(accion, /Enviar a:/)
 })
 
+test('a new response opens with its row, as in the demo: icon, kind and a × that discards it', async () => {
+  const html = await pintaDe('app/_tablero/respuestas.tsx', 'Nueva', { tipo: 'alert', padre: 'threshold_id', padreId: U, contactos, bots: [], cerrar() {} })
+  assert.match(html, /⚠<\/span> <b>alerta<\/b>/)
+  assert.match(html, /aria-label="Descartar alerta"[^>]*>×</)
+  assert.ok(html.indexOf('Descartar alerta') < html.indexOf('Enviar a:'), 'the row comes before the form')
+})
+
 test('Content rules: «+ Regla», a card with name, kind and number, its responses and its ×', async () => {
   const html = await pintaDe('app/_tablero/contenido.tsx', 'ReglasDeContenido', {
     tema: 'temas', puedeEditar: true, contactos, bots: [], respuestas: [fila({ id: C2, threshold_id: null, text_rule_id: U })],

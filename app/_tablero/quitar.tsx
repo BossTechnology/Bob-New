@@ -1,6 +1,7 @@
 'use client'
 // The demo's ×, with its confirmation inside the row (no browser window):
-// «¿Quitar X? … No se puede deshacer.» and Quitar / Cancelar.
+// one strip with «¿Quitar X? … No se puede deshacer.» on the left and Quitar /
+// Cancelar on the right.
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { escribir } from './escribir'
@@ -15,22 +16,20 @@ export function Quitar({ url, que, usos, children }: { url: string; que: string;
     <>
       {pregunta && (
         <div className={styles.confirma} role="alertdialog" aria-label={`Quitar ${que}`}>
-          <p>
+          <span>
             ¿Quitar <b>{que}</b>?{usos !== undefined && usos > 0 ? ` La usan ${usos} ${usos === 1 ? 'respuesta' : 'respuestas'}.` : ''} No se puede deshacer.
-          </p>
-          <div className={styles.botones}>
-            <button
-              type="button" className={styles.peligro} disabled={ocupado}
-              onClick={async () => {
-                setOcupado(true)
-                const fallo = await escribir(url, 'DELETE')
-                setOcupado(false)
-                setError(fallo)
-                if (!fallo) router.refresh()
-              }}
-            >Quitar</button>
-            <button type="button" onClick={() => { setPregunta(false); setError(null) }}>Cancelar</button>
-          </div>
+          </span>
+          <button
+            type="button" className={styles.peligro} disabled={ocupado}
+            onClick={async () => {
+              setOcupado(true)
+              const fallo = await escribir(url, 'DELETE')
+              setOcupado(false)
+              setError(fallo)
+              if (!fallo) router.refresh()
+            }}
+          >Quitar</button>
+          <button type="button" onClick={() => { setPregunta(false); setError(null) }}>Cancelar</button>
           {error && <p className={styles.error} role="alert">{error}</p>}
         </div>
       )}
