@@ -52,9 +52,8 @@ export function Barra({ bobee, hasta = null, contadores, marco, consulta = '' }:
       </button>
       {marco}
       {BOTONES.map(([icono, nombre]) => {
-        // BOb has no alarms to count.
-        const c = icono === 'alarmas' || !contadores ? null : contadores[icono]
-        const texto = icono === 'alarmas' || !contadores ? nombre : enPalabras(nombre, c)
+        const c = contadores ? contadores[icono] : null
+        const texto = contadores ? enPalabras(nombre, c) : nombre
         return (
           <Link key={icono} href={conCentro(consulta, icono)} scroll={false} className={styles.centro} title={texto} aria-label={texto}>
             <Icono src={`/tablero/${icono}.png`} size={18} />

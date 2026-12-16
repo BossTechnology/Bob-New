@@ -155,6 +155,8 @@ export function tarjetaAnomalia(d: DetectionRow, nombreCanal: (id: string) => st
   }
 }
 
+export const FILTROS_ALARMA = [['todas', 'Configuradas'], ['disparadas', 'Disparadas'], ['respuestas', 'Responses']] as const
+
 export const FILTROS_ACCION = [['todas', 'En cola'], ['configuradas', 'Configuradas'], ['historial', 'Historial']] as const
 
 // Waiting to be transmitted: what the header counts.

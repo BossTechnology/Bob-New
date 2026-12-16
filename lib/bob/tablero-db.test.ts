@@ -5,6 +5,7 @@ import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import pg from 'pg'
 import { interactionsView } from './tablero.ts'
+import { readCola } from './tablero-cola.ts'
 import { readContadores } from './tablero-contadores.ts'
 import { readDetalleMetrica, readQuien, readTablero } from './tablero-db.ts'
 
@@ -30,7 +31,7 @@ test('the dashboard reads its own organization and nothing of another', { skip }
 
 test('the header counts read as bob_app; each is a figure or absent', { skip }, async () => {
   const c = await readContadores(TENANT_A, pool!)
-  for (const x of [c.anomalias, c.alertas, c.acciones]) assert.ok(x === null || (Number.isInteger(x.n) && x.n >= 0))
+  for (const x of [c.anomalias, c.alertas, c.alarmas, c.acciones]) assert.ok(x === null || (Number.isInteger(x.n) && x.n >= 0))
   assert.ok(c.alertas, 'alerts are readable')
 })
 
@@ -49,4 +50,11 @@ test('who is behind a count reads its own organization and nothing of another', 
   const mine = new Set(own.read.actors.map((x) => x.id))
   assert.ok(mine.size > 0)
   assert.equal(foreign.read.actors.filter((x) => mine.has(x.id)).length, 0)
+})
+
+test('the queue of each kind reads as bob_app', { skip }, async () => {
+  for (const tipo of ['alert', 'alarm', 'action'] as const) {
+    const r = await readCola(TENANT_A, tipo, pool!)
+    assert.ok(Array.isArray(r.items) && !r.truncated, tipo)
+  }
 })

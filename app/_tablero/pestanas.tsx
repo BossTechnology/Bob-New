@@ -6,7 +6,7 @@ import type { TableroRead } from '@/lib/bob/tablero.ts'
 import { actividad, type DetalleMetrica, type Panel } from '@/lib/bob/tablero-panel.ts'
 import { readDetalleMetrica, readQuien } from '@/lib/bob/tablero-db.ts'
 import { quienDe } from '@/lib/bob/tablero-quien.ts'
-import { accionesDePanel, alertasDePanel, anomaliasDePanel } from './centros'
+import { alertasDePanel, anomaliasDePanel, respuestasDePanel } from './centros'
 import { Bloques } from './panel'
 import { Quien } from './quien'
 import styles from './tablero.module.css'
@@ -43,13 +43,13 @@ export async function contenidoDe(
     return <Bloques bloques={actividad(panel, read, a, detalle, horaEn(tz))} />
   }
   if (panel.pestana === 'alertas') return alertasDePanel(orgId, read, panel.metrica, panel.canal)
-  if (panel.pestana === 'alarmas') return <Nota>Todavía no hay alarmas en BOb.</Nota>
+  if (panel.pestana === 'alarmas') return respuestasDePanel(orgId, 'alarm', panel.metrica)
   if (panel.pestana === 'bobee') {
     return bobee
       ? <Nota><Link href="/bob/bobee">Abrir BObee</Link></Nota>
       : <Nota>BObee está apagado en esta caja.</Nota>
   }
   if (panel.pestana === 'anomalias') return anomaliasDePanel(orgId, read, panel.canal, periodo, a)
-  if (panel.pestana === 'acciones') return accionesDePanel(orgId, panel.metrica)
+  if (panel.pestana === 'acciones') return respuestasDePanel(orgId, 'action', panel.metrica)
   return <Nota>Todavía no está en este panel. <Link href="/bob/thresholds">Abrir Umbrales</Link>.</Nota>
 }

@@ -6,9 +6,10 @@ import { readAlerts } from '@/lib/bob/alerts-db.ts'
 import { readAnomaliesScreen } from '@/lib/bob/anomalies-db.ts'
 import type { Query } from '@/lib/bob/projection-reader.ts'
 import type { Audience } from '@/lib/bob/screen-copy.ts'
+import { readCola } from '@/lib/bob/tablero-cola.ts'
 import { readThresholds } from '@/lib/bob/thresholds-db.ts'
 import {
-  alertasDelTablero, conCentro, enCola, filtrarAlertas, FILTROS_ACCION, FILTROS_ALERTA, FILTROS_ANOMALIA, patrones,
+  alertasDelTablero, conCentro, enCola, filtrarAlertas, FILTROS_ACCION, FILTROS_ALARMA, FILTROS_ALERTA, FILTROS_ANOMALIA, patrones,
   tarjetaAccion, tarjetaAlerta, tarjetaAnomalia, tarjetaConfigurada, type Centro, type Configurada,
 } from '@/lib/bob/tablero-centros.ts'
 import type { TableroRead } from '@/lib/bob/tablero.ts'
@@ -105,13 +106,30 @@ async function anomalias(orgId: string, read: TableroRead, consulta: string, fil
   )
 }
 
+// Alarm: a broadcast to the whole company (RS-10: Company contacts only).
+async function alarmas(orgId: string, consulta: string, filtro: string) {
+  const pildoras = <Pildoras consulta={consulta} centro="alarmas" filtro={filtro} pildoras={FILTROS_ALARMA} />
+  if (filtro === 'respuestas') return <>{pildoras}<Nota>BOb todavía no transmite: ninguna alarma ha tenido respuesta.</Nota></>
+  if (filtro === 'disparadas') {
+    const r = await readCola(orgId, 'alarm')
+    return (
+      <>
+        {pildoras}
+        <Nota>Ninguna difusión está confirmada: BOb todavía no transmite.</Nota>
+        <Tarjetas tarjetas={r.items.map(tarjetaAccion)} vacio="Ninguna alarma se ha disparado." />
+      </>
+    )
+  }
+  return <>{pildoras}<Tarjetas tarjetas={(await configuradas(orgId, 'alarm')).map(tarjetaConfigurada)} vacio="No hay alarmas configuradas." /></>
+}
+
 async function acciones(orgId: string, consulta: string, filtro: string) {
   const pildoras = <Pildoras consulta={consulta} centro="acciones" filtro={filtro} pildoras={FILTROS_ACCION} />
   if (filtro === 'configuradas') {
     return <>{pildoras}<Tarjetas tarjetas={(await configuradas(orgId, 'action')).map(tarjetaConfigurada)} vacio="No hay acciones configuradas." /></>
   }
-  const r = await readActions(orgId, { limit: MAX })
-  const lista = filtro === 'historial' ? r.actions.filter((x) => !enCola(x)) : r.actions.filter(enCola)
+  const r = await readCola(orgId, 'action')
+  const lista = filtro === 'historial' ? r.items.filter((x) => !enCola(x)) : r.items.filter(enCola)
   return (
     <>
       {pildoras}
@@ -127,12 +145,12 @@ export async function contenidoDeCentro(
   try {
     if (centro === 'alertas') return await alertas(orgId, read, consulta, filtro)
     if (centro === 'anomalias') return await anomalias(orgId, read, consulta, filtro, periodo, a)
-    if (centro === 'acciones') return await acciones(orgId, consulta, filtro)
+    if (centro === 'alarmas') return await alarmas(orgId, consulta, filtro)
+    return await acciones(orgId, consulta, filtro)
   } catch (e) {
     console.error(`tablero: ${centro} centre failed`, e)
     return <Nota>No se pudo leer este centro en este momento.</Nota>
   }
-  return <Nota>Todavía no hay alarmas en BOb.</Nota>
 }
 
 // A panel's Anomalías tab: a detection belongs to a channel, never to a metric.
@@ -149,21 +167,22 @@ export async function anomaliasDePanel(orgId: string, read: TableroRead, canal: 
   }
 }
 
-// A panel's Acciones tab: what is configured for the metric and what was queued.
-export async function accionesDePanel(orgId: string, metrica: string | null) {
-  if (!metrica) return <Nota>Esta pieza no tiene acciones propias.</Nota>
+// A panel's Alarmas and Acciones tabs: what is configured for the metric and what was queued.
+export async function respuestasDePanel(orgId: string, tipo: 'alarm' | 'action', metrica: string | null) {
+  const [cosas, ninguna] = tipo === 'alarm' ? ['alarmas', 'Ninguna.'] : ['acciones', 'Ninguna.']
+  if (!metrica) return <Nota>Esta pieza no tiene {cosas} propias.</Nota>
   try {
-    const reglas = (await configuradas(orgId, 'action')).filter((r) => r.metrica === metrica)
-    const r = await readActions(orgId, { limit: MAX })
+    const reglas = (await configuradas(orgId, tipo)).filter((r) => r.metrica === metrica)
+    const r = await readCola(orgId, tipo)
     return (
       <>
-        <Seccion titulo="Configuradas"><Tarjetas tarjetas={reglas.map(tarjetaConfigurada)} vacio="No hay acciones configuradas para esta métrica." /></Seccion>
-        <Seccion titulo="En cola e historial"><Tarjetas tarjetas={r.actions.filter((x) => x.metric_id === metrica).map(tarjetaAccion)} vacio="Ninguna." /></Seccion>
+        <Seccion titulo="Configuradas"><Tarjetas tarjetas={reglas.map(tarjetaConfigurada)} vacio={`No hay ${cosas} configuradas para esta métrica.`} /></Seccion>
+        <Seccion titulo="En cola e historial"><Tarjetas tarjetas={r.items.filter((x) => x.metric_id === metrica).map(tarjetaAccion)} vacio={ninguna} /></Seccion>
       </>
     )
   } catch (e) {
-    console.error('tablero: actions tab failed', e)
-    return <Nota>No se pudieron leer las acciones en este momento.</Nota>
+    console.error(`tablero: ${cosas} tab failed`, e)
+    return <Nota>No se pudieron leer las {cosas} en este momento.</Nota>
   }
 }
 

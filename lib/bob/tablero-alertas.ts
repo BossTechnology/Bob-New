@@ -56,4 +56,4 @@ export function alertasAbiertas(alerts: Pick<AlertItem, 'id' | 'subject_key' | '
 
 // null: it could not be read, which is not zero. `mas`: there is more than was read.
 export type Contador = { n: number; mas: boolean; que: string } | null
-export type Contadores = { anomalias: Contador; alertas: Contador; acciones: Contador }
+export type Contadores = { anomalias: Contador; alertas: Contador; alarmas: Contador; acciones: Contador }
