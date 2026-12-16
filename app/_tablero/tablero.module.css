@@ -148,3 +148,14 @@
 @keyframes destello{0%,100%{background:var(--white)}30%{background:#F6E3E3}}
 .oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .root .avisoUmbrales{padding:8px 12px;font-size:11px;color:var(--gray-mid);border-top:1px solid var(--gray-border)}
+
+/* Time frame and channel checkboxes */
+.marco{display:flex;align-items:center;gap:8px;position:relative}
+.periodo{font:inherit;font-size:13px;font-weight:600;border:1px solid var(--gray-border);border-radius:20px;padding:4px 26px 4px 14px;background:var(--white);color:var(--black);cursor:pointer}
+.rango{position:absolute;top:40px;left:0;z-index:120;display:flex;flex-direction:column;gap:8px;padding:12px;background:var(--white);border:1px solid var(--gray-border);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.12);font-size:12px;white-space:nowrap}
+.rango label{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.rango input{font:inherit}
+.rango button{border:none;background:var(--black);color:var(--white);border-radius:6px;padding:6px;font-weight:700;cursor:pointer}
+.canal input{width:13px;height:13px;accent-color:var(--black);cursor:pointer}
+.root .activos{font-size:11px;font-weight:700;color:#2F6FA8;margin-top:2px}
+.atenuada{opacity:.4}

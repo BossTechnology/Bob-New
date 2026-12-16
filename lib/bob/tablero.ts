@@ -24,6 +24,8 @@ export type TableroRead = {
   durations: DurationByChannel[]
   previous: DurationByChannel[]
   cells: CellState[] | null
+  // The states could not be read for this window: no row totals.
+  sinEstados?: boolean
   counts: CountAggregate[]
   responseTimes: DurationAggregate[]
   totals: RowTotalsRead
@@ -52,7 +54,7 @@ export function durationParts(ms: number): { value: string; unit: string } {
   return { value: min < 10 ? min.toFixed(1) : String(Math.round(min)), unit: 'min' }
 }
 
-export type ChannelView = { id: string; name: string; icon: string; checked: boolean; count: Paint }
+export type ChannelView = { id: string; name: string; icon: string; checked: boolean; count: Paint; volume: number }
 
 // The demo's icons (public/tablero/), by bob.channels.channel_type; a type
 // with no icon of its own reads as a chat.
@@ -71,12 +73,17 @@ export type AverageView = {
   trend: 'sube' | 'baja' | null
 }
 
-export type InteractionsView = { channels: ChannelView[]; average: AverageView }
+export type InteractionsView = { channels: ChannelView[]; activos: string | null; average: AverageView }
 
 const mean = (d: DurationByChannel[]) => {
   const n = d.reduce((s, x) => s + x.n, 0)
   return n > 0 ? d.reduce((s, x) => s + x.sum_ms, 0) / n : null
 }
+
+// FR-03: with no channel chosen, everything on the board reads zero.
+export const sinCanales = (read: Pick<TableroRead, 'channels' | 'selected'>) =>
+  read.channels.length > 0 && read.selected.length === 0
+const CERO: Paint = { tone: 'zero', text: '0', title: 'No hay canales elegidos.' }
 
 // Canales: closed conversations per channel, every channel whether chosen or
 // not. Tiempo Prom.: over the chosen ones.
@@ -88,12 +95,16 @@ export function interactionsView(read: TableroRead, a: Audience): InteractionsVi
   const avg = screen.avgDuration
   const shown = avg.kind === 'value' && (!avg.state || avg.state.state === 'observed') ? avg.value : null
   const before = mean(read.previous.filter((d) => chosen.has(d.channel_id)))
-  const value = paint(avg, a, (v) => durationParts(v).value)
-  return {
-    channels: all.byChannel.map(({ channel, closed }) => ({
+  const value = sinCanales(read) ? CERO : paint(avg, a, (v) => durationParts(v).value)
+  const views = all.byChannel.map(({ channel, closed }) => ({
       id: channel.id, name: channel.name, icon: channelIcon(channel.type), checked: chosen.has(channel.id),
       count: paint(closed, a),
-    })),
+      volume: read.durations.find((d) => d.channel_id === channel.id)?.n ?? 0,
+    }))
+  return {
+    // The chosen ones first, by volume, as the demo orders them.
+    channels: views.sort((x, y) => Number(y.checked) - Number(x.checked) || y.volume - x.volume),
+    activos: chosen.size < read.channels.length ? `${chosen.size} de ${read.channels.length} canales activos` : null,
     average: {
       value,
       unit: shown === null ? '' : durationParts(shown).unit,
@@ -184,6 +195,10 @@ export function rendimientoView(read: TableroRead, a: Audience): RendimientoRow[
   return matrix.rows.map((row) => {
     const { id, label, table } = row.spec
     const base = { id, label, icon: ROW_ICONS[id] ? `/tablero/${ROW_ICONS[id]}` : null, nivel: {} }
+    if (sinCanales(read)) {
+      const total = id === 'available' || table === 'proj_durations' ? EMPTY : CERO
+      return { ...base, total, cells: each(() => CERO) }
+    }
     if (id === 'quality') return { ...base, total: { ...NOT_RECEIVED, text: 'Sin dato' }, cells: each(() => NOT_RECEIVED) }
     if (id === 'available') return { ...base, total: EMPTY, cells: each((x) => paint(row.cells[x], a)) }
     // A mean is per actor; there is no mean over actors (§6.3).
@@ -214,6 +229,12 @@ export type SentimientoView =
 const SOURCE_NAME: Record<SourceName, string> = { orga: 'ORGA', meca: 'MECA', blended: 'Mezcla' }
 
 export function sentimientoView(read: TableroRead, a: Audience): SentimientoView {
+  if (sinCanales(read)) {
+    const estados = SENTIMENT_STATES.map((s): EstadoView => ({
+      id: s, name: sentimentLabel(s, 'viewer'), orga: null, meca: null, mezcla: { text: '0 %', title: 'No hay canales elegidos.' },
+    }))
+    return { kind: 'estados', estados, notas: [] }
+  }
   const rows = read.sentiment
   if (rows === 'unreadable') return { kind: 'sin_dato', porque: 'BOb no pudo leer el sentimiento en este momento.' }
   if (rows === null || rows.length === 0) return { kind: 'sin_dato', porque: 'BOb todavía no recibe este dato.' }
