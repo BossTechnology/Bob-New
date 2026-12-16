@@ -227,18 +227,26 @@ const conVentana = (over: Partial<ThresholdsScreen>, days?: number[], peak_timez
   thresholds: [{ ...SCREEN.thresholds[0], peak_windows: [{ start: '09:00', end: '11:00', ...(days ? { days } : {}) }], peak_timezone }],
 })
 
+const tarjeta = (read: ThresholdsScreen, dias: boolean) =>
+  render('app/bob/thresholds/view.tsx', 'ThresholdCard', { t: read.thresholds[0], a: 'technical', canEdit: true, read, dias })
+
 test('a base without days or zones offers neither, and says UTC', async () => {
-  const html = await render('app/bob/thresholds/view.tsx', 'ThresholdsView', { a: 'technical', canEdit: true, read: conVentana({}) })
+  const html = await tarjeta(conVentana({}), true)
   assert.match(html, /manual · 09:00–11:00 UTC/)
   assert.doesNotMatch(html, /Zona horaria|type="checkbox"/)
 })
 
-test('a base with them shows the days and the zone, and edits both', async () => {
-  const read = conVentana({ zonas: true }, [1, 2, 3, 4, 5], 'America/Bogota')
-  const html = await render('app/bob/thresholds/view.tsx', 'ThresholdsView', { a: 'technical', canEdit: true, read })
+test('the dashboard shows the days and the zone, and edits both', async () => {
+  const html = await tarjeta(conVentana({ zonas: true }, [1, 2, 3, 4, 5], 'America/Bogota'), true)
   assert.match(html, /manual · 09:00–11:00 \(Lun a Vie\) America\/Bogota/)
   assert.match(html, /Zona horaria/)
   assert.match(html, /America\/Bogota<\/option>/)
   assert.equal(html.match(/type="checkbox"/g)?.length, 7)
   assert.equal(html.match(/type="checkbox"[^>]*checked=""/g)?.length, 5)
+})
+
+test('/bob/thresholds is frozen: even on a base with zones it keeps UTC windows and no days', async () => {
+  const html = await render('app/bob/thresholds/view.tsx', 'ThresholdsView', { a: 'technical', canEdit: true, read: conVentana({ zonas: true }, [1, 2], 'America/Bogota') })
+  assert.match(html, /manual · 09:00–11:00 UTC/)
+  assert.doesNotMatch(html, /Zona horaria|type="checkbox"/)
 })

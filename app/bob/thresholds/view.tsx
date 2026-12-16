@@ -78,7 +78,9 @@ function ResponseLine({ r, canEdit, min }: { r: ResponseLevelRow; canEdit: boole
 
 // One threshold: its limits, durations, status and responses. Also the panel
 // of the dashboard at `/`.
-export function ThresholdCard({ t, a, canEdit, read, compacto = false }: { t: ThresholdRow; a: Audience; canEdit: boolean; read: ThresholdsScreen; compacto?: boolean }) {
+// `dias`: days of the week and a time zone in the peak windows. Only the dashboard at `/` turns it on;
+// /bob/thresholds is frozen and keeps its windows in UTC.
+export function ThresholdCard({ t, a, canEdit, read, compacto = false, dias = false }: { t: ThresholdRow; a: Audience; canEdit: boolean; read: ThresholdsScreen; compacto?: boolean; dias?: boolean }) {
   const tech = a === 'technical'
   const min = read.durations?.includes(t.metric_id) === true
   const rows = read.status.filter((r) => r.threshold_id === t.id)
@@ -102,7 +104,7 @@ export function ThresholdCard({ t, a, canEdit, read, compacto = false }: { t: Th
               </p>
               <p className={matrix.meta}>
                 Horas pico: {t.peak_mode === 'off' ? 'sin ventanas' : t.peak_mode === 'observed' ? 'observado (todavía no soportado: no se evalúa)'
-                  : t.peak_windows.length === 0 ? 'manual, sin ventanas' : `manual · ${ventanasTexto(t.peak_windows, t.peak_timezone)}`}
+                  : t.peak_windows.length === 0 ? 'manual, sin ventanas' : dias && read.zonas ? `manual · ${ventanasTexto(t.peak_windows, t.peak_timezone)}` : `manual · ${t.peak_windows.map((w) => `${w.start}–${w.end}`).join(', ')} UTC`}
               </p>
               {compacto
                 ? <details><summary>Estado por canal y actor</summary><StatusTable rows={rows} channels={read.channels} a={a} min={min} /></details>
@@ -115,7 +117,7 @@ export function ThresholdCard({ t, a, canEdit, read, compacto = false }: { t: Th
                   <summary>Editar umbral</summary>
                   <ThresholdEditor technical={tech} t={{
                     metricId: t.metric_id, duration: min, upper: t.upper_bound, lower: t.lower_bound, peakMode: t.peak_mode,
-                    windows: t.peak_windows, zone: read.zonas ? t.peak_timezone ?? 'UTC' : undefined, cooldown: t.cooldown_seconds, escalation: t.escalation_after_seconds,
+                    windows: t.peak_windows, zone: dias && read.zonas ? t.peak_timezone ?? 'UTC' : undefined, cooldown: t.cooldown_seconds, escalation: t.escalation_after_seconds,
                     dwell: t.recovery_dwell_seconds, defaults: read.defaults,
                   }} />
                 </details>

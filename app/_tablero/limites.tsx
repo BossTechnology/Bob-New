@@ -21,7 +21,7 @@ export async function limitesDePanel(orgId: string, metrica: string | null, a: A
     return (
       <div className={styles.limites}>
         {mios.length === 0 && <Nota>Esta métrica no tiene límite.</Nota>}
-        {mios.map((t) => <ThresholdCard key={t.id} t={t} a={a} canEdit={canEdit} read={read} compacto />)}
+        {mios.map((t) => <ThresholdCard key={t.id} t={t} a={a} canEdit={canEdit} read={read} compacto dias />)}
         {canEdit && !mios.some((t) => t.scope_kind === 'company') && (
           <section>
             <h3>Nuevo umbral</h3>
