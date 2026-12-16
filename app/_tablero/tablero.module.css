@@ -3,7 +3,9 @@
   font-family:'DM Sans',sans-serif;font-size:13px;line-height:1.4;color:var(--black);background:var(--white);min-height:100vh;overflow-x:hidden}
 .root h2,.root h3,.root p,.root ul,.root ol{margin:0;padding:0}
 .root ul,.root ol{list-style:none}
-.root button{font-family:inherit;color:inherit}
+/* Zero specificity: a button styled by its own class (the threshold editor's
+   black «Crear umbral») keeps its colour instead of inheriting black on black. */
+:where(.root) button{font-family:inherit;color:inherit}
 .icono{object-fit:contain;display:block}
 .aviso{text-align:center;padding:40vh 20px 0;color:var(--gray-mid)}
 
@@ -231,3 +233,17 @@
 .root .botones button[type=submit]{background:var(--black);border-color:var(--black);color:var(--white)}
 .root .botones button:disabled{opacity:.45;cursor:default}
 .root .error{color:var(--red);font-size:12px;font-weight:600}
+
+/* Configuración, as the demo draws it: accordions, the threshold, its windows */
+.acordeon{margin:12px 0;border-top:1px solid var(--gray-border);padding-top:8px}
+.root .acordeon>summary{font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--gray-light);cursor:pointer;margin-bottom:8px}
+.umbral{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:8px;font-size:12px;min-width:0}
+.umbral select,.umbral input[type=number],.umbral input[type=time]{font:inherit;border:1px solid var(--gray-border);border-radius:6px;padding:6px 8px;background:var(--white);color:var(--black)}
+.limiteFila{display:flex;align-items:center;gap:8px}
+.limiteFila input[type=number]{width:110px}
+.etiqueta{font-weight:700;margin:4px 0 0}
+.radios{display:flex;gap:14px;align-items:center}
+.ventana{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.equis{border:0;background:none;color:var(--gray-light);font-size:16px;line-height:1;cursor:pointer}
+.respuesta{border:1px solid var(--gray-border);border-radius:8px;padding:8px 12px;margin-top:8px;font-size:12px}
+.respuesta p{margin:0}
