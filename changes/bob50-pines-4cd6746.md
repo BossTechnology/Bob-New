@@ -1,0 +1,1 @@
+- CI: la web se prueba contra `main` de BOb-engine en `4cd6746` (antes `b15b72c`); `deploy/caja/evaluador/` sigue idéntico a `scripts/caja/` del motor en ese commit.
