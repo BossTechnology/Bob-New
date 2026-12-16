@@ -9,8 +9,12 @@ import { bobeeConfigured, interactionsView, rendimientoView, sentimientoView, ty
 import { readContadores } from '@/lib/bob/tablero-contadores.ts'
 import { readTablero } from '@/lib/bob/tablero-db.ts'
 import { leerFiltros } from '@/lib/bob/tablero-filtros.ts'
+import { leerPanel, tituloDe } from '@/lib/bob/tablero-panel.ts'
 import { Barra } from './barra'
 import { Interacciones } from './interacciones'
+import { Abre } from './abre'
+import { Actionables } from './panel'
+import { contenidoDe } from './pestanas'
 import { Marco } from './marco'
 import { Refresco } from './refresco'
 import { Rendimiento } from './rendimiento'
@@ -52,6 +56,10 @@ export async function Tablero({ search }: { search: TableroSearch }) {
   }
 
   const contadores = await readContadores(boxOrgId(), undefined, filtros.q)
+  const panel = leerPanel(search)
+  const contenido = panel
+    ? await contenidoDe(panel, read, audience, boxOrgId(), filtros.q.tz, bobeeConfigured())
+    : null
 
   return (
     <div className={styles.root}>
@@ -66,14 +74,15 @@ export async function Tablero({ search }: { search: TableroSearch }) {
           <section className={styles.crece}>
             <div className={styles.calidadTop}>
               <h2 className={styles.seccion}>Calidad y experiencia</h2>
-              <span className={styles.nps} title="BOb todavía no recibe encuestas NPS.">NPS: sin dato</span>
+              <Abre clave="nps" consulta={consulta} nombre="NPS"><span className={styles.nps} title="BOb todavía no recibe encuestas NPS.">NPS: sin dato</span></Abre>
             </div>
-            <Sentimiento view={sentimientoView(read, audience)} />
+            <Sentimiento view={sentimientoView(read, audience)} consulta={consulta} />
           </section>
         </div>
         <div className={styles.derecha}>
           <h2 className={styles.seccion}>Rendimiento</h2>
           <Rendimiento
+            consulta={consulta}
             rows={rendimientoView(read, audience)}
             aviso={read.sinEstados
               ? 'Este periodo no se pudo calcular completo: no se muestran los totales.'
@@ -82,17 +91,18 @@ export async function Tablero({ search }: { search: TableroSearch }) {
         </div>
         <div className={styles.abajoIzquierda}>
           <div className={styles.listas}>
-            <div className={styles.lista}><h3 className={styles.titulo}>Temas</h3><SinDato /></div>
-            <div className={styles.lista}><h3 className={styles.titulo}>Acciones</h3><SinDato /></div>
+            <div className={styles.lista}><h3 className={styles.titulo}><Abre clave="temas" consulta={consulta} nombre="Temas">Temas</Abre></h3><SinDato /></div>
+            <div className={styles.lista}><h3 className={styles.titulo}><Abre clave="lista-acciones" consulta={consulta} nombre="Acciones">Acciones</Abre></h3><SinDato /></div>
           </div>
         </div>
         <div className={styles.abajoDerecha}>
           <div className={styles.preguntas}>
-            <div className={styles.preguntasTitulos}><h3>Preguntas Frecuentes</h3><h3>Palabras Populares</h3></div>
+            <div className={styles.preguntasTitulos}><h3><Abre clave="preguntas" consulta={consulta} nombre="Preguntas Frecuentes">Preguntas Frecuentes</Abre></h3><h3><Abre clave="palabras" consulta={consulta} nombre="Palabras Populares">Palabras Populares</Abre></h3></div>
             <SinDato />
           </div>
         </div>
       </main>
+      {panel && <Actionables panel={panel} titulo={tituloDe(panel, read.channels)} consulta={consulta} contenido={contenido} />}
     </div>
   )
 }

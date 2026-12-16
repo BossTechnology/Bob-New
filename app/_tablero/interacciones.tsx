@@ -1,5 +1,6 @@
 // INTERACCIONES: Sesiones, Canales, Tiempo Prom. (demo guide §5).
 import type { InteractionsView } from '@/lib/bob/tablero.ts'
+import { Abre } from './abre'
 import { Icono } from './barra'
 import { Casilla } from './casilla'
 import { Cifra } from './cifra'
@@ -17,7 +18,7 @@ export function Interacciones({ view, consulta, quieto }: { view: InteractionsVi
       <h2 className={styles.seccion}>Interacciones</h2>
       <div className={styles.interacciones}>
         <div className={styles.panel}>
-          <h3 className={styles.titulo}>Sesiones</h3>
+          <h3 className={styles.titulo}><Abre clave="sesiones" consulta={consulta} nombre="Sesiones">Sesiones</Abre></h3>
           {/* BOB-50: «conversaciones que está atendiendo un agente»; not in the contract yet. */}
           <SinDato porque="Falta definir cómo se cuenta." />
         </div>
@@ -30,7 +31,7 @@ export function Interacciones({ view, consulta, quieto }: { view: InteractionsVi
               <ul className={styles.canales}>
                 {channels.map((c) => (
                   <li key={c.id} className={styles.canal} title={`${c.name} · conversaciones cerradas en el periodo · salud técnica: sin dato`}>
-                    <Icono src={c.icon} size={20} alt={c.name} />
+                    <Abre clave={`canal:${c.id}`} consulta={consulta} nombre={c.name}><Icono src={c.icon} size={20} alt={c.name} /></Abre>
                     <Cifra p={c.count} className={styles.canalCifra} />
                     {repetido(c.icon) && <span className={styles.canalNombre}>{c.name}</span>}
                     <Casilla id={c.id} nombre={c.name} todos={todos} marcados={marcados} consulta={consulta} />
@@ -40,7 +41,7 @@ export function Interacciones({ view, consulta, quieto }: { view: InteractionsVi
             )}
         </div>
         <div className={styles.panel}>
-          <h3 className={styles.titulo}>Tiempo Prom.</h3>
+          <h3 className={styles.titulo}><Abre clave="tiempo" consulta={consulta} nombre="Tiempo Prom.">Tiempo Prom.</Abre></h3>
           <p className={styles.promedio}>
             <Cifra p={average.value} />
             {average.unit && <span className={styles.unidad}>{average.unit}</span>}
