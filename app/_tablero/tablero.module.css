@@ -221,3 +221,13 @@
 .limites{overflow-x:auto}
 .limites table{font-size:11px}
 .root .limites h3{font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--gray-light);margin:12px 0 8px}
+
+/* Settings forms */
+.formulario{display:flex;flex-direction:column;gap:8px;font-size:12px}
+.formulario label{display:flex;flex-direction:column;gap:3px;font-weight:700}
+.formulario input,.formulario select,.formulario textarea{font:inherit;font-weight:400;border:1px solid var(--gray-border);border-radius:6px;padding:6px 8px;background:var(--white);color:var(--black)}
+.botones{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}
+.root .botones button{border:1px solid var(--gray-border);background:var(--white);border-radius:6px;padding:4px 12px;font-size:11px;font-weight:700;cursor:pointer}
+.root .botones button[type=submit]{background:var(--black);border-color:var(--black);color:var(--white)}
+.root .botones button:disabled{opacity:.45;cursor:default}
+.root .error{color:var(--red);font-size:12px;font-weight:600}

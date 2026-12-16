@@ -66,7 +66,7 @@ export function tituloDe(p: Panel, channels: { id: string; name: string }[]): st
 // own query: the period and the channels stay as they are.
 export function conPanel(consulta: string, clave: string | null, pestana?: Pestana): string {
   const p = new URLSearchParams(consulta)
-  for (const k of ['panel', 'pestana', 'centro', 'filtro']) p.delete(k)
+  for (const k of ['panel', 'pestana', 'centro', 'filtro', 'ajustes']) p.delete(k)
   if (clave) p.set('panel', clave)
   if (clave && pestana && pestana !== 'actividad') p.set('pestana', pestana)
   const q = p.toString()

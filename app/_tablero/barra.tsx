@@ -3,11 +3,14 @@
 // BObee. A control with nothing behind it says so and does nothing.
 import Link from 'next/link'
 import { useEffect, useState, type ReactNode } from 'react'
+import { conAjustes, SECCIONES, type Seccion } from '@/lib/bob/tablero-ajustes.ts'
 import { conCentro, type Centro } from '@/lib/bob/tablero-centros.ts'
 import type { Contador, Contadores } from '@/lib/bob/tablero-alertas.ts'
 import { SignOut } from '../bob/sign-out'
 import { Hora } from './hora'
 import styles from './tablero.module.css'
+
+export const MENU_AJUSTES = Object.entries(SECCIONES) as [Seccion, string][]
 
 export const MENU_LINKS: readonly (readonly [string, string])[] = [
   ['/bob/thresholds', 'Umbrales'],
@@ -74,6 +77,9 @@ export function Barra({ bobee, hasta = null, contadores, marco, consulta = '' }:
           <button type="button" aria-label="Cerrar" onClick={() => setMenu(false)}>✕</button>
         </div>
         <ul>
+          {MENU_AJUSTES.map(([id, texto]) => (
+            <li key={id}><Link href={conAjustes(consulta, id)} scroll={false} onClick={() => setMenu(false)}>{texto}</Link></li>
+          ))}
           {MENU_LINKS.map(([href, texto]) => <li key={href}><Link href={href}>{texto}</Link></li>)}
         </ul>
         <div className={styles.menuPie}><SignOut /></div>
