@@ -138,3 +138,13 @@
 .root .mezcla{text-align:center;padding:4px 2px 9px;color:var(--gray-mid);font-size:13px}
 .mezcla b{color:var(--black);font-weight:700;margin-right:4px}
 @media (max-width:700px){.varillas{gap:6px}.root .mezcla{font-size:11px}.mezcla b{display:block;margin:0}}
+
+/* Against the limit (demo guide §3): near beats, past is red, the card flashes once */
+.lento,.rapido{display:inline-flex;animation:latido 2.4s ease-in-out infinite;--latido:.55}
+.rapido{animation-duration:.9s;--latido:.4}
+@keyframes latido{50%{opacity:var(--latido)}}
+.roto,.roto .palabra{display:inline-flex;color:var(--red)}
+.destello{animation:destello 1.1s ease-out 1}
+@keyframes destello{0%,100%{background:var(--white)}30%{background:#F6E3E3}}
+.oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.root .avisoUmbrales{padding:8px 12px;font-size:11px;color:var(--gray-mid);border-top:1px solid var(--gray-border)}

@@ -1,5 +1,7 @@
 // RENDIMIENTO: Disponibles, response time and quality, then the counts with
 // their share per actor. The AI column wears the demo's frame.
+import type { Paint } from '@/lib/bob/screen-copy.ts'
+import type { Nivel } from '@/lib/bob/tablero-alertas.ts'
 import type { RendimientoRow, VisibleActor } from '@/lib/bob/tablero.ts'
 import { Icono } from './barra'
 import { Cifra } from './cifra'
@@ -11,9 +13,20 @@ const ACTORS: { id: VisibleActor; icon: string; name: string }[] = [
   { id: 'human', icon: '/tablero/actor-agente.png', name: 'Agente humano' },
 ]
 
-export function Rendimiento({ rows }: { rows: RendimientoRow[] }) {
+const NIVEL_TEXTO: Record<Nivel, string> = { roto: '(pasó el límite)', rapido: '(muy cerca del límite)', lento: '(cerca del límite)' }
+
+const Nivelada = ({ nivel, p }: { nivel?: Nivel; p: Paint }) => (
+  nivel
+    ? <span className={styles[nivel]} data-nivel={nivel}><Cifra p={p} /><span className={styles.oculto}> {NIVEL_TEXTO[nivel]}</span></span>
+    : <Cifra p={p} />
+)
+
+export function Rendimiento({ rows, aviso }: { rows: RendimientoRow[]; aviso?: string }) {
+  // The card flashes once when something in it goes past its limit: the class
+  // stays while it is past, so a refresh does not replay it.
+  const roto = rows.some((r) => Object.values(r.nivel).includes('roto'))
   return (
-    <div className={styles.rendimiento} role="table" aria-label="Rendimiento">
+    <div className={roto ? `${styles.rendimiento} ${styles.destello}` : styles.rendimiento} role="table" aria-label="Rendimiento">
       <div className={styles.filaCabeza} role="row">
         <h3 className={styles.titulo} role="columnheader">Stats</h3>
         {ACTORS.map((a) => (
@@ -29,18 +42,19 @@ export function Rendimiento({ rows }: { rows: RendimientoRow[] }) {
             {r.id === 'available' && <span className={styles.punto} />}
             {r.label}
           </span>
-          {r.total.tone !== 'empty' && <span className={styles.total} role="cell"><Cifra p={r.total} /></span>}
+          {r.total.tone !== 'empty' && <span className={styles.total} role="cell"><Nivelada nivel={r.nivel.total} p={r.total} /></span>}
           {ACTORS.map((a, i) => (
             <span
               key={a.id} role="cell" data-actor={a.id}
               className={a.id === 'asa' ? styles.parteIA : styles.parte} style={{ gridColumn: 4 + i }}
             >
-              <Cifra p={r.cells[a.id]} />
+              <Nivelada nivel={r.nivel[a.id]} p={r.cells[a.id]} />
             </span>
           ))}
         </div>
       ))}
       <span className={styles.marcoIA} aria-hidden="true" />
+      {aviso && <p className={styles.avisoUmbrales} role="status">{aviso}</p>}
     </div>
   )
 }

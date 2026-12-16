@@ -5,6 +5,7 @@ import { boxOrgId } from '@/lib/bob/runtime.ts'
 import { audienceFor } from '@/lib/bob/screen-copy.ts'
 import { requireScreen } from '@/lib/bob/screen-gate.ts'
 import { bobeeConfigured, interactionsView, rendimientoView, sentimientoView, type TableroRead } from '@/lib/bob/tablero.ts'
+import { readContadores } from '@/lib/bob/tablero-contadores.ts'
 import { readTablero } from '@/lib/bob/tablero-db.ts'
 import { Barra } from './barra'
 import { Interacciones } from './interacciones'
@@ -37,12 +38,14 @@ export async function Tablero(props: { search: TableroSearch }) {
     return <><Refresco /><Aviso texto="BOb no puede leer sus datos en este momento. Se reintenta solo." /></>
   }
 
+  const contadores = await readContadores(boxOrgId())
+
   return (
     <div className={styles.root}>
       {/* The demo's face, from the origin the box's CSP already allows. */}
       {/* eslint-disable-next-line @next/next/no-page-custom-font */}
       <link rel="stylesheet" precedence="default" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700;800&display=swap" />
-      <Barra bobee={bobeeConfigured()} hasta={read.watermark?.toISOString() ?? null} />
+      <Barra bobee={bobeeConfigured()} hasta={read.watermark?.toISOString() ?? null} contadores={contadores} />
       <Refresco />
       <main className={styles.grid}>
         <div className={styles.izquierda}>
@@ -57,7 +60,10 @@ export async function Tablero(props: { search: TableroSearch }) {
         </div>
         <div className={styles.derecha}>
           <h2 className={styles.seccion}>Rendimiento</h2>
-          <Rendimiento rows={rendimientoView(read, audience)} />
+          <Rendimiento
+            rows={rendimientoView(read, audience)}
+            aviso={read.status === 'unreadable' ? 'No se pudieron evaluar los límites en este momento.' : undefined}
+          />
         </div>
         <div className={styles.abajoIzquierda}>
           <div className={styles.listas}>

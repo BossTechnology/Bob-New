@@ -5,6 +5,7 @@ import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import pg from 'pg'
 import { interactionsView } from './tablero.ts'
+import { readContadores } from './tablero-contadores.ts'
 import { readTablero } from './tablero-db.ts'
 
 const URL = process.env.BOB_TEST_DATABASE_URL
@@ -25,4 +26,10 @@ test('the dashboard reads its own organization and nothing of another', { skip }
   const v = interactionsView(a, 'viewer')
   assert.equal(v.channels.length, a.channels.length)
   assert.ok(v.channels.every((c) => c.checked))
+})
+
+test('the header counts read as bob_app; each is a figure or absent', { skip }, async () => {
+  const c = await readContadores(TENANT_A, pool!)
+  for (const x of [c.anomalias, c.alertas, c.acciones]) assert.ok(x === null || (Number.isInteger(x.n) && x.n >= 0))
+  assert.ok(c.alertas, 'alerts are readable')
 })

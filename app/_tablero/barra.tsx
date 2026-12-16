@@ -3,6 +3,7 @@
 // BObee. A control with nothing behind it says so and does nothing.
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
+import type { Contador, Contadores } from '@/lib/bob/tablero-alertas.ts'
 import { SignOut } from '../bob/sign-out'
 import { Hora } from './hora'
 import styles from './tablero.module.css'
@@ -27,7 +28,11 @@ const CENTROS: readonly (readonly [string, string, string | null])[] = [
 // eslint-disable-next-line @next/next/no-img-element
 export const Icono = ({ src, size, alt = '' }: { src: string; size: number; alt?: string }) => <img src={src} width={size} height={size} alt={alt} className={styles.icono} />
 
-export function Barra({ bobee, hasta = null }: { bobee: boolean; hasta?: string | null }) {
+// What the badge says in words. Absent is not zero.
+const enPalabras = (nombre: string, c: Contador) =>
+  c === null ? `${nombre}: sin dato` : `${nombre}: ${c.n}${c.mas ? ' o más' : ''} ${c.que}`
+
+export function Barra({ bobee, hasta = null, contadores }: { bobee: boolean; hasta?: string | null; contadores?: Contadores }) {
   const [menu, setMenu] = useState(false)
   useEffect(() => {
     if (!menu) return
@@ -44,17 +49,23 @@ export function Barra({ bobee, hasta = null }: { bobee: boolean; hasta?: string 
       <button type="button" className={styles.logo} aria-label="Configuración general" onClick={() => setMenu(true)}>
         <Icono src="/tablero/bobee.png" size={26} />
       </button>
-      {CENTROS.map(([icono, nombre, href]) => href
-        ? (
-          <Link key={icono} href={href} className={styles.centro} title={nombre} aria-label={nombre}>
+      {CENTROS.map(([icono, nombre, href]) => {
+        if (!href) {
+          return (
+            <span key={icono} className={styles.centroApagado} title={`${nombre}: todavía no disponible`} aria-label={`${nombre}: todavía no disponible`}>
+              <Icono src={`/tablero/${icono}.png`} size={18} />
+            </span>
+          )
+        }
+        const c = contadores ? contadores[icono as keyof Contadores] : null
+        const texto = contadores ? enPalabras(nombre, c) : nombre
+        return (
+          <Link key={icono} href={href} className={styles.centro} title={texto} aria-label={texto}>
             <Icono src={`/tablero/${icono}.png`} size={18} />
+            {c && c.n > 0 && <span className={styles.contador}>{c.n}{c.mas ? '+' : ''}</span>}
           </Link>
         )
-        : (
-          <span key={icono} className={styles.centroApagado} title={`${nombre}: todavía no disponible`} aria-label={`${nombre}: todavía no disponible`}>
-            <Icono src={`/tablero/${icono}.png`} size={18} />
-          </span>
-        ))}
+      })}
       <span className={styles.espacio} />
       {hasta && <span className={styles.hasta}>Datos hasta <Hora iso={hasta} /></span>}
       {bobee
