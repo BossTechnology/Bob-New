@@ -10,6 +10,8 @@ export function Interacciones({ view, consulta, quieto }: { view: InteractionsVi
   const { channels, average, activos } = view
   const todos = channels.map((c) => c.id)
   const marcados = channels.filter((c) => c.checked).map((c) => c.id)
+  // As the demo, a channel is its icon. The name is printed only where two share one.
+  const repetido = (icon: string) => channels.filter((c) => c.icon === icon).length > 1
   return (
     <section>
       <h2 className={styles.seccion}>Interacciones</h2>
@@ -30,7 +32,7 @@ export function Interacciones({ view, consulta, quieto }: { view: InteractionsVi
                   <li key={c.id} className={styles.canal} title={`${c.name} · conversaciones cerradas en el periodo · salud técnica: sin dato`}>
                     <Icono src={c.icon} size={20} alt={c.name} />
                     <Cifra p={c.count} className={styles.canalCifra} />
-                    <span className={styles.canalNombre}>{c.name}</span>
+                    {repetido(c.icon) && <span className={styles.canalNombre}>{c.name}</span>}
                     <Casilla id={c.id} nombre={c.name} todos={todos} marcados={marcados} consulta={consulta} />
                   </li>
                 ))}
