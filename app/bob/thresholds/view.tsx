@@ -2,10 +2,9 @@
 // durations (set or inherited), its peak windows, the status of every subject it
 // reaches and the level of each response. Painting only: "is it breaching" is
 // bob_threshold_status, the floors and the sides are the base's.
-import type { ReactNode } from 'react'
 import { ACTOR_LABEL, type Channel } from '@/lib/bob/matrix.ts'
 import {
-  alcanceTexto, cifraLimite, durationLabel, metricLabel, statusPaint, subjectStatuses, ventanasTexto, type StatusRow, type StatusTone,
+  alcanceTexto, cifraLimite, durationLabel, metricLabel, statusPaint, subjectStatuses, type StatusRow, type StatusTone,
 } from '@/lib/bob/thresholds.ts'
 import type { ResponseLevelRow, ThresholdRow, ThresholdsScreen } from '@/lib/bob/thresholds-db.ts'
 import type { Audience } from '@/lib/bob/screen-copy.ts'
@@ -64,7 +63,7 @@ function StatusTable({ rows, channels, a, min }: { rows: StatusRow[]; channels: 
   )
 }
 
-function ResponseLine({ r, canEdit, min, quitar }: { r: ResponseLevelRow; canEdit: boolean; min: boolean; quitar?: ReactNode }) {
+function ResponseLine({ r, canEdit, min }: { r: ResponseLevelRow; canEdit: boolean; min: boolean }) {
   const buckets = r.sustained_for_seconds === null ? null : Math.ceil(r.sustained_for_seconds / 300)
   return (
     <li>
@@ -73,19 +72,13 @@ function ResponseLine({ r, canEdit, min, quitar }: { r: ResponseLevelRow; canEdi
       {' · '}
       {buckets === null ? 'dispara en el primer bucket sellado' : `sostenido ${durationLabel(r.sustained_for_seconds!)} (${buckets} ${buckets === 1 ? 'bucket' : 'buckets'})`}
       {canEdit ? <LevelEditor responseId={r.id} level={r.trigger_level} sustained={r.sustained_for_seconds} duration={min} /> : null}
-      {quitar}
     </li>
   )
 }
 
 // One threshold: its limits, durations, status and responses. Also the panel
 // of the dashboard at `/`.
-// `quitarRespuesta`, `gestion` (create and delete) and `dias` (days and time zone in the peak windows) are the
-// dashboard's. Left out, the card is what /bob/thresholds shows, which is frozen.
-export function ThresholdCard({ t, a, canEdit, read, compacto = false, dias = false, quitarRespuesta, gestion }: {
-  t: ThresholdRow; a: Audience; canEdit: boolean; read: ThresholdsScreen; compacto?: boolean; dias?: boolean
-  quitarRespuesta?: (id: string) => ReactNode; gestion?: ReactNode
-}) {
+export function ThresholdCard({ t, a, canEdit, read, compacto = false }: { t: ThresholdRow; a: Audience; canEdit: boolean; read: ThresholdsScreen; compacto?: boolean }) {
   const tech = a === 'technical'
   const min = read.durations?.includes(t.metric_id) === true
   const rows = read.status.filter((r) => r.threshold_id === t.id)
@@ -109,25 +102,24 @@ export function ThresholdCard({ t, a, canEdit, read, compacto = false, dias = fa
               </p>
               <p className={matrix.meta}>
                 Horas pico: {t.peak_mode === 'off' ? 'sin ventanas' : t.peak_mode === 'observed' ? 'observado (todavía no soportado: no se evalúa)'
-                  : t.peak_windows.length === 0 ? 'manual, sin ventanas' : dias && read.zonas ? `manual · ${ventanasTexto(t.peak_windows, t.peak_timezone)}` : `manual · ${t.peak_windows.map((w) => `${w.start}–${w.end}`).join(', ')} UTC`}
+                  : t.peak_windows.length === 0 ? 'manual, sin ventanas' : `manual · ${t.peak_windows.map((w) => `${w.start}–${w.end}`).join(', ')} UTC`}
               </p>
               {compacto
                 ? <details><summary>Estado por canal y actor</summary><StatusTable rows={rows} channels={read.channels} a={a} min={min} /></details>
                 : <StatusTable rows={rows} channels={read.channels} a={a} min={min} />}
               {responses.length > 0
-                ? <ul className={styles.list}>{responses.map((r) => <ResponseLine key={r.id} r={r} canEdit={canEdit} min={min} quitar={quitarRespuesta?.(r.id)} />)}</ul>
+                ? <ul className={styles.list}>{responses.map((r) => <ResponseLine key={r.id} r={r} canEdit={canEdit} min={min} />)}</ul>
                 : <p className={styles.dim}>Sin respuestas: el umbral se pinta, pero no escribe alertas.</p>}
               {canEdit && t.scope_kind === 'company' && t.in_catalog ? (
                 <details>
                   <summary>Editar umbral</summary>
                   <ThresholdEditor technical={tech} t={{
                     metricId: t.metric_id, duration: min, upper: t.upper_bound, lower: t.lower_bound, peakMode: t.peak_mode,
-                    windows: t.peak_windows, zone: dias && read.zonas ? t.peak_timezone ?? 'UTC' : undefined, cooldown: t.cooldown_seconds, escalation: t.escalation_after_seconds,
+                    windows: t.peak_windows, cooldown: t.cooldown_seconds, escalation: t.escalation_after_seconds,
                     dwell: t.recovery_dwell_seconds, defaults: read.defaults,
                   }} />
                 </details>
               ) : null}
-              {gestion}
             </section>
   )
 }

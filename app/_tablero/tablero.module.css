@@ -231,3 +231,40 @@
 .root .botones button[type=submit]{background:var(--black);border-color:var(--black);color:var(--white)}
 .root .botones button:disabled{opacity:.45;cursor:default}
 .root .error{color:var(--red);font-size:12px;font-weight:600}
+
+/* Configuración, as the demo draws it: accordions, the threshold, its windows */
+.acordeon{margin:12px 0;border-top:1px solid var(--gray-border);padding-top:8px}
+.root .acordeon>summary{font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--gray-light);cursor:pointer;margin-bottom:8px}
+.umbral{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:8px;font-size:12px;min-width:0}
+.umbral select,.umbral input[type=number],.umbral input[type=time]{font:inherit;border:1px solid var(--gray-border);border-radius:6px;padding:6px 8px;background:var(--white);color:var(--black)}
+.limiteFila{display:flex;align-items:center;gap:8px}
+.limiteFila input[type=number]{width:110px}
+.etiqueta{font-weight:700;margin:4px 0 0}
+.radios{display:flex;gap:14px;align-items:center}
+.ventana{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.equis{border:0;background:none;color:var(--gray-light);font-size:16px;line-height:1;cursor:pointer}
+.respuesta{border:1px solid var(--gray-border);border-radius:8px;padding:8px 12px;margin-top:8px;font-size:12px}
+.respuesta p{margin:0}
+
+/* Responses and content rules */
+.cabezaRespuestas{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.cabezaRespuestas .nota{margin:0}
+.filaRespuesta{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.asunto{color:var(--gray-dark);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chips{display:flex;gap:4px;flex-wrap:wrap}
+.chip{border:1px solid var(--gray-border);border-radius:10px;padding:1px 8px;font-size:10px;color:var(--gray-dark)}
+.contacto{display:flex;align-items:center;gap:6px;font-size:12px;margin:2px 0}
+.sello{border:1px dashed var(--gray-border);border-radius:3px;padding:0 4px;font-size:8px;letter-spacing:.5px;color:var(--gray-mid)}
+.campo{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:700;margin-top:8px}
+.campo input,.campo select,.campo textarea{font:inherit;font-weight:400;border:1px solid var(--gray-border);border-radius:6px;padding:6px 8px;background:var(--white);color:var(--black)}
+.confirma{flex-basis:100%;order:-1;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:#FBEDED;border:1px solid #E6B8B8;border-radius:8px;padding:8px 12px;font-size:12px;margin-bottom:6px}
+.confirma p{margin:0}
+.root .botones button.peligro{background:var(--red);border-color:var(--red);color:var(--white)}
+.root .botones button.negro{background:var(--black);border-color:var(--black);color:var(--white)}
+.respuesta .equis,.filaRegla .equis{margin-left:auto}
+.reglaTarjeta{border:1px solid var(--gray-border);border-radius:10px;padding:12px;margin-top:10px;display:flex;flex-direction:column;gap:8px}
+.reglaTarjeta input,.reglaTarjeta select{font:inherit;font-size:12px;border:1px solid var(--gray-border);border-radius:6px;padding:7px 9px;background:var(--white);color:var(--black);min-width:0}
+.filaRegla{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.filaRegla input{flex:1}
+.bloqueRespuestas{margin-top:4px}
+.etiquetaRegla{font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--gray-light);margin:8px 0 4px}

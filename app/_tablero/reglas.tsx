@@ -4,17 +4,12 @@
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { metricLabel } from '@/lib/bob/drilldown.ts'
-import {
-  COMPARACION, CONDICIONES_DE_CONTENIDO, DIRECCION, METRICAS_DE_ANOMALIA, TEMAS_DE_CONTENIDO,
-  type Bot, type Contacto, type ReglaAnomalia, type ReglaContenido, type RespuestaDeRegla,
-} from '@/lib/bob/tablero-ajustes.ts'
+import { COMPARACION, DIRECCION, METRICAS_DE_ANOMALIA, type ReglaAnomalia, type ReglaContenido } from '@/lib/bob/tablero-ajustes.ts'
 import { escribir } from './escribir'
-import { NuevaRespuesta, Quitar } from './gestion'
 import styles from './tablero.module.css'
 
-const TEMA: Record<string, string> = TEMAS_DE_CONTENIDO
-const CONDICION: Record<string, string> = CONDICIONES_DE_CONTENIDO
-const TIPO_RESPUESTA: Record<string, string> = { alert: 'Alerta', alarm: 'Alarma', action: 'Acción' }
+const TEMA: Record<string, string> = { temas: 'Temas', acciones: 'Acciones', faq: 'Preguntas', words: 'Palabras' }
+const CONDICION: Record<string, string> = { keyword: 'Palabra clave', ranking: 'Posición', frequency: 'Frecuencia', newentry: 'Entrada nueva' }
 
 function Nueva({ alGuardar }: { alGuardar: () => void }) {
   const [regla, setRegla] = useState({ name: '', metric_id: 'abandoned', direction: 'up', deviation: '3', seasonality: 'none', baseline_days: '7' })
@@ -47,53 +42,7 @@ function Nueva({ alGuardar }: { alGuardar: () => void }) {
   )
 }
 
-function NuevaDeContenido({ alGuardar }: { alGuardar: () => void }) {
-  const [regla, setRegla] = useState({ name: '', metric_id: 'temas', condition: 'keyword', value: '' })
-  const [error, setError] = useState<string | null>(null)
-  const [ocupado, setOcupado] = useState(false)
-  const campo = (k: keyof typeof regla) => ({ value: regla[k], onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setRegla({ ...regla, [k]: e.target.value }) })
-  const conValor = regla.condition === 'keyword' || regla.condition === 'frequency'
-
-  async function guardar(e: React.FormEvent) {
-    e.preventDefault()
-    setOcupado(true)
-    const fallo = await escribir('/api/bob/text-rules', 'POST', regla)
-    setOcupado(false)
-    setError(fallo)
-    if (fallo) return
-    setRegla({ ...regla, name: '', value: '' })
-    alGuardar()
-  }
-
-  return (
-    <form className={styles.formulario} onSubmit={guardar}>
-      <label>Nombre<input maxLength={200} {...campo('name')} /></label>
-      <label>Se aplica a<select {...campo('metric_id')}>{Object.entries(TEMAS_DE_CONTENIDO).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
-      <label>Condición<select {...campo('condition')}>{Object.entries(CONDICIONES_DE_CONTENIDO).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
-      {conValor && <label>{regla.condition === 'keyword' ? 'Palabra clave' : 'Veces'}<input maxLength={200} {...campo('value')} /></label>}
-      {error && <p className={styles.error} role="alert">{error}</p>}
-      <div className={styles.botones}><button type="submit" disabled={ocupado}>Agregar</button></div>
-    </form>
-  )
-}
-
-function Respuestas({ lista, puedeEditar }: { lista: RespuestaDeRegla[]; puedeEditar: boolean }) {
-  if (lista.length === 0) return <p className={styles.nota}>Sin respuestas: la regla no avisa a nadie.</p>
-  return (
-    <ul>
-      {lista.map((x) => (
-        <li key={x.id}>
-          {TIPO_RESPUESTA[x.type] ?? x.type}{x.name ? ` · ${x.name}` : ''}
-          {puedeEditar && <Quitar url={`/api/bob/responses/${x.id}`} aviso="¿Quitar esta respuesta?" />}
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-export function Reglas({ anomalias, contenido, respuestas, puedeEditar, contactos, bots }: {
-  anomalias: ReglaAnomalia[]; contenido: ReglaContenido[]; respuestas: RespuestaDeRegla[]; puedeEditar: boolean; contactos: Contacto[]; bots: Bot[]
-}) {
+export function Reglas({ anomalias, contenido, puedeEditar }: { anomalias: ReglaAnomalia[]; contenido: ReglaContenido[]; puedeEditar: boolean }) {
   const router = useRouter()
   const [error, setError] = useState<string | null>(null)
   return (
@@ -120,13 +69,6 @@ export function Reglas({ anomalias, contenido, respuestas, puedeEditar, contacto
                   >{r.enabled ? 'Apagar' : 'Activar'}</button>
                 </div>
               )}
-              <Respuestas lista={respuestas.filter((x) => x.anomaly_rule_id === r.id)} puedeEditar={puedeEditar} />
-              {puedeEditar && (
-                <>
-                  <NuevaRespuesta padre="anomaly_rule_id" id={r.id} contactos={contactos} bots={bots} />
-                  <Quitar url={`/api/bob/anomaly-rules/${r.id}`} texto="Quitar regla" aviso="¿Quitar esta regla y sus respuestas? BOb deja de evaluarla." />
-                </>
-              )}
             </li>
           ))}
         </ul>
@@ -146,22 +88,9 @@ export function Reglas({ anomalias, contenido, respuestas, puedeEditar, contacto
             <li key={r.id} className={styles.tarjeta}>
               <p><b>{r.name || 'Sin nombre'}</b> · {TEMA[r.metric_id] ?? r.metric_id}</p>
               <p>{CONDICION[r.condition] ?? r.condition}{r.value ? `: ${r.value}` : ''}</p>
-              <Respuestas lista={respuestas.filter((x) => x.text_rule_id === r.id)} puedeEditar={puedeEditar} />
-              {puedeEditar && (
-                <>
-                  <NuevaRespuesta padre="text_rule_id" id={r.id} contactos={contactos} bots={bots} />
-                  <Quitar url={`/api/bob/text-rules/${r.id}`} texto="Quitar regla" aviso="¿Quitar esta regla y sus respuestas?" />
-                </>
-              )}
             </li>
           ))}
         </ul>
-        {puedeEditar && (
-          <>
-            <h3>Nueva regla de contenido</h3>
-            <NuevaDeContenido alGuardar={() => router.refresh()} />
-          </>
-        )}
       </section>
     </>
   )

@@ -81,7 +81,6 @@ export type ReglaAnomalia = {
   id: string; metric_id: string; name: string; enabled: boolean; completa: boolean
   direction: string | null; deviation: number | null; baseline_days: number | null; seasonality: string | null
 }
-export type RespuestaDeRegla = { id: string; anomaly_rule_id: string | null; text_rule_id: string | null; type: string; name: string }
 export type ReglaContenido = { id: string; metric_id: string; name: string; condition: string; value: string | null }
 
 export type NuevaRegla = {
@@ -113,9 +112,18 @@ export function leerRegla(body: unknown): { ok: true; regla: NuevaRegla } | { ok
 const ROLES: Record<string, string> = { admin: 'Administrador', analyst: 'Analista', viewer: 'Consulta' }
 export const rolVisible = (role: string | null) => (role && Object.hasOwn(ROLES, role) ? ROLES[role] : 'Sin rol')
 
-// ── Content rules and responses: what the board creates ──────────────────────
+// ── Content rules and responses: what the panel's Configuración tab creates ──
+// The panel of each list says which kind of content its rules watch.
+export const TEMA_DE_PANEL: Record<string, keyof typeof TEMAS_DE_CONTENIDO> = {
+  temas: 'temas', 'lista-acciones': 'acciones', preguntas: 'faq', palabras: 'words',
+}
 export const TEMAS_DE_CONTENIDO = { temas: 'Temas', acciones: 'Acciones', faq: 'Preguntas', words: 'Palabras' } as const
-export const CONDICIONES_DE_CONTENIDO = { keyword: 'Palabra clave', ranking: 'Posición', frequency: 'Frecuencia', newentry: 'Entrada nueva' } as const
+export const CONDICIONES_DE_CONTENIDO = {
+  keyword: 'Palabra clave — avisa cuando esta palabra aparece en la lista',
+  ranking: 'Umbral de posición — avisa cuando algo llega a esta posición',
+  frequency: 'Pico de frecuencia — avisa cuando algo se repite tantas veces',
+  newentry: 'Entrada nueva — avisa cuando aparece algo que no estaba',
+} as const
 
 export type NuevaReglaContenido = {
   metric_id: keyof typeof TEMAS_DE_CONTENIDO; name: string; condition: keyof typeof CONDICIONES_DE_CONTENIDO; value: string | null
@@ -132,13 +140,15 @@ export function leerReglaContenido(body: unknown): { ok: true; regla: NuevaRegla
   const value = typeof b.value === 'string' ? b.value.trim() : ''
   if (value.length > 200) return no('El valor admite hasta 200 caracteres.')
   if (condition === 'keyword' && !value) return no('Escribe la palabra clave.')
+  if (condition === 'ranking' && !/^[1-9][0-9]{0,2}$/.test(value)) return no('Escribe la posición: un número entero mayor que 0.')
   if (condition === 'frequency' && !/^[1-9][0-9]{0,5}$/.test(value)) return no('La frecuencia es un número entero mayor que 0.')
-  return { ok: true, regla: { metric_id: b.metric_id as keyof typeof TEMAS_DE_CONTENIDO, name, condition, value: condition === 'keyword' || condition === 'frequency' ? value : null } }
+  const conValor = condition !== 'newentry'
+  return { ok: true, regla: { metric_id: b.metric_id as keyof typeof TEMAS_DE_CONTENIDO, name, condition, value: conValor ? value : null } }
 }
 
 export const TIPOS_DE_RESPUESTA = { alert: 'Alerta', alarm: 'Alarma', action: 'Acción' } as const
-export type PadreDeRespuesta = 'threshold_id' | 'anomaly_rule_id' | 'text_rule_id'
-export const PADRES: PadreDeRespuesta[] = ['threshold_id', 'anomaly_rule_id', 'text_rule_id']
+export type PadreDeRespuesta = 'threshold_id' | 'text_rule_id'
+export const PADRES: PadreDeRespuesta[] = ['threshold_id', 'text_rule_id']
 
 export type NuevaRespuesta = {
   parent: PadreDeRespuesta; parent_id: string; type: keyof typeof TIPOS_DE_RESPUESTA; name: string
@@ -169,4 +179,9 @@ export function leerRespuesta(body: unknown): { ok: true; respuesta: NuevaRespue
     ok: true,
     respuesta: { parent: padres[0], parent_id: b[padres[0]] as string, type, name, channel_ids: [...new Set(ids as string[])], subject, message, autobotz_id: autobotz },
   }
+}
+
+export type RespuestaFila = {
+  id: string; threshold_id: string | null; text_rule_id: string | null; type: string; name: string
+  channel_ids: string[]; subject: string; message: string; trigger_level: number | null; sustained_for_seconds: number | null
 }

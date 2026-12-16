@@ -8,8 +8,8 @@ import { interactionsView } from './tablero.ts'
 import { asBobApp } from './db.ts'
 import { rollbackPool } from './rollback-pool.ts'
 import {
-  createRegla, createReglaContenido, createRespuesta, deleteRegla, deleteReglaContenido, deleteRespuesta, deleteUmbral,
-  readBots, readContactos, readReglas, setReglaActiva,
+  createRegla, createReglaContenido, createRespuesta, deleteReglaContenido, deleteRespuesta, readBots, readContactos,
+  readReglas, readReglasDeContenido, readRespuestas, setReglaActiva, updateReglaContenido,
 } from './tablero-ajustes-db.ts'
 import { readCola } from './tablero-cola.ts'
 import { readContadores } from './tablero-contadores.ts'
@@ -88,53 +88,49 @@ test('an anomaly rule is created complete and on, and only its organization turn
   }
 })
 
-test('rules and responses are created and deleted as bob_app, and only inside the organization', { skip }, async () => {
+test('content rules and their responses are created, edited and deleted as bob_app, and only inside the organization', { skip }, async () => {
   const rb = await rollbackPool(URL!)
   try {
-    const rule = await createRegla(TENANT_A, { metric_id: 'abandoned', name: 'Prueba P3', deviation: 3, direction: 'up', seasonality: 'none', baseline_days: 7 }, rb.pool)
     const text = await createReglaContenido(TENANT_A, { metric_id: 'temas', name: 'Prueba P3', condition: 'keyword', value: 'queja' }, rb.pool)
     const contact = (await readContactos(TENANT_A, rb.pool))[0]?.id
-    const resp = await createRespuesta(TENANT_A, { parent: 'anomaly_rule_id', parent_id: rule, type: 'alert', name: 'R', channel_ids: contact ? [contact] : [], subject: 's', message: 'm', autobotz_id: null }, rb.pool)
-    try {
-      assert.ok(resp)
-      const read = await readReglas(TENANT_A, rb.pool)
-      assert.ok(read.contenido.some((r) => r.id === text))
-      assert.ok(read.respuestas.some((r) => r.id === resp && r.anomaly_rule_id === rule))
-      // Another organization sees none of it, deletes none of it, and cannot hang a response from it.
-      const foreign = await readReglas(TENANT_B, rb.pool)
-      assert.ok(!foreign.respuestas.some((r) => r.id === resp) && !foreign.contenido.some((r) => r.id === text))
-      assert.equal(await createRespuesta(TENANT_B, { parent: 'text_rule_id', parent_id: text, type: 'alert', name: 'x', channel_ids: [], subject: '', message: '', autobotz_id: null }, rb.pool), null)
-      assert.equal(await deleteRespuesta(TENANT_B, resp!, rb.pool), false)
-      assert.equal(await deleteReglaContenido(TENANT_B, text, rb.pool), false)
-      assert.equal(await deleteRegla(TENANT_B, rule, rb.pool), false)
-      // A contact of another organization is refused.
-      const other = (await readContactos(TENANT_B, rb.pool))[0]?.id
-      if (other) assert.equal(await createRespuesta(TENANT_A, { parent: 'text_rule_id', parent_id: text, type: 'alert', name: 'x', channel_ids: [other], subject: '', message: '', autobotz_id: null }, rb.pool), null)
-      // An action with no AutoBotz is the base's refusal, not ours.
-      await assert.rejects(asBobApp(TENANT_A, (db) => db.query("INSERT INTO bob.response_rules (org_id, text_rule_id, type) VALUES ($1, $2, 'action')", [TENANT_A, text]), rb.pool, { write: true }))
-      assert.equal(await deleteRespuesta(TENANT_A, resp!, rb.pool), true)
-      assert.equal(await deleteRespuesta(TENANT_A, resp!, rb.pool), false)
-    } finally {
-      await deleteRegla(TENANT_A, rule, rb.pool)
-      await deleteReglaContenido(TENANT_A, text, rb.pool)
-    }
-    const gone = await readReglas(TENANT_A, rb.pool)
-    assert.ok(!gone.anomalias.some((r) => r.id === rule) && !gone.contenido.some((r) => r.id === text))
+    const resp = await createRespuesta(TENANT_A, { parent: 'text_rule_id', parent_id: text, type: 'alert', name: '', channel_ids: contact ? [contact] : [], subject: 's', message: 'm', autobotz_id: null }, rb.pool)
+    assert.ok(resp)
+    assert.ok((await readReglasDeContenido(TENANT_A, 'temas', rb.pool)).some((r) => r.id === text))
+    assert.equal((await readReglasDeContenido(TENANT_A, 'faq', rb.pool)).some((r) => r.id === text), false)
+    assert.ok((await readRespuestas(TENANT_A, rb.pool)).some((r) => r.id === resp && r.text_rule_id === text))
+    // Edit: the number of a ranking rule.
+    assert.equal(await updateReglaContenido(TENANT_A, text, { metric_id: 'temas', name: 'Otra', condition: 'ranking', value: '3' }, rb.pool), true)
+    const editada = (await readReglasDeContenido(TENANT_A, 'temas', rb.pool)).find((r) => r.id === text)
+    assert.ok(editada && editada.condition === 'ranking' && editada.value === '3' && editada.name === 'Otra')
+    // Another organization sees none of it, changes none of it, and cannot hang a response from it.
+    assert.ok(!(await readReglasDeContenido(TENANT_B, 'temas', rb.pool)).some((r) => r.id === text))
+    assert.ok(!(await readRespuestas(TENANT_B, rb.pool)).some((r) => r.id === resp))
+    assert.equal(await createRespuesta(TENANT_B, { parent: 'text_rule_id', parent_id: text, type: 'alert', name: 'x', channel_ids: [], subject: '', message: '', autobotz_id: null }, rb.pool), null)
+    assert.equal(await updateReglaContenido(TENANT_B, text, { metric_id: 'temas', name: 'x', condition: 'newentry', value: null }, rb.pool), false)
+    assert.equal(await deleteRespuesta(TENANT_B, resp!, rb.pool), false)
+    assert.equal(await deleteReglaContenido(TENANT_B, text, rb.pool), false)
+    // A contact of another organization is refused.
+    const other = (await readContactos(TENANT_B, rb.pool))[0]?.id
+    if (other) assert.equal(await createRespuesta(TENANT_A, { parent: 'text_rule_id', parent_id: text, type: 'alert', name: 'x', channel_ids: [other], subject: '', message: '', autobotz_id: null }, rb.pool), null)
+    // An action with no AutoBotz is the base's refusal, not ours.
+    await assert.rejects(asBobApp(TENANT_A, (db) => db.query("INSERT INTO bob.response_rules (org_id, text_rule_id, type) VALUES ($1, $2, 'action')", [TENANT_A, text]), rb.pool, { write: true }))
+    assert.equal(await deleteRespuesta(TENANT_A, resp!, rb.pool), true)
+    assert.equal(await deleteRespuesta(TENANT_A, resp!, rb.pool), false)
+    // Deleting the rule takes its responses with it.
+    const otra = await createRespuesta(TENANT_A, { parent: 'text_rule_id', parent_id: text, type: 'alarm', name: '', channel_ids: [], subject: '', message: '', autobotz_id: null }, rb.pool)
+    assert.equal(await deleteReglaContenido(TENANT_A, text, rb.pool), true)
+    assert.ok(!(await readRespuestas(TENANT_A, rb.pool)).some((r) => r.id === otra))
   } finally { await rb.end() }
 })
 
-test('deleting a threshold takes its responses with it and touches no other organization', { skip }, async () => {
+test('a response hangs from a threshold of its own organization, and goes with it', { skip }, async () => {
   const rb = await rollbackPool(URL!)
   try {
-    const metric = 'hallucinations'
-    await asBobApp(TENANT_A, (db) => db.query(
-      "INSERT INTO bob.threshold_configs (org_id, metric_id, upper_bound) VALUES ($1, $2, 5) ON CONFLICT DO NOTHING", [TENANT_A, metric]), rb.pool, { write: true })
-    const th = (await asBobApp(TENANT_A, (db) => db.query('SELECT id FROM bob.threshold_configs WHERE metric_id = $1 AND scope_kind = \'company\'', [metric]), rb.pool)).rows[0].id as string
-    const resp = await createRespuesta(TENANT_A, { parent: 'threshold_id', parent_id: th, type: 'alarm', name: 'R', channel_ids: [], subject: '', message: '', autobotz_id: null }, rb.pool)
+    await rb.owner.query("INSERT INTO bob.threshold_configs (org_id, metric_id, upper_bound) VALUES ($1, 'hallucinations', 5) ON CONFLICT DO NOTHING", [TENANT_A])
+    const th = (await rb.owner.query("SELECT id FROM bob.threshold_configs WHERE org_id = $1 AND metric_id = 'hallucinations' AND scope_kind = 'company'", [TENANT_A])).rows[0].id as string
+    const resp = await createRespuesta(TENANT_A, { parent: 'threshold_id', parent_id: th, type: 'alarm', name: '', channel_ids: [], subject: '', message: '', autobotz_id: null }, rb.pool)
     assert.ok(resp)
-    assert.equal(await deleteUmbral(TENANT_B, metric, rb.pool), false)
-    assert.equal(await deleteUmbral(TENANT_A, metric, rb.pool), true)
-    const left = await asBobApp(TENANT_A, (db) => db.query('SELECT 1 FROM bob.response_rules WHERE id = $1', [resp]), rb.pool)
-    assert.equal(left.rows.length, 0)
+    assert.equal(await createRespuesta(TENANT_B, { parent: 'threshold_id', parent_id: th, type: 'alarm', name: '', channel_ids: [], subject: '', message: '', autobotz_id: null }, rb.pool), null)
+    assert.ok((await readRespuestas(TENANT_A, rb.pool)).some((r) => r.id === resp && r.threshold_id === th))
   } finally { await rb.end() }
 })
