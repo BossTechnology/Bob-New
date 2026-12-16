@@ -14,23 +14,24 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # El `main` de BOb-engine (`2d96ecb`, ADR 0007: quien cambia en el
-  # motor algo que lee la web mueve estos pines). Es el motor instalado en
-  # Febor. Trae el total de fila del Slice 3 (`bob_cell_row_total`, #103), el
+  # El `main` de BOb-engine (`b15b72c`, ADR 0007: quien cambia en el
+  # motor algo que lee la web mueve estos pines). Suma al que corre Febor
+  # (`2d96ecb`) el rollup en una pasada (#124), el umbral de duración en
+  # segundos (#126) y la hora pico con zona horaria (#127). Trae el total de fila del Slice 3 (`bob_cell_row_total`, #103), el
   # rol `bob_evaluador` y su timer (#101), la foto de cola (#96) y, desde #122,
   # lo de `release/febor-v2` (D55, Slice 4b, el arreglo O-3).
-  BOB_ENGINE_REF: 2d96ecb10647c3a7c822858e6595222ce53ae4b9
+  BOB_ENGINE_REF: b15b72c5e53efdd74ce9c2de7b34298cf75e54ef
   # Mismo motor; solo lo lee el job de los drill-downs.
-  BOB_ENGINE_REF_SLICE7: 2d96ecb10647c3a7c822858e6595222ce53ae4b9
+  BOB_ENGINE_REF_SLICE7: b15b72c5e53efdd74ce9c2de7b34298cf75e54ef
   # Mismo motor; solo lo lee el job del sentimiento.
-  BOB_ENGINE_REF_SLICE4: 2d96ecb10647c3a7c822858e6595222ce53ae4b9
+  BOB_ENGINE_REF_SLICE4: b15b72c5e53efdd74ce9c2de7b34298cf75e54ef
   # Mismo motor; solo lo lee el job de la cola (contrato §6.9, bob_queue_state).
-  BOB_ENGINE_REF_QUEUE: 2d96ecb10647c3a7c822858e6595222ce53ae4b9
+  BOB_ENGINE_REF_QUEUE: b15b72c5e53efdd74ce9c2de7b34298cf75e54ef
   # Same CLI version as BOb-engine's own CI.
   SUPABASE_CLI_VERSION: 2.120.0
   # El commit de BOb-engine de cuyo feeder/main.mjs lee lib/bob/caja-feeder-vars.test.ts las variables del feeder,
   # y de cuyo scripts/caja/ lee lib/bob/caja-evaluador.test.ts el timer que empaqueta deploy/caja. Mismo `main`.
-  BOB_FEEDER_ENGINE_REF: 2d96ecb10647c3a7c822858e6595222ce53ae4b9
+  BOB_FEEDER_ENGINE_REF: b15b72c5e53efdd74ce9c2de7b34298cf75e54ef
 
 jobs:
   static:
