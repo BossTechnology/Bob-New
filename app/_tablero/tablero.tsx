@@ -62,11 +62,11 @@ export async function Tablero({ search }: { search: TableroSearch }) {
   // A centre and a panel are never open together.
   const centro = leerCentro(search)
   const enCentro = centro
-    ? await contenidoDeCentro(centro.centro, centro.filtro, boxOrgId(), read, consulta)
+    ? await contenidoDeCentro(centro.centro, centro.filtro, boxOrgId(), read, consulta, filtros.q, audience)
     : null
   const panel = centro ? null : leerPanel(search)
   const contenido = panel
-    ? await contenidoDe(panel, read, audience, boxOrgId(), filtros.q.tz, bobeeConfigured())
+    ? await contenidoDe(panel, read, audience, boxOrgId(), filtros.q, bobeeConfigured())
     : null
 
   return (

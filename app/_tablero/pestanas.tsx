@@ -1,11 +1,12 @@
 // What each tab of the panel shows.
 import Link from 'next/link'
+import type { Query } from '@/lib/bob/projection-reader.ts'
 import type { Audience } from '@/lib/bob/screen-copy.ts'
 import type { TableroRead } from '@/lib/bob/tablero.ts'
 import { actividad, type DetalleMetrica, type Panel } from '@/lib/bob/tablero-panel.ts'
 import { readDetalleMetrica, readQuien } from '@/lib/bob/tablero-db.ts'
 import { quienDe } from '@/lib/bob/tablero-quien.ts'
-import { alertasDePanel } from './centros'
+import { accionesDePanel, alertasDePanel, anomaliasDePanel } from './centros'
 import { Bloques } from './panel'
 import { Quien } from './quien'
 import styles from './tablero.module.css'
@@ -17,8 +18,9 @@ const horaEn = (tz: string | undefined) => (d: Date) =>
   new Date(d.getTime() - (Number(tz) || 0) * 60_000).toISOString().slice(11, 16) + (tz === undefined ? ' UTC' : '')
 
 export async function contenidoDe(
-  panel: Panel, read: TableroRead, a: Audience, orgId: string, tz: string | undefined, bobee: boolean,
+  panel: Panel, read: TableroRead, a: Audience, orgId: string, periodo: Query, bobee: boolean,
 ): Promise<React.ReactNode> {
+  const tz = periodo.tz
   if (panel.pestana === 'actividad' && panel.actor && panel.metrica) {
     try {
       const { read: detras, instancias } = await readQuien(orgId, panel.metrica, panel.actor, read.window)
@@ -47,8 +49,7 @@ export async function contenidoDe(
       ? <Nota><Link href="/bob/bobee">Abrir BObee</Link></Nota>
       : <Nota>BObee está apagado en esta caja.</Nota>
   }
-  const [href, texto] = panel.pestana === 'anomalias' ? ['/bob/anomalies', 'Anomalías']
-      : panel.pestana === 'acciones' ? ['/bob/actions', 'Acciones']
-        : ['/bob/thresholds', 'Umbrales']
-  return <Nota>Todavía no está en este panel. <Link href={href}>Abrir {texto}</Link>.</Nota>
+  if (panel.pestana === 'anomalias') return anomaliasDePanel(orgId, read, panel.canal, periodo, a)
+  if (panel.pestana === 'acciones') return accionesDePanel(orgId, panel.metrica)
+  return <Nota>Todavía no está en este panel. <Link href="/bob/thresholds">Abrir Umbrales</Link>.</Nota>
 }

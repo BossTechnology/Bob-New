@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  alertasDelTablero, conCentro, filtrarAlertas, leerCentro, patrones, tarjetaAccion, tarjetaAlerta,
+  alertasDelTablero, conCentro, enCola, tarjetaAnomalia, tarjetaConfigurada, filtrarAlertas, leerCentro, patrones, tarjetaAccion, tarjetaAlerta,
 } from './tablero-centros.ts'
 import type { AlertItem } from './alerts-db.ts'
 
@@ -54,4 +54,20 @@ test('no intention state ever reads as sent', () => {
     const t = tarjetaAccion({ id: 'i', alert_log_id: '1', state, alert_type: 'upper', metric_id: 'abandoned', metric_name: 'x', channel_name: null, created_at: at(1), drained_at: null })
     assert.doesNotMatch(t.tipo, /enviad[oa]\b(?<!sin enviar)|entregad/i, state)
   }
+})
+
+test('a detection shows as it came; evidence is for the technical reader', () => {
+  const d = { org_id: 'o', source: 'flink', detection_id: 'd1', channel_id: null, detection: 'Caída de tráfico', detected_at: at(1), confidence: 0.87,
+    infra_evidence: { pod: 'x' }, business_evidence: null, correlation_id: null, source_watermark: null, reasons: [] }
+  const v = tarjetaAnomalia(d, () => 'Canal', 'viewer')
+  assert.deepEqual([v.titulo, v.tipo, v.lineas], ['Caída de tráfico', 'Toda la organización', ['Confianza 87 %']])
+  assert.equal(tarjetaAnomalia(d, () => 'Canal', 'technical').lineas.length, 2)
+  assert.equal(tarjetaAnomalia({ ...d, detection: 'escalation_spike' }, () => 'Canal', 'viewer').titulo, 'Anomalía detectada')
+  assert.equal(tarjetaAnomalia({ ...d, detection: 'escalation_spike' }, () => 'Canal', 'technical').titulo, 'escalation_spike')
+  assert.deepEqual(tarjetaAnomalia({ ...d, confidence: null }, () => 'Canal', 'viewer').lineas, [])
+})
+
+test('only what waits to be transmitted is «en cola»; a configured rule says from where', () => {
+  assert.deepEqual(['queued', 'awaiting_approval', 'drained', 'suppressed'].map((state) => enCola({ state })), [true, true, false, false])
+  assert.deepEqual(tarjetaConfigurada({ id: 'r', nombre: 'Reiniciar', metrica: 'abandoned', alcance: null, nivel: null }).lineas, ['Al pasar el límite'])
 })

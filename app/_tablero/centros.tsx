@@ -3,8 +3,13 @@
 import Link from 'next/link'
 import { readActions } from '@/lib/bob/actions-db.ts'
 import { readAlerts } from '@/lib/bob/alerts-db.ts'
+import { readAnomaliesScreen } from '@/lib/bob/anomalies-db.ts'
+import type { Query } from '@/lib/bob/projection-reader.ts'
+import type { Audience } from '@/lib/bob/screen-copy.ts'
+import { readThresholds } from '@/lib/bob/thresholds-db.ts'
 import {
-  alertasDelTablero, conCentro, filtrarAlertas, FILTROS_ALERTA, patrones, tarjetaAccion, tarjetaAlerta, type Centro,
+  alertasDelTablero, conCentro, enCola, filtrarAlertas, FILTROS_ACCION, FILTROS_ALERTA, FILTROS_ANOMALIA, patrones,
+  tarjetaAccion, tarjetaAlerta, tarjetaAnomalia, tarjetaConfigurada, type Centro, type Configurada,
 } from '@/lib/bob/tablero-centros.ts'
 import type { TableroRead } from '@/lib/bob/tablero.ts'
 import { Tarjetas } from './tarjetas'
@@ -64,17 +69,102 @@ async function alertas(orgId: string, read: TableroRead, consulta: string, filtr
   )
 }
 
+// The response rules of one kind, with the metric their limit is on.
+async function configuradas(orgId: string, tipo: 'action' | 'alarm'): Promise<Configurada[]> {
+  const t = await readThresholds(orgId)
+  return t.responses.filter((r) => r.type === tipo).map((r) => {
+    const limite = t.thresholds.find((x) => x.id === r.threshold_id)
+    return { id: r.id, nombre: r.name, metrica: limite?.metric_id ?? '', alcance: limite?.scope_ref ?? null, nivel: r.trigger_level }
+  })
+}
+
+const nombreDe = (read: TableroRead) => (id: string) => read.channels.find((c) => c.id === id)?.name ?? 'Canal'
+
+async function anomalias(orgId: string, read: TableroRead, consulta: string, filtro: string, periodo: Query, a: Audience) {
+  const s = await readAnomaliesScreen(orgId, periodo)
+  const pildoras = <Pildoras consulta={consulta} centro="anomalias" filtro={filtro} pildoras={FILTROS_ANOMALIA} />
+  if (!s.present) return <>{pildoras}<Nota>La detección de anomalías no está disponible en esta caja.</Nota></>
+  if (filtro === 'resueltas') return <>{pildoras}<Nota>BOb no sabe todavía cuándo termina una anomalía.</Nota></>
+  if (filtro === 'respuestas') return <>{pildoras}<Nota>Las anomalías se muestran; BOb todavía no responde a ellas.</Nota></>
+  const mias = s.detections.filter((d) => d.channel_id === null || read.window.channelIds.includes(d.channel_id))
+  const porCanal = new Map<string, number>()
+  for (const d of mias) if (d.channel_id) porCanal.set(d.channel_id, (porCanal.get(d.channel_id) ?? 0) + 1)
+  return (
+    <>
+      {pildoras}
+      {s.sourceAbsent && <Nota>La fuente de anomalías no está confirmada hasta el final del periodo: puede haber más.</Nota>}
+      <Seccion titulo="Anomalías">
+        <Tarjetas tarjetas={mias.map((d) => tarjetaAnomalia(d, nombreDe(read), a))} vacio={s.sourceAbsent ? 'Sin dato.' : 'No hay anomalías en este periodo.'} />
+      </Seccion>
+      <Seccion titulo="Patrones">
+        {porCanal.size === 0 ? <Nota>Sin anomalías no hay patrón.</Nota>
+          : [...porCanal].sort((x, y) => y[1] - x[1]).map(([id, n]) => <Nota key={id}>{nombreDe(read)(id)}: {n}</Nota>)}
+      </Seccion>
+      <Seccion titulo="Causa raíz y cadena"><Nota>Sin dato.</Nota></Seccion>
+    </>
+  )
+}
+
+async function acciones(orgId: string, consulta: string, filtro: string) {
+  const pildoras = <Pildoras consulta={consulta} centro="acciones" filtro={filtro} pildoras={FILTROS_ACCION} />
+  if (filtro === 'configuradas') {
+    return <>{pildoras}<Tarjetas tarjetas={(await configuradas(orgId, 'action')).map(tarjetaConfigurada)} vacio="No hay acciones configuradas." /></>
+  }
+  const r = await readActions(orgId, { limit: MAX })
+  const lista = filtro === 'historial' ? r.actions.filter((x) => !enCola(x)) : r.actions.filter(enCola)
+  return (
+    <>
+      {pildoras}
+      <Nota>BOb todavía no transmite: ninguna acción de esta lista está confirmada como hecha.</Nota>
+      <Tarjetas tarjetas={lista.map(tarjetaAccion)} vacio={filtro === 'historial' ? 'No hay historial.' : 'No hay acciones en cola.'} />
+    </>
+  )
+}
+
 export async function contenidoDeCentro(
-  centro: Centro, filtro: string, orgId: string, read: TableroRead, consulta: string,
+  centro: Centro, filtro: string, orgId: string, read: TableroRead, consulta: string, periodo: Query, a: Audience,
 ): Promise<React.ReactNode> {
   try {
     if (centro === 'alertas') return await alertas(orgId, read, consulta, filtro)
+    if (centro === 'anomalias') return await anomalias(orgId, read, consulta, filtro, periodo, a)
+    if (centro === 'acciones') return await acciones(orgId, consulta, filtro)
   } catch (e) {
     console.error(`tablero: ${centro} centre failed`, e)
     return <Nota>No se pudo leer este centro en este momento.</Nota>
   }
-  const [href, texto] = centro === 'anomalias' ? ['/bob/anomalies', 'Anomalías'] : ['/bob/actions', 'Acciones']
-  return <Nota>Todavía no está en este centro. <Link href={href}>Abrir {texto}</Link>.</Nota>
+  return <Nota>Todavía no hay alarmas en BOb.</Nota>
+}
+
+// A panel's Anomalías tab: a detection belongs to a channel, never to a metric.
+export async function anomaliasDePanel(orgId: string, read: TableroRead, canal: string | null, periodo: Query, a: Audience) {
+  if (!canal) return <Nota>Las anomalías no se asignan a una métrica. Se ven en su centro y por canal.</Nota>
+  try {
+    const s = await readAnomaliesScreen(orgId, periodo)
+    if (!s.present) return <Nota>La detección de anomalías no está disponible en esta caja.</Nota>
+    const mias = s.detections.filter((d) => d.channel_id === canal)
+    return <Tarjetas tarjetas={mias.map((d) => tarjetaAnomalia(d, nombreDe(read), a))} vacio={s.sourceAbsent ? 'Sin dato.' : 'No hay anomalías en este periodo.'} />
+  } catch (e) {
+    console.error('tablero: anomalies tab failed', e)
+    return <Nota>No se pudieron leer las anomalías en este momento.</Nota>
+  }
+}
+
+// A panel's Acciones tab: what is configured for the metric and what was queued.
+export async function accionesDePanel(orgId: string, metrica: string | null) {
+  if (!metrica) return <Nota>Esta pieza no tiene acciones propias.</Nota>
+  try {
+    const reglas = (await configuradas(orgId, 'action')).filter((r) => r.metrica === metrica)
+    const r = await readActions(orgId, { limit: MAX })
+    return (
+      <>
+        <Seccion titulo="Configuradas"><Tarjetas tarjetas={reglas.map(tarjetaConfigurada)} vacio="No hay acciones configuradas para esta métrica." /></Seccion>
+        <Seccion titulo="En cola e historial"><Tarjetas tarjetas={r.actions.filter((x) => x.metric_id === metrica).map(tarjetaAccion)} vacio="Ninguna." /></Seccion>
+      </>
+    )
+  } catch (e) {
+    console.error('tablero: actions tab failed', e)
+    return <Nota>No se pudieron leer las acciones en este momento.</Nota>
+  }
 }
 
 // A panel's Alertas tab: the same cards, of one metric or one channel.
