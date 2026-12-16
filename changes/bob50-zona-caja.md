@@ -1,0 +1,4 @@
+- Zona horaria de la caja (BOB-50, decisión 1): `BOB_TIMEZONE` en `config/caja.env`, una por caja. `PUT /api/bob/thresholds/:metricId` guarda `peak_timezone` con ella y no con lo que mande el cuerpo. Sin la línea, UTC; con un motor sin la columna (antes de 3.5), UTC no se escribe y otra zona se rechaza como antes.
+- `deploy.sh`/`rollback.sh` aceptan la clave; `bob-web` no arranca si no es una zona IANA.
+- El tablero deja de mostrar «Horas de UTC».
+- Para Febor: la consulta de `docs/caja/instalar-y-volver-atras.md` deja en la zona de la caja los umbrales ya guardados (hoy en UTC).

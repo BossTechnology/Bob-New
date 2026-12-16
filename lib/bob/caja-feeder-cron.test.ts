@@ -276,7 +276,7 @@ test('caja.env, which compose hands bob-web and the feeder by env_file, holds on
     const ok = (t: string, what: string) => { writeFileSync(f, t); const r = b.run('comprobar_caja_env && echo aceptado'); assert.match(r.out, /aceptado$/, `${what}: ${r.out}`) }
     const no = (t: string, what: string) => { writeFileSync(f, t); const r = b.run('comprobar_caja_env && echo aceptado'); assert.equal(r.rc, 2, `${what}: ${r.out}`); assert.match(r.out, /^no-empieza: .*caja\.env/m) }
     ok(base, 'the four keys of the runbook')
-    ok(`# comentario\n\n${base}BOB_DB_PORT=5432\nBOB_DB_NAME=postgres\nBOB_PROXY_HOPS=1\nBOB_VECINOS_TENANT=febor\n`, 'with the optional ones')
+    ok(`# comentario\n\n${base}BOB_DB_PORT=5432\nBOB_DB_NAME=postgres\nBOB_PROXY_HOPS=1\nBOB_VECINOS_TENANT=febor\nBOB_TIMEZONE=America/Bogota\n`, 'with the optional ones')
     no(`${base}BOB_APP_CLAVE=x\n`, 'a password')
     no(`${base}BOB_DATABASE_URL=postgresql://bob_app:x@h/db\n`, 'a DSN')
     no(`${base}SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOi\n`, 'a token')

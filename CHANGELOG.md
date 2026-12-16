@@ -3,6 +3,7 @@
 Una línea por cambio entregado, en lenguaje de usuario.
 
 ## Sin publicar
+- Tablero, Configuración: las ventanas pico se guardan en la zona horaria de la caja (`BOB_TIMEZONE` en `config/caja.env`, UTC si no está), sin selector en pantalla, y se quita la nota «Horas de UTC». Los umbrales ya guardados toman la zona al volver a guardarlos, o con la consulta del runbook. `bob-web` no arranca con una zona que no existe.
 - Tablero, Configuración, como en la demo: «+ Respuesta» y «+ Regla» caben en una línea también en el teléfono; la confirmación del × es una sola franja (el texto a la izquierda, Quitar y Cancelar a la derecha); una respuesta nueva abre con su fila (icono, tipo y ×); al guardarla sale el aviso «Respuesta guardada».
 - Tablero (`/`), Configuración, como en la demo: botón «+ Respuesta» con Alerta, Alarma o Acción (Enviar a, Asunto, Plantilla del mensaje, Guardar, Cancelar) en los límites; y en Temas, Acciones, Preguntas y Palabras, «Reglas de contenido» con «+ Regla» (palabra clave, posición, frecuencia o entrada nueva, con sus respuestas). Quitar una respuesta o una regla pide confirmación dentro de la fila. Las pantallas /bob/* no cambian.
 - Tablero, pestaña Configuración: una ventana pico nueva empieza «Entre semana», como en la demo, y el botón «Crear umbral» se lee en blanco sobre negro (antes, texto negro sobre negro).

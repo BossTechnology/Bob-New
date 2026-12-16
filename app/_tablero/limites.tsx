@@ -53,7 +53,7 @@ export async function limitesDePanel(orgId: string, metrica: string | null, a: A
           puedeEditar={canEdit}
           t={{
             metricId: t.metric_id, duracion: read.durations?.includes(t.metric_id) === true, upper: t.upper_bound, lower: t.lower_bound,
-            peakMode: t.peak_mode, windows: t.peak_windows, zonas: read.zonas === true, zona: t.peak_timezone ?? null,
+            peakMode: t.peak_mode, windows: t.peak_windows, zonas: read.zonas === true,
             cooldown: t.cooldown_seconds, escalation: t.escalation_after_seconds, dwell: t.recovery_dwell_seconds,
           }}
         >

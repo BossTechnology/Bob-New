@@ -13,6 +13,7 @@ Términos del proyecto y su significado exacto. Úsalos en código, commits, doc
 | SR-1 | El identificador (slug) de la organización es el `bzzz.tenant` de la caja, `BOB_VECINOS_TENANT` en `caja.env`. Si no coinciden, ningún canal de origen se llena; la pantalla de Configuración no escribe mientras no coincidan | `lib/bob/channel-sources.ts` |
 | No configurado | Ningún canal de la selección declara la capacidad o la declaración que la fila necesita (contrato §5, §9.1, §9.2) | `lib/bob/matrix.ts` |
 | Organización de la caja | El único `org_id` de una caja (P5); bajo su claim lee `bob_app` | `BOB_ORG_ID` |
+| Zona de la caja | La zona horaria de una caja, una sola (BOB-50); las ventanas pico se guardan en ella. Sin ella, UTC | `BOB_TIMEZONE` en `config/caja.env` |
 | Sin acceso | Cuenta de GoTrue sin fila en `bob.users`, o con `active` distinto de verdadero. En la caja recibe 403; no es `viewer` | `lib/bob/roles.ts`, `lib/bob/box-proxy.ts` |
 | Modo caja | La app corriendo como BOb v1 dentro de una caja: lee `bob` como `bob_app`, sesión contra el GoTrue de la caja, sin service role ni PostgREST | `BOB_CAJA=1`, `lib/bob/runtime.ts` |
 | Superficie de la caja | La lista de rutas que el modo caja sirve; lo que no está en ella responde 404 | `lib/bob/surface.ts` |

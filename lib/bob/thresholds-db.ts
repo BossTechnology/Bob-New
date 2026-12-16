@@ -201,9 +201,11 @@ export async function saveThreshold(
   orgId: string, metricId: string, p: ThresholdPatch, source?: Pool,
 ): Promise<SavedThreshold> {
   return asBobApp(orgId, async (db) => {
-    const zona = p.peak_timezone
+    const zonas = await conZonas(db)
+    // Before 3.5 there is no column: UTC is what that engine reads anyway.
+    const zona = !zonas && p.peak_timezone === 'UTC' ? undefined : p.peak_timezone
     // Saved where nothing reads them, days and zones would only look applied.
-    if ((zona !== undefined || p.peak_windows.some((w) => w.days)) && !(await conZonas(db))) throw new PeakUnsupportedError()
+    if ((zona !== undefined || p.peak_windows.some((w) => w.days)) && !zonas) throw new PeakUnsupportedError()
     const { rows } = await db.query(`
       INSERT INTO bob.threshold_configs
         (org_id, metric_id, upper_bound, lower_bound, peak_mode, peak_windows,

@@ -51,7 +51,7 @@ services:
     # Configuración, no secretos: BOB_ORG_ID, BOB_GOTRUE_URL
     # (http://bzzz-supabase-auth:9999), BOB_DB_HOST (bzzz-supabase-db),
     # BOB_PORTAL_URL (el origen https del portal) y, si hacen falta,
-    # BOB_DB_PORT, BOB_DB_NAME y BOB_PROXY_HOPS.
+    # BOB_DB_PORT, BOB_DB_NAME, BOB_PROXY_HOPS y BOB_TIMEZONE (la zona de la caja).
     env_file:
       - ${BOB_RAIZ:-/opt/bob}/config/caja.env
     environment:
