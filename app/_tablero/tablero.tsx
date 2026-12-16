@@ -18,6 +18,8 @@ import { Actionables } from './panel'
 import { contenidoDe } from './pestanas'
 import { contenidoDeCentro } from './centros'
 import { PanelMarco } from './panel-marco'
+import { contenidoDeAjustes } from './ajustes'
+import { conAjustes, leerAjustes, SECCIONES } from '@/lib/bob/tablero-ajustes.ts'
 import { Marco } from './marco'
 import { Refresco } from './refresco'
 import { Rendimiento } from './rendimiento'
@@ -59,14 +61,17 @@ export async function Tablero({ search }: { search: TableroSearch }) {
   }
 
   const contadores = await readContadores(boxOrgId(), undefined, filtros.q)
-  // A centre and a panel are never open together.
-  const centro = leerCentro(search)
+  // Settings, a centre and a panel are never open together.
+  const puedeEditar = gate.role === 'admin' || gate.role === 'analyst'
+  const ajustes = leerAjustes(search)
+  const enAjustes = ajustes ? await contenidoDeAjustes(ajustes, boxOrgId(), puedeEditar) : null
+  const centro = ajustes ? null : leerCentro(search)
   const enCentro = centro
     ? await contenidoDeCentro(centro.centro, centro.filtro, boxOrgId(), read, consulta, filtros.q, audience)
     : null
-  const panel = centro ? null : leerPanel(search)
+  const panel = ajustes || centro ? null : leerPanel(search)
   const contenido = panel
-    ? await contenidoDe(panel, read, audience, boxOrgId(), filtros.q, bobeeConfigured(), gate.role === 'admin' || gate.role === 'analyst')
+    ? await contenidoDe(panel, read, audience, boxOrgId(), filtros.q, bobeeConfigured(), puedeEditar)
     : null
 
   return (
@@ -110,6 +115,11 @@ export async function Tablero({ search }: { search: TableroSearch }) {
           </div>
         </div>
       </main>
+      {ajustes && (
+        <PanelMarco titulo={SECCIONES[ajustes]} cerrar={conAjustes(consulta, null)}>
+          <div className={styles.cuerpo}>{enAjustes}</div>
+        </PanelMarco>
+      )}
       {centro && (
         <PanelMarco centro titulo={CENTROS[centro.centro]} cerrar={conCentro(consulta, null)}>
           <div className={styles.cuerpo}>{enCentro}</div>

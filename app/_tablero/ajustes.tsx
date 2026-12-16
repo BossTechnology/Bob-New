@@ -1,0 +1,14 @@
+// The content of each settings section the menu opens.
+import type { Seccion } from '@/lib/bob/tablero-ajustes.ts'
+import { readContactos } from '@/lib/bob/tablero-ajustes-db.ts'
+import { AutoComm } from './autocomm'
+import { Nota } from './centros'
+
+export async function contenidoDeAjustes(seccion: Seccion, orgId: string, puedeEditar: boolean) {
+  try {
+    return <AutoComm contactos={await readContactos(orgId)} puedeEditar={puedeEditar} />
+  } catch (e) {
+    console.error(`tablero: ${seccion} settings failed`, e)
+    return <Nota>No se pudo leer esta sección en este momento.</Nota>
+  }
+}

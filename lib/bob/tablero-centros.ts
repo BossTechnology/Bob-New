@@ -25,7 +25,7 @@ export function leerCentro(search: Search): { centro: Centro; filtro: string } |
 // The URL with a centre open (one pill of it) or none; a panel closes it.
 export function conCentro(consulta: string, centro: Centro | null, filtro?: string): string {
   const p = new URLSearchParams(consulta)
-  for (const k of ['centro', 'filtro', 'panel', 'pestana']) p.delete(k)
+  for (const k of ['centro', 'filtro', 'panel', 'pestana', 'ajustes']) p.delete(k)
   if (centro) p.set('centro', centro)
   if (centro && filtro && filtro !== 'todas') p.set('filtro', filtro)
   const q = p.toString()
