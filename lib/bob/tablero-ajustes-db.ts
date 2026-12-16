@@ -50,3 +50,8 @@ export async function setReglaActiva(orgId: string, id: string, enabled: boolean
     'UPDATE bob.anomaly_rules SET enabled = $2 WHERE id = $1 AND method IS NOT NULL', [id, enabled])).rowCount === 1,
   source, { write: true })
 }
+
+export async function readOrganizacion(orgId: string, source?: Pool): Promise<string | null> {
+  return asBobApp(orgId, async (db) => (await db.query(
+    'SELECT name FROM bob.organizations WHERE id = $1', [orgId])).rows[0]?.name ?? null, source)
+}

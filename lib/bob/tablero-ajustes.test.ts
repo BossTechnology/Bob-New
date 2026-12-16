@@ -1,7 +1,7 @@
 // BOB-50 wave 3: the settings of the menu. Invented data.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { conAjustes, leerAjustes, leerDestinos, leerRegla, METRICAS_DE_ANOMALIA, referenciaVisible, verificacion } from './tablero-ajustes.ts'
+import { conAjustes, leerAjustes, leerDestinos, leerRegla, METRICAS_DE_ANOMALIA, referenciaVisible, rolVisible, verificacion } from './tablero-ajustes.ts'
 
 test('the URL opens only a known section, keeping the period', () => {
   assert.equal(leerAjustes({ ajustes: 'constructor' }), null)
@@ -39,4 +39,10 @@ test('an anomaly rule needs a countable metric and the limits of the base', () =
   }
   assert.equal(leerRegla(null).ok, false)
   assert.ok(!METRICAS_DE_ANOMALIA.includes('interaction_duration'))
+})
+
+test('the role is said in words, and an unknown one is not a role', () => {
+  assert.equal(rolVisible('viewer'), 'Consulta')
+  assert.equal(rolVisible('constructor'), 'Sin rol')
+  assert.equal(rolVisible(null), 'Sin rol')
 })
