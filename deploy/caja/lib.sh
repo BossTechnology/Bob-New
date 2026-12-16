@@ -308,11 +308,13 @@ fallo_y_parar() {
 }
 
 # /opt/bob y secrets/: de root y sin escritura para otros; en secrets/, cada entrada un fichero normal (sin enlaces
-# ni directorios, salvo vecinos/, que mira comprobar_vecinos), 600 o 400, y del usuario que lo lee: migrador.env de root y el resto de 65534 (bob-web y el feeder
+# ni directorios, salvo vecinos/, que mira comprobar_vecinos), 600 o 400, y del usuario que lo lee: migrador.env y evaluador.env de root y el resto de 65534 (bob-web y el feeder
 # corren con ese usuario: un 600 de root no lo podrían leer). En el banco, del que lo corre.
 # migrador.env no lo lee nada de este paquete: lo escribe el alta de Bzzz (generar-secretos-vecina.sh bob) y lo lee
 # `firma-instalacion … resto` de BOb-engine (MIGRADOR_ENV, por defecto aquí). Ningún contenedor lo monta, y el
 # chequeo de aislamiento falla si alguno lo hiciera (monta secretos de otro y MIGRADOR_CLAVE cae por el patrón).
+# evaluador.env tampoco lo monta ningún contenedor: lo escribe `generar-secretos-bob.sh --evaluador` de Bzzz y lo lee
+# systemd como root (LoadCredential de bob-evaluar.service). Uno del usuario de los contenedores no se acepta.
 modo_de() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }
 dueno_de() { stat -c %u "$1" 2>/dev/null || stat -f %u "$1"; }
 enlaces_de() { stat -c %h "$1" 2>/dev/null || stat -f %l "$1"; }
@@ -383,7 +385,8 @@ comprobar_raiz_y_secretos() {
     m=$(modo_de "$f"); [ "$m" = 600 ] || [ "$m" = 400 ] || no_empieza "secrets/$n tiene permisos $m: tiene que ser 600"
     u=$(dueno_de "$f")
     case "$n" in
-      migrador.env) [ "$u" = "$root" ] || no_empieza "secrets/$n es del uid $u: tiene que ser de root" ;;
+      migrador.env|evaluador.env)
+                    [ "$u" = "$root" ] || no_empieza "secrets/$n es del uid $u: tiene que ser de root" ;;
       *)            [ "$u" = "$app" ]  || no_empieza "secrets/$n es del uid $u: tiene que ser del $app (el usuario de los contenedores)" ;;
     esac
   done < <(find "$raiz/secrets" -mindepth 1 -maxdepth 1 -print0)
