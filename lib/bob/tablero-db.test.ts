@@ -5,7 +5,7 @@ import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import pg from 'pg'
 import { interactionsView } from './tablero.ts'
-import { readContactos } from './tablero-ajustes-db.ts'
+import { readBots, readContactos } from './tablero-ajustes-db.ts'
 import { readCola } from './tablero-cola.ts'
 import { readContadores } from './tablero-contadores.ts'
 import { readDetalleMetrica, readQuien, readTablero } from './tablero-db.ts'
@@ -63,4 +63,9 @@ test('the queue of each kind reads as bob_app', { skip }, async () => {
 test('contacts read as bob_app, of one organization', { skip }, async () => {
   const foreign = new Set((await readContactos(TENANT_B, pool!)).map((c) => c.id))
   for (const c of await readContactos(TENANT_A, pool!)) assert.ok(!foreign.has(c.id))
+})
+
+test('AutoBotz read as bob_app, of one organization', { skip }, async () => {
+  const foreign = new Set((await readBots(TENANT_B, pool!)).map((b) => b.id))
+  for (const b of await readBots(TENANT_A, pool!)) assert.ok(!foreign.has(b.id))
 })
