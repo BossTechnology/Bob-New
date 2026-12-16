@@ -66,7 +66,7 @@ export async function Tablero({ search }: { search: TableroSearch }) {
     : null
   const panel = centro ? null : leerPanel(search)
   const contenido = panel
-    ? await contenidoDe(panel, read, audience, boxOrgId(), filtros.q, bobeeConfigured())
+    ? await contenidoDe(panel, read, audience, boxOrgId(), filtros.q, bobeeConfigured(), gate.role === 'admin' || gate.role === 'analyst')
     : null
 
   return (
