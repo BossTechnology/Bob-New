@@ -30,6 +30,8 @@ export type Panel = {
   // The metric its alerts, limits and actions hang from. null: it has none.
   metrica: string | null
   canal: string | null
+  // Set on «quién está detrás»: the actor of the cell that was clicked.
+  actor: keyof typeof ACTORES | null
 }
 
 type Search = Record<string, string | string[] | undefined>
@@ -41,16 +43,21 @@ export function leerPanel(search: Search): Panel | null {
   if (!clave) return null
   const [tipo, ...resto] = clave.split(':')
   const arg = resto.join(':')
-  const metrica = tipo === 'metrica' && arg in METRICAS ? arg : clave === 'tiempo' ? 'interaction_duration' : null
+  // quien:<metric>:<actor>, only for the counts (they are the ones with actors).
+  const [m, x] = arg.split(':')
+  const quien = tipo === 'quien' && m in METRICAS && m !== 'response_time' && x in ACTORES
+  const actor = quien ? x as keyof typeof ACTORES : null
+  const metrica = quien ? m : tipo === 'metrica' && arg in METRICAS ? arg : clave === 'tiempo' ? 'interaction_duration' : null
   const canal = tipo === 'canal' && arg ? arg : null
-  if (!(clave in TITULOS) && !(tipo === 'metrica' && metrica) && !canal) return null
+  if (!(clave in TITULOS) && !(tipo === 'metrica' && metrica) && !canal && !quien) return null
   const pedida = one(search.pestana)
   const pestana = PESTANAS.find(([id]) => id === pedida)?.[0] ?? 'actividad'
-  return { clave, pestana, metrica, canal }
+  return { clave, pestana, metrica, canal, actor }
 }
 
 export function tituloDe(p: Panel, channels: { id: string; name: string }[]): string {
   if (p.canal) return channels.find((c) => c.id === p.canal)?.name ?? 'Canal'
+  if (p.actor) return `${METRICAS[p.metrica as string]} · ${ACTORES[p.actor]}`
   if (p.clave.startsWith('metrica:')) return METRICAS[p.metrica as string]
   return TITULOS[p.clave]
 }

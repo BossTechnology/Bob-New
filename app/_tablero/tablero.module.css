@@ -186,3 +186,13 @@
 .tabla th,.tabla td{border-bottom:1px solid var(--gray-border);padding:7px 6px 7px 0;text-align:right;font-weight:600}
 .tabla th:first-child{text-align:left;font-weight:500}
 .tabla thead th{font-size:10px;color:var(--gray-light);font-weight:700}
+
+/* Quién está detrás */
+.buscar{width:100%;box-sizing:border-box;font:inherit;border:1px solid var(--gray-border);border-radius:8px;padding:8px 10px;margin-bottom:10px}
+.persona{border-bottom:1px solid var(--gray-border)}
+.persona summary{display:flex;justify-content:space-between;gap:10px;padding:9px 0;cursor:pointer;list-style:none;font-weight:600}
+.persona summary small{display:block;font-size:11px;font-weight:500;color:var(--gray-mid)}
+.apagada summary{color:var(--gray-light)}
+.persona dl{margin:0 0 10px;font-size:11px;color:var(--gray-mid)}
+.persona dt{font-weight:700;margin-top:6px}
+.persona dd{margin:0}

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import pg from 'pg'
 import { interactionsView } from './tablero.ts'
 import { readContadores } from './tablero-contadores.ts'
-import { readDetalleMetrica, readTablero } from './tablero-db.ts'
+import { readDetalleMetrica, readQuien, readTablero } from './tablero-db.ts'
 
 const URL = process.env.BOB_TEST_DATABASE_URL
 const TENANT_A = 'aaaaaaaa-0000-4000-8000-000000000001'
@@ -40,4 +40,13 @@ test('a metric detail reads its own organization and nothing of another', { skip
   const foreign = await readDetalleMetrica(TENANT_B, 'resolved', a.window, pool!)
   assert.ok(own.porCanal.length > 0)
   assert.deepEqual(foreign, { porCanal: [], recientes: [] })
+})
+
+test('who is behind a count reads its own organization and nothing of another', { skip }, async () => {
+  const a = await readTablero(TENANT_A, WINDOW, pool!)
+  const own = await readQuien(TENANT_A, 'resolved', 'asa', a.window, pool!)
+  const foreign = await readQuien(TENANT_B, 'resolved', 'asa', a.window, pool!)
+  const mine = new Set(own.read.actors.map((x) => x.id))
+  assert.ok(mine.size > 0)
+  assert.equal(foreign.read.actors.filter((x) => mine.has(x.id)).length, 0)
 })
