@@ -22,6 +22,9 @@ const Nivelada = ({ nivel, p }: { nivel?: Nivel; p: Paint }) => (
     : <Cifra p={p} />
 )
 
+// A count has people, a fleet or users behind each of its cells.
+const CONTEOS = new Set(['resolved', 'abandoned', 'disambiguation', 'escalations', 'hallucinations', 'abandoned_in_queue'])
+
 // The panel a row's name opens.
 const CLAVE: Record<string, string> = { available: 'disponibles', quality: 'calidad' }
 
@@ -52,7 +55,9 @@ export function Rendimiento({ rows, aviso, consulta }: { rows: RendimientoRow[];
               key={a.id} role="cell" data-actor={a.id}
               className={a.id === 'asa' ? styles.parteIA : styles.parte} style={{ gridColumn: 4 + i }}
             >
-              <Nivelada nivel={r.nivel[a.id]} p={r.cells[a.id]} />
+              {CONTEOS.has(r.id) && r.cells[a.id].tone !== 'empty'
+                ? <Abre clave={`quien:${r.id}:${a.id}`} consulta={consulta} nombre={`${r.label}, ${a.name}`}><Nivelada nivel={r.nivel[a.id]} p={r.cells[a.id]} /></Abre>
+                : <Nivelada nivel={r.nivel[a.id]} p={r.cells[a.id]} />}
             </span>
           ))}
         </div>

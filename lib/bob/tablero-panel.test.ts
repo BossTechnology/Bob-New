@@ -19,7 +19,10 @@ const texto = (p: Panel, detalle: DetalleMetrica | null = null) => JSON.stringif
 test('the URL opens only what the board has', () => {
   assert.equal(leerPanel({}), null)
   for (const bad of ['metrica:drop table', 'metrica:', 'canal:', 'otra']) assert.equal(leerPanel({ panel: bad }), null, bad)
-  assert.deepEqual(abre('metrica:resolved', 'alertas'), { clave: 'metrica:resolved', pestana: 'alertas', metrica: 'resolved', canal: null })
+  assert.deepEqual(abre('metrica:resolved', 'alertas'), { clave: 'metrica:resolved', pestana: 'alertas', metrica: 'resolved', canal: null, actor: null })
+  assert.deepEqual(abre('quien:resolved:human'), { clave: 'quien:resolved:human', pestana: 'actividad', metrica: 'resolved', canal: null, actor: 'human' })
+  assert.equal(tituloDe(abre('quien:resolved:asa'), []), 'Resueltos · Agente IA')
+  for (const bad of ['quien:resolved:arep', 'quien:response_time:asa', 'quien:resolved', 'quien::user']) assert.equal(leerPanel({ panel: bad }), null, bad)
   assert.equal(abre('tiempo', 'nada').pestana, 'actividad')
   assert.equal(tituloDe(abre('canal:a'), [canal]), 'Canal Demo')
   assert.equal(tituloDe(abre('metrica:escalations'), []), 'Derivaciones')

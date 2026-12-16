@@ -3,6 +3,8 @@
 // piece of the page is of the same moment.
 import type { Pool, PoolClient } from 'pg'
 import { asBobApp } from './db.ts'
+import { readDrilldown, type DrilldownRead } from './drilldown-reader.ts'
+import type { Instancias } from './tablero-quien.ts'
 import { readAvailable } from './available-db.ts'
 import { readCellStates, readRowTotals } from './cell-state.ts'
 import { readInteractionDurations, readMetricCounts, readResponseTimes, readScope, type Query } from './projection-reader.ts'
@@ -93,4 +95,16 @@ export async function readDetalleMetrica(
        GROUP BY channel_id, bucket_start ORDER BY bucket_start DESC, channel_id LIMIT ${RECIENTES}`, frame)).rows as DetalleMetrica['recientes']
     return { porCanal, recientes }
   }, source)
+}
+
+// Who is behind one count: the drill-down the /bob screen reads, plus the
+// instances each AI agent reports.
+export async function readQuien(
+  orgId: string, metric: string, actorType: string, w: { from: Date; to: Date }, source?: Pool,
+): Promise<{ read: DrilldownRead; instancias: Instancias[] }> {
+  const read = await readDrilldown(orgId, { metric, actor_type: actorType, from: w.from.toISOString(), to: w.to.toISOString() }, source)
+  const ids = read.actors.map((x) => x.id)
+  const instancias = ids.length === 0 ? [] : await asBobApp(orgId, async (db) => (await db.query(
+    'SELECT id, instances_live, instances_total FROM bob.actors WHERE id = ANY($1::uuid[])', [ids])).rows as Instancias[], source)
+  return { read, instancias }
 }

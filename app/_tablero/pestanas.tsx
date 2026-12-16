@@ -3,8 +3,10 @@ import Link from 'next/link'
 import type { Audience } from '@/lib/bob/screen-copy.ts'
 import type { TableroRead } from '@/lib/bob/tablero.ts'
 import { actividad, type DetalleMetrica, type Panel } from '@/lib/bob/tablero-panel.ts'
-import { readDetalleMetrica } from '@/lib/bob/tablero-db.ts'
+import { readDetalleMetrica, readQuien } from '@/lib/bob/tablero-db.ts'
+import { quienDe } from '@/lib/bob/tablero-quien.ts'
 import { Bloques } from './panel'
+import { Quien } from './quien'
 import styles from './tablero.module.css'
 
 const Nota = ({ children }: { children: React.ReactNode }) => <p className={styles.nota}>{children}</p>
@@ -16,6 +18,16 @@ const horaEn = (tz: string | undefined) => (d: Date) =>
 export async function contenidoDe(
   panel: Panel, read: TableroRead, a: Audience, orgId: string, tz: string | undefined, bobee: boolean,
 ): Promise<React.ReactNode> {
+  if (panel.pestana === 'actividad' && panel.actor && panel.metrica) {
+    try {
+      const { read: detras, instancias } = await readQuien(orgId, panel.metrica, panel.actor, read.window)
+      if (!detras.present) return <Nota>El detalle por agente no está disponible.</Nota>
+      return <Quien actor={panel.actor} {...quienDe(detras, read.selected, instancias, a)} />
+    } catch (e) {
+      console.error('tablero: actor detail failed', e)
+      return <Nota>No se pudo leer quién está detrás en este momento.</Nota>
+    }
+  }
   if (panel.pestana === 'actividad') {
     let detalle: DetalleMetrica | null = null
     if (panel.clave.startsWith('metrica:') && panel.metrica) {
