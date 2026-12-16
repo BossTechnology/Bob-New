@@ -27,7 +27,7 @@ export async function limitesDePanel(orgId: string, metrica: string | null, a: A
         {mios.length === 0 && <Nota>Esta métrica no tiene límite.</Nota>}
         {mios.map((t) => (
           <ThresholdCard
-            key={t.id} t={t} a={a} canEdit={canEdit} read={read} compacto
+            key={t.id} t={t} a={a} canEdit={canEdit} read={read} compacto dias
             quitarRespuesta={canEdit ? (id) => <Quitar url={`/api/bob/responses/${id}`} aviso="¿Quitar esta respuesta?" /> : undefined}
             gestion={canEdit ? (
               <>

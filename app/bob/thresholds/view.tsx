@@ -5,7 +5,7 @@
 import type { ReactNode } from 'react'
 import { ACTOR_LABEL, type Channel } from '@/lib/bob/matrix.ts'
 import {
-  alcanceTexto, cifraLimite, durationLabel, metricLabel, statusPaint, subjectStatuses, type StatusRow, type StatusTone,
+  alcanceTexto, cifraLimite, durationLabel, metricLabel, statusPaint, subjectStatuses, ventanasTexto, type StatusRow, type StatusTone,
 } from '@/lib/bob/thresholds.ts'
 import type { ResponseLevelRow, ThresholdRow, ThresholdsScreen } from '@/lib/bob/thresholds-db.ts'
 import type { Audience } from '@/lib/bob/screen-copy.ts'
@@ -80,9 +80,10 @@ function ResponseLine({ r, canEdit, min, quitar }: { r: ResponseLevelRow; canEdi
 
 // One threshold: its limits, durations, status and responses. Also the panel
 // of the dashboard at `/`.
-// `quitarRespuesta` and `gestion` are the dashboard's: create and delete. Left out, the card is what /bob/thresholds shows.
-export function ThresholdCard({ t, a, canEdit, read, compacto = false, quitarRespuesta, gestion }: {
-  t: ThresholdRow; a: Audience; canEdit: boolean; read: ThresholdsScreen; compacto?: boolean
+// `quitarRespuesta`, `gestion` (create and delete) and `dias` (days and time zone in the peak windows) are the
+// dashboard's. Left out, the card is what /bob/thresholds shows, which is frozen.
+export function ThresholdCard({ t, a, canEdit, read, compacto = false, dias = false, quitarRespuesta, gestion }: {
+  t: ThresholdRow; a: Audience; canEdit: boolean; read: ThresholdsScreen; compacto?: boolean; dias?: boolean
   quitarRespuesta?: (id: string) => ReactNode; gestion?: ReactNode
 }) {
   const tech = a === 'technical'
@@ -108,7 +109,7 @@ export function ThresholdCard({ t, a, canEdit, read, compacto = false, quitarRes
               </p>
               <p className={matrix.meta}>
                 Horas pico: {t.peak_mode === 'off' ? 'sin ventanas' : t.peak_mode === 'observed' ? 'observado (todavía no soportado: no se evalúa)'
-                  : t.peak_windows.length === 0 ? 'manual, sin ventanas' : `manual · ${t.peak_windows.map((w) => `${w.start}–${w.end}`).join(', ')} UTC`}
+                  : t.peak_windows.length === 0 ? 'manual, sin ventanas' : dias && read.zonas ? `manual · ${ventanasTexto(t.peak_windows, t.peak_timezone)}` : `manual · ${t.peak_windows.map((w) => `${w.start}–${w.end}`).join(', ')} UTC`}
               </p>
               {compacto
                 ? <details><summary>Estado por canal y actor</summary><StatusTable rows={rows} channels={read.channels} a={a} min={min} /></details>
@@ -121,7 +122,7 @@ export function ThresholdCard({ t, a, canEdit, read, compacto = false, quitarRes
                   <summary>Editar umbral</summary>
                   <ThresholdEditor technical={tech} t={{
                     metricId: t.metric_id, duration: min, upper: t.upper_bound, lower: t.lower_bound, peakMode: t.peak_mode,
-                    windows: t.peak_windows, cooldown: t.cooldown_seconds, escalation: t.escalation_after_seconds,
+                    windows: t.peak_windows, zone: dias && read.zonas ? t.peak_timezone ?? 'UTC' : undefined, cooldown: t.cooldown_seconds, escalation: t.escalation_after_seconds,
                     dwell: t.recovery_dwell_seconds, defaults: read.defaults,
                   }} />
                 </details>

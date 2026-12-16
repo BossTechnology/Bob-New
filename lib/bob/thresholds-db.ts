@@ -32,6 +32,8 @@ export type ThresholdRow = {
   lower_bound: number | null
   peak_mode: string
   peak_windows: PeakWindow[]
+  // The zone the windows are read in. null before BOb-engine 3.5.
+  peak_timezone?: string | null
   // What the row says: NULL inherits.
   cooldown_seconds: number | null
   escalation_after_seconds: number | null
@@ -60,12 +62,22 @@ export type ThresholdsRead = {
   metrics: string[]
   // Those of them limited in seconds (BOb-engine 0.2). Empty on a base without it.
   durations?: string[]
+  // Whether windows can carry days and a time zone (BOb-engine 3.5).
+  zonas?: boolean
 }
 
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v))
 
 export async function readThresholds(orgId: string, source?: Pool): Promise<ThresholdsRead> {
   return asBobApp(orgId, (db) => thresholdsIn(db), source)
+}
+
+// Days inside a window have no column of their own, and the engine before 3.5
+// accepts and ignores them: the zone's column is what says both are read.
+async function conZonas(db: PoolClient): Promise<boolean> {
+  return (await db.query(`
+    SELECT 1 FROM pg_attribute
+     WHERE attrelid = 'bob.threshold_configs'::regclass AND attname = 'peak_timezone' AND NOT attisdropped`)).rows.length > 0
 }
 
 async function thresholdsIn(db: PoolClient): Promise<ThresholdsRead> {
@@ -81,6 +93,7 @@ async function thresholdsIn(db: PoolClient): Promise<ThresholdsRead> {
   const durations = catalog.filter((r) => r.seconds).map((r) => r.metric as string)
   const { rows } = await db.query(`
     SELECT t.id, t.metric_id, t.scope_kind, t.scope_ref, t.upper_bound, t.lower_bound, t.peak_mode, t.peak_windows,
+           to_jsonb(t)->>'peak_timezone' AS peak_timezone,
            t.cooldown_seconds, t.escalation_after_seconds, t.recovery_dwell_seconds,
            e.cooldown_seconds AS eff_cooldown, e.escalation_after_seconds AS eff_escalation,
            e.recovery_dwell_seconds AS eff_dwell
@@ -93,11 +106,11 @@ async function thresholdsIn(db: PoolClient): Promise<ThresholdsRead> {
     SELECT bob.bob_default_cooldown_seconds() AS c, bob.bob_default_escalation_after_seconds() AS e,
            bob.bob_default_recovery_dwell_seconds() AS r`)).rows[0]
   return {
-    metrics, durations,
+    metrics, durations, zonas: await conZonas(db),
     thresholds: rows.map((r): ThresholdRow => ({
       id: r.id, metric_id: r.metric_id, scope_kind: r.scope_kind, scope_ref: r.scope_ref,
       upper_bound: num(r.upper_bound), lower_bound: num(r.lower_bound),
-      peak_mode: r.peak_mode, peak_windows: r.peak_windows,
+      peak_mode: r.peak_mode, peak_windows: r.peak_windows, peak_timezone: r.peak_timezone,
       cooldown_seconds: r.cooldown_seconds, escalation_after_seconds: r.escalation_after_seconds,
       recovery_dwell_seconds: r.recovery_dwell_seconds,
       effective: {
@@ -188,28 +201,35 @@ export async function saveThreshold(
   orgId: string, metricId: string, p: ThresholdPatch, source?: Pool,
 ): Promise<SavedThreshold> {
   return asBobApp(orgId, async (db) => {
+    const zona = p.peak_timezone
+    // Saved where nothing reads them, days and zones would only look applied.
+    if ((zona !== undefined || p.peak_windows.some((w) => w.days)) && !(await conZonas(db))) throw new PeakUnsupportedError()
     const { rows } = await db.query(`
       INSERT INTO bob.threshold_configs
         (org_id, metric_id, upper_bound, lower_bound, peak_mode, peak_windows,
-         cooldown_seconds, escalation_after_seconds, recovery_dwell_seconds)
-      VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9)
+         cooldown_seconds, escalation_after_seconds, recovery_dwell_seconds${zona === undefined ? '' : ', peak_timezone'})
+      VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9${zona === undefined ? '' : ', $10'})
       ON CONFLICT (org_id, metric_id, scope_kind, (coalesce(scope_ref, '')))
       DO UPDATE SET upper_bound = EXCLUDED.upper_bound, lower_bound = EXCLUDED.lower_bound,
                     peak_mode = EXCLUDED.peak_mode, peak_windows = EXCLUDED.peak_windows,
                     cooldown_seconds = EXCLUDED.cooldown_seconds,
                     escalation_after_seconds = EXCLUDED.escalation_after_seconds,
-                    recovery_dwell_seconds = EXCLUDED.recovery_dwell_seconds,
+                    recovery_dwell_seconds = EXCLUDED.recovery_dwell_seconds,${zona === undefined ? '' : `
+                    peak_timezone = EXCLUDED.peak_timezone,`}
                     updated_at = now()
       RETURNING id, metric_id, upper_bound, lower_bound, peak_mode, peak_windows,
                 cooldown_seconds, escalation_after_seconds, recovery_dwell_seconds`,
     [orgId, metricId, p.upper_bound, p.lower_bound, p.peak_mode, JSON.stringify(p.peak_windows),
-      p.cooldown_seconds, p.escalation_after_seconds, p.recovery_dwell_seconds])
+      p.cooldown_seconds, p.escalation_after_seconds, p.recovery_dwell_seconds, ...(zona === undefined ? [] : [zona])])
     const r = rows[0]
     return { ...r, upper_bound: num(r.upper_bound), lower_bound: num(r.lower_bound) }
   }, source, { write: true })
 }
 
 export class ResponseNotFoundError extends Error {}
+export class PeakUnsupportedError extends Error {
+  constructor() { super('Esta base todavía no admite días ni zona horaria en la hora pico.') }
+}
 
 // Only the two columns Slice 5 added to a response. Which side of the bound the
 // level may sit on (F-59) is the trigger's to say.

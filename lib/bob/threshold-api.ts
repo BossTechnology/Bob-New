@@ -7,7 +7,7 @@ import { requireAuth } from '../auth.ts'
 import { ApiError, handle } from '../api-response.ts'
 import { screensEnabled } from './screen-gate.ts'
 import { dbRefusal } from './thresholds.ts'
-import { ResponseNotFoundError } from './thresholds-db.ts'
+import { PeakUnsupportedError, ResponseNotFoundError } from './thresholds-db.ts'
 
 // adminOnly narrows the gate after it, never widens it: the source channels
 // (Configuración) are admin's (proposal of the harness, 2026-12-01).
@@ -23,6 +23,7 @@ export async function writeRoute(
     return await run(org_id, body)
   } catch (e) {
     if (e instanceof ResponseNotFoundError) return Response.json({ ok: false, error: 'Not found' }, { status: 404 })
+    if (e instanceof PeakUnsupportedError) return Response.json({ ok: false, error: e.message }, { status: 422 })
     if (!(e instanceof ApiError)) {
       const refusal = dbRefusal(e)
       if (refusal) return Response.json({ ok: false, error: refusal.error }, { status: refusal.status })
