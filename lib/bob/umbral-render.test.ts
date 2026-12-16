@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { pathToFileURL } from 'node:url'
 import { resolve } from 'node:path'
 import { registerPageHooks } from './render-pages.ts'
-import { conGrupo, diasDeGrupo, grupoDeVentana } from './tablero-umbral.ts'
+import { conGrupo, diasDeGrupo, grupoDeVentana, nuevaVentana } from './tablero-umbral.ts'
 
 registerPageHooks()
 
@@ -56,4 +56,10 @@ test('the three day sets map to the engine days and back', () => {
   assert.equal(grupoDeVentana({ start: 'a', end: 'b', days: [5, 4, 3, 2, 1] }), 'weekdays')
   assert.equal(grupoDeVentana({ start: 'a', end: 'b', days: [1, 2] }), 'custom')
   assert.equal(grupoDeVentana({ start: 'a', end: 'b' }), 'all')
+})
+
+test('a new window starts on weekdays, as in the demo; every day where days cannot be stored', () => {
+  assert.equal(grupoDeVentana(nuevaVentana(true)), 'weekdays')
+  assert.deepEqual(nuevaVentana(true), { start: '09:00', end: '11:00', days: [1, 2, 3, 4, 5] })
+  assert.deepEqual(nuevaVentana(false), { start: '09:00', end: '11:00' })
 })
