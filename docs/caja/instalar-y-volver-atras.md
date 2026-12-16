@@ -229,14 +229,14 @@ Un timer de systemd en el host corre `bob.bob_evaluate(BOB_ORG_ID)` cada 60 s co
 ADR 0004). No es un contenedor ni pasa por `deploy.sh`: lo instala Henry, a mano, una vez por caja.
 
 **El paquete** es `deploy/caja/evaluador/`: `evaluar-bob.sh`, `bob-evaluar.service` y `bob-evaluar.timer`, copiados
-byte a byte de `scripts/caja/` de BOb-engine en el commit que fija el CI (`BOB_FEEDER_ENGINE_REF`, hoy `b15b72c`).
+byte a byte de `scripts/caja/` de BOb-engine en el commit que fija el CI (`BOB_FEEDER_ENGINE_REF`, hoy `4cd6746`).
 `lib/bob/caja-evaluador.test.ts` falla si alguno difiere del motor. No se editan aquí: se cambian en BOb-engine y se
 vuelven a copiar al mover el pin. Ninguno lleva un secreto; la credencial llega solo por `LoadCredential`.
 
 **Antes de instalarlo** (no es de este paquete):
 1. el alta de Bzzz creó el rol `bob_evaluador` (bzzz#600, `ROLES=` de `bob.conf`);
 2. `resto` de BOb-engine aplicó `20261209100000_evaluador_role.sql`, que le da USAGE en `bob` y EXECUTE en
-   `bob.bob_evaluate(uuid)`. Hace falta un motor con #101, y `main` en `b15b72c` lo trae;
+   `bob.bob_evaluate(uuid)`. Hace falta un motor con #101, y `main` en `4cd6746` lo trae;
 3. `generar-secretos-bob.sh --evaluador` de Bzzz (con sudo) dejó `/opt/bob/secrets/evaluador.env`, de root y 600, con
    `EVALUADOR_USUARIO`, `EVALUADOR_CLAVE`, `EVALUADOR_HOST`, `EVALUADOR_PUERTO` y `EVALUADOR_BASE`. Nunca en el repo;
 4. el host tiene `psql` 16 o más (el guion lo exige, por `PGREQUIREAUTH`) y systemd con `LoadCredential` (247 o más);
