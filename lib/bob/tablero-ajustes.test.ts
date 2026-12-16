@@ -1,7 +1,7 @@
 // BOB-50 wave 3: the settings of the menu. Invented data.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { conAjustes, leerAjustes, leerDestinos, referenciaVisible, verificacion } from './tablero-ajustes.ts'
+import { conAjustes, leerAjustes, leerDestinos, leerRegla, METRICAS_DE_ANOMALIA, referenciaVisible, verificacion } from './tablero-ajustes.ts'
 
 test('the URL opens only a known section, keeping the period', () => {
   assert.equal(leerAjustes({ ajustes: 'constructor' }), null)
@@ -28,4 +28,15 @@ test('a verification expires after 30 days, and an address never shows its path'
   assert.equal(verificacion('ok', new Date('2026-11-01T00:00:00Z'), ahora), 'Verificación vencida')
   assert.equal(referenciaVisible('https://user:clave@hooks.example.test/t/clave?k=1'), 'hooks.example.test')
   assert.equal(referenciaVisible('flujo-reinicio'), 'flujo-reinicio')
+})
+
+test('an anomaly rule needs a countable metric and the limits of the base', () => {
+  const ok = { name: ' Abandono raro ', metric_id: 'abandoned', direction: 'up', deviation: '3', seasonality: 'none', baseline_days: '7' }
+  const r = leerRegla(ok)
+  assert.ok(r.ok && r.regla.name === 'Abandono raro' && r.regla.deviation === 3 && r.regla.baseline_days === 7)
+  for (const bad of [{ name: '' }, { metric_id: 'response_time' }, { deviation: 0 }, { direction: 'x' }, { seasonality: 'x' }, { baseline_days: 29 }]) {
+    assert.equal(leerRegla({ ...ok, ...bad }).ok, false, JSON.stringify(bad))
+  }
+  assert.equal(leerRegla(null).ok, false)
+  assert.ok(!METRICAS_DE_ANOMALIA.includes('interaction_duration'))
 })

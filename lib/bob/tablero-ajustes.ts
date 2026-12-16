@@ -1,6 +1,6 @@
 // BOB-50 wave 3: the settings the menu opens on top of the board (?ajustes=).
 // Pure.
-export const SECCIONES = { autocomm: 'AutoComm · quién se entera', autobotz: 'AutoBotz · qué se hace' } as const
+export const SECCIONES = { autocomm: 'AutoComm · quién se entera', autobotz: 'AutoBotz · qué se hace', reglas: 'Reglas' } as const
 export type Seccion = keyof typeof SECCIONES
 
 type Search = Record<string, string | string[] | undefined>
@@ -67,5 +67,44 @@ export function referenciaVisible(reference: string): string {
     return new URL(reference).host || 'dirección oculta'
   } catch {
     return 'dirección oculta'
+  }
+}
+
+// ── Rules ──────────────────────────────────────────────────────────────────
+// Only the counts a detection can judge: not a duration (F-105) and not a
+// metric the matrix never materialises.
+export const METRICAS_DE_ANOMALIA = ['resolved', 'abandoned', 'disambiguation', 'escalations', 'hallucinations']
+export const DIRECCION = { up: 'Sube', down: 'Baja', both: 'Sube o baja' } as const
+export const COMPARACION = { none: 'Contra los últimos días', hour_of_day: 'Contra la misma hora de los últimos días' } as const
+
+export type ReglaAnomalia = {
+  id: string; metric_id: string; name: string; enabled: boolean; completa: boolean
+  direction: string | null; deviation: number | null; baseline_days: number | null; seasonality: string | null
+}
+export type ReglaContenido = { id: string; metric_id: string; name: string; condition: string; value: string | null }
+
+export type NuevaRegla = {
+  metric_id: string; name: string; deviation: number; direction: keyof typeof DIRECCION
+  seasonality: keyof typeof COMPARACION; baseline_days: number
+}
+
+export function leerRegla(body: unknown): { ok: true; regla: NuevaRegla } | { ok: false; error: string } {
+  const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>
+  const no = (error: string) => ({ ok: false as const, error })
+  const name = typeof b.name === 'string' ? b.name.trim() : ''
+  if (!name || name.length > 200) return no('Escribe un nombre (máximo 200 caracteres).')
+  if (!METRICAS_DE_ANOMALIA.includes(b.metric_id as string)) return no('Elige una métrica.')
+  const deviation = Number(b.deviation)
+  if (!Number.isFinite(deviation) || deviation <= 0 || deviation > 100) return no('La desviación debe ser mayor que 0.')
+  if (!Object.hasOwn(DIRECCION, String(b.direction))) return no('Elige hacia dónde se desvía.')
+  if (!Object.hasOwn(COMPARACION, String(b.seasonality))) return no('Elige contra qué se compara.')
+  const baseline_days = Number(b.baseline_days)
+  if (!Number.isInteger(baseline_days) || baseline_days < 1 || baseline_days > 28) return no('Los días de referencia van de 1 a 28.')
+  return {
+    ok: true,
+    regla: {
+      metric_id: b.metric_id as string, name, deviation, baseline_days,
+      direction: b.direction as keyof typeof DIRECCION, seasonality: b.seasonality as keyof typeof COMPARACION,
+    },
   }
 }
