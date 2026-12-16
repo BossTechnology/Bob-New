@@ -2,7 +2,7 @@
 //
 // Runs the real shell functions against a throwaway BOB_RAIZ with the bench's marker (fijos.sh: BOB_BANCO=1, no
 // /opt/bzzz, a marker file of this user outside /opt). In the bench the owner of every secret is whoever runs it, so
-// ownership is not exercised here; deploy/caja/banco/banco.sh runs it as root on a real layout.
+// ownership is exercised only by the test that fakes dueno_de(); deploy/caja/banco/banco.sh runs the whole thing.
 //
 // The case that matters: Bzzz's scripts/cert-vecina.sh leaves the feeder's mTLS material as a DIRECTORY,
 // secrets/vecinos/{cliente.crt,ca.crt} at 644 and cliente.key at 600. That must not stop the web deploy, and nothing
@@ -176,6 +176,36 @@ test('vecinos/ itself: a real directory at 700 or 500, and the only directory', 
       expectRefused(b.run('web'), /secrets\/Vecinos no es un fichero normal/, 'a look-alike name')
     } finally { b.done() }
   }
+})
+
+// Who owns each secret on a box. The bench skips ownership, so this test turns the bench branch off and fakes only
+// what stat would say; comprobar_raiz_y_secretos itself is the real one. evaluador.env is read by systemd as root
+// (LoadCredential) and no container mounts it, so it goes with migrador.env, never with the containers' user.
+test('on a box, migrador.env and evaluador.env belong to root and the rest to the containers\' user', { skip }, () => {
+  const b = bench()
+  try {
+    writeFileSync(join(b.raiz, 'secrets', 'evaluador.env'), 'X=1\n', { mode: 0o600 })
+    const run = (owners: Record<string, number>): Run => {
+      const fake = Object.entries(owners).map(([f, uid]) => `*/secrets/${f}) echo ${uid} ;;`).join(' ')
+      const r = spawnSync('bash', ['-c',
+        `. "$1/lib.sh"; bob_banco() { return 1; }; comprobar_padres() { :; }
+         dueno_de() { case "$1" in ${fake} *) echo 0 ;; esac; }
+         comprobar_raiz_y_secretos && echo aceptado`, '_', CAJA], {
+        env: {
+          PATH: process.env.PATH ?? '', BOB_BANCO: '1', BOB_BANCO_MARCA: join(b.raiz, '..', 'marca'), BOB_RAIZ: b.raiz,
+        } as unknown as NodeJS.ProcessEnv,
+        encoding: 'utf8',
+      })
+      return { rc: r.status, out: (r.stdout + r.stderr).trim() }
+    }
+    const good = { 'app.env': 65534, 'migrador.env': 0, 'evaluador.env': 0 }
+    expectAccepted(run(good), 'the layout the runbook describes')
+    expectRefused(run({ ...good, 'evaluador.env': 65534 }), /secrets\/evaluador\.env es del uid 65534: tiene que ser de root/, 'evaluador.env of the containers')
+    expectRefused(run({ ...good, 'migrador.env': 65534 }), /secrets\/migrador\.env es del uid 65534: tiene que ser de root/, 'migrador.env of the containers')
+    expectRefused(run({ ...good, 'app.env': 0 }), /secrets\/app\.env es del uid 0: tiene que ser del 65534/, 'app.env of root')
+    chmodSync(join(b.raiz, 'secrets', 'evaluador.env'), 0o644)
+    expectRefused(run(good), /secrets\/evaluador\.env tiene permisos 644/, 'evaluador.env readable by others')
+  } finally { b.done() }
 })
 
 // The feeder does not start without the box's own tenant (BOB_VECINOS_TENANT, in config/caja.env): it exits with

@@ -553,7 +553,7 @@ si se recrea el contenedor. Leerla otra vez antes de B5 y de B7, y antes de cada
 
 ### B4. La contraseña de `postgres`, FUERA de `/opt/bob/secrets` (B2)
 
-`deploy.sh` no empieza si en `secrets/` hay un fichero de root que no sea `migrador.env`. La de `postgres` va aparte,
+`deploy.sh` no empieza si en `secrets/` hay un fichero de root que no sea `migrador.env` o `evaluador.env`. La de `postgres` va aparte,
 en `/root/bob-install/` (BossTechnology/BOb-engine#53):
 
 ```bash
