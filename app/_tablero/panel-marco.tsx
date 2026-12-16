@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useEffect, type ReactNode } from 'react'
 import styles from './tablero.module.css'
 
-export function PanelMarco({ titulo, cerrar, children }: { titulo: string; cerrar: string; children: ReactNode }) {
+export function PanelMarco({ titulo, cerrar, centro = false, children }: { titulo: string; cerrar: string; centro?: boolean; children: ReactNode }) {
   const router = useRouter()
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') router.push(cerrar, { scroll: false }) }
@@ -15,8 +15,8 @@ export function PanelMarco({ titulo, cerrar, children }: { titulo: string; cerra
   const salir = () => router.push(cerrar, { scroll: false })
   return (
     <>
-      <div className={styles.veloPanel} onClick={salir} />
-      <aside className={styles.accionables} role="dialog" aria-label={titulo}>
+      <div className={centro ? styles.veloCentro : styles.veloPanel} onClick={salir} />
+      <aside className={centro ? styles.centroIntel : styles.accionables} role="dialog" aria-label={titulo}>
         <div className={styles.menuCabeza}>
           <h2>{titulo}</h2>
           <button type="button" aria-label="Cerrar" onClick={salir}>✕</button>

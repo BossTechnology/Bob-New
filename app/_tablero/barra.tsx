@@ -3,6 +3,7 @@
 // BObee. A control with nothing behind it says so and does nothing.
 import Link from 'next/link'
 import { useEffect, useState, type ReactNode } from 'react'
+import { conCentro, type Centro } from '@/lib/bob/tablero-centros.ts'
 import type { Contador, Contadores } from '@/lib/bob/tablero-alertas.ts'
 import { SignOut } from '../bob/sign-out'
 import { Hora } from './hora'
@@ -17,11 +18,11 @@ export const MENU_LINKS: readonly (readonly [string, string])[] = [
   ['/bob/sentiment', 'Sentimiento'],
 ]
 
-const CENTROS: readonly (readonly [string, string, string | null])[] = [
-  ['anomalias', 'Anomalías', '/bob/anomalies'],
-  ['alertas', 'Alertas', '/bob/alerts'],
-  ['alarmas', 'Alarmas', null],
-  ['acciones', 'Acciones', '/bob/actions'],
+const BOTONES: readonly (readonly [Centro, string])[] = [
+  ['anomalias', 'Anomalías'],
+  ['alertas', 'Alertas'],
+  ['alarmas', 'Alarmas'],
+  ['acciones', 'Acciones'],
 ]
 
 // A plain <img>: a 20 px icon from this origin needs no optimiser.
@@ -32,7 +33,7 @@ export const Icono = ({ src, size, alt = '' }: { src: string; size: number; alt?
 const enPalabras = (nombre: string, c: Contador) =>
   c === null ? `${nombre}: sin dato` : `${nombre}: ${c.n}${c.mas ? ' o más' : ''} ${c.que}`
 
-export function Barra({ bobee, hasta = null, contadores, marco }: { bobee: boolean; hasta?: string | null; contadores?: Contadores; marco?: ReactNode }) {
+export function Barra({ bobee, hasta = null, contadores, marco, consulta = '' }: { bobee: boolean; hasta?: string | null; contadores?: Contadores; marco?: ReactNode; consulta?: string }) {
   const [menu, setMenu] = useState(false)
   useEffect(() => {
     if (!menu) return
@@ -50,18 +51,12 @@ export function Barra({ bobee, hasta = null, contadores, marco }: { bobee: boole
         <Icono src="/tablero/bobee.png" size={26} />
       </button>
       {marco}
-      {CENTROS.map(([icono, nombre, href]) => {
-        if (!href) {
-          return (
-            <span key={icono} className={styles.centroApagado} title={`${nombre}: todavía no disponible`} aria-label={`${nombre}: todavía no disponible`}>
-              <Icono src={`/tablero/${icono}.png`} size={18} />
-            </span>
-          )
-        }
-        const c = contadores ? contadores[icono as keyof Contadores] : null
-        const texto = contadores ? enPalabras(nombre, c) : nombre
+      {BOTONES.map(([icono, nombre]) => {
+        // BOb has no alarms to count.
+        const c = icono === 'alarmas' || !contadores ? null : contadores[icono]
+        const texto = icono === 'alarmas' || !contadores ? nombre : enPalabras(nombre, c)
         return (
-          <Link key={icono} href={href} className={styles.centro} title={texto} aria-label={texto}>
+          <Link key={icono} href={conCentro(consulta, icono)} scroll={false} className={styles.centro} title={texto} aria-label={texto}>
             <Icono src={`/tablero/${icono}.png`} size={18} />
             {c && c.n > 0 && <span className={styles.contador}>{c.n}{c.mas ? '+' : ''}</span>}
           </Link>

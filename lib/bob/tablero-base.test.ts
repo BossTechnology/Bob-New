@@ -69,6 +69,7 @@ test('with the switch on, `/` renders the bar and keeps the place of what has no
     assert.match(renderToStaticMarkup(await element.type(element.props)), /no tiene acceso/)
     const { Barra } = await import(new URL('../../app/_tablero/barra.tsx', import.meta.url).href)
     const html = renderToStaticMarkup(createElement(Barra, { bobee: false }))
+    for (const centro of ['anomalias', 'alertas', 'alarmas', 'acciones']) assert.ok(html.includes(`href="/?centro=${centro}"`), centro)
     for (const name of ['Menú', 'Anomalías', 'Alertas', 'Alarmas', 'Acciones', 'Cerrar sesión']) assert.ok(html.includes(name), name)
     assert.doesNotMatch(html, /href="\/bob\/bobee"/)
   } finally { process.env = saved }

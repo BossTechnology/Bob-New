@@ -9,12 +9,15 @@ import { bobeeConfigured, interactionsView, rendimientoView, sentimientoView, ty
 import { readContadores } from '@/lib/bob/tablero-contadores.ts'
 import { readTablero } from '@/lib/bob/tablero-db.ts'
 import { leerFiltros } from '@/lib/bob/tablero-filtros.ts'
+import { CENTROS, conCentro, leerCentro } from '@/lib/bob/tablero-centros.ts'
 import { leerPanel, tituloDe } from '@/lib/bob/tablero-panel.ts'
 import { Barra } from './barra'
 import { Interacciones } from './interacciones'
 import { Abre } from './abre'
 import { Actionables } from './panel'
 import { contenidoDe } from './pestanas'
+import { contenidoDeCentro } from './centros'
+import { PanelMarco } from './panel-marco'
 import { Marco } from './marco'
 import { Refresco } from './refresco'
 import { Rendimiento } from './rendimiento'
@@ -56,7 +59,12 @@ export async function Tablero({ search }: { search: TableroSearch }) {
   }
 
   const contadores = await readContadores(boxOrgId(), undefined, filtros.q)
-  const panel = leerPanel(search)
+  // A centre and a panel are never open together.
+  const centro = leerCentro(search)
+  const enCentro = centro
+    ? await contenidoDeCentro(centro.centro, centro.filtro, boxOrgId(), read, consulta)
+    : null
+  const panel = centro ? null : leerPanel(search)
   const contenido = panel
     ? await contenidoDe(panel, read, audience, boxOrgId(), filtros.q.tz, bobeeConfigured())
     : null
@@ -66,7 +74,7 @@ export async function Tablero({ search }: { search: TableroSearch }) {
       {/* The demo's face, from the origin the box's CSP already allows. */}
       {/* eslint-disable-next-line @next/next/no-page-custom-font */}
       <link rel="stylesheet" precedence="default" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700;800&display=swap" />
-      <Barra bobee={bobeeConfigured()} hasta={read.watermark?.toISOString() ?? null} contadores={contadores} marco={<Marco periodo={filtros.periodo} consulta={consulta} />} />
+      <Barra bobee={bobeeConfigured()} hasta={read.watermark?.toISOString() ?? null} contadores={contadores} consulta={consulta} marco={<Marco periodo={filtros.periodo} consulta={consulta} />} />
       {filtros.vivo && <Refresco />}
       <main className={styles.grid}>
         <div className={styles.izquierda}>
@@ -102,6 +110,11 @@ export async function Tablero({ search }: { search: TableroSearch }) {
           </div>
         </div>
       </main>
+      {centro && (
+        <PanelMarco centro titulo={CENTROS[centro.centro]} cerrar={conCentro(consulta, null)}>
+          <div className={styles.cuerpo}>{enCentro}</div>
+        </PanelMarco>
+      )}
       {panel && <Actionables panel={panel} titulo={tituloDe(panel, read.channels)} consulta={consulta} contenido={contenido} />}
     </div>
   )
