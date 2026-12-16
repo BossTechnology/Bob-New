@@ -3,6 +3,8 @@
 Una línea por cambio entregado, en lenguaje de usuario.
 
 ## Sin publicar
+- Tablero, Configuración, como en la demo: «+ Respuesta» y «+ Regla» caben en una línea también en el teléfono; la confirmación del × es una sola franja (el texto a la izquierda, Quitar y Cancelar a la derecha); una respuesta nueva abre con su fila (icono, tipo y ×); al guardarla sale el aviso «Respuesta guardada».
+- Tablero (`/`), Configuración, como en la demo: botón «+ Respuesta» con Alerta, Alarma o Acción (Enviar a, Asunto, Plantilla del mensaje, Guardar, Cancelar) en los límites; y en Temas, Acciones, Preguntas y Palabras, «Reglas de contenido» con «+ Regla» (palabra clave, posición, frecuencia o entrada nueva, con sus respuestas). Quitar una respuesta o una regla pide confirmación dentro de la fila. Las pantallas /bob/* no cambian.
 - Tablero, pestaña Configuración: una ventana pico nueva empieza «Entre semana», como en la demo, y el botón «Crear umbral» se lee en blanco sobre negro (antes, texto negro sobre negro).
 - Tablero (`/`), pestaña Configuración, como en la demo: el umbral con su límite activo o apagado y la excepción en hora pico (Manual, Observado, Apagado), y cada ventana con sus días (entre semana, fines de semana o todos). Se guarda en la zona horaria que ya tiene el umbral (UTC si no tiene); la caja no guarda una zona de la organización. /bob/thresholds no cambia.
 - BOb al lado de la caja: `deploy.sh` y `rollback.sh` aceptan `secrets/evaluador.env`, la credencial del timer del evaluador, y exigen que sea de root. Antes, con el evaluador preparado en la caja, ninguno de los dos empezaba.

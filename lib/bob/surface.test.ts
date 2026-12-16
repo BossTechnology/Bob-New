@@ -69,7 +69,9 @@ test('every route in app/ resolves to one access, and new ones default to off', 
     // Configuración · Canales de origen: bob.channels, written through writeRoute.
     '/api/bob/channels', '/api/bob/channels/x',
     '/api/bob/interactions', '/api/bob/performance', '/api/bob/quality',
-    '/api/bob/responses/x/level', '/api/bob/sentiment/weight', '/api/bob/thresholds/x',
+    // Create and delete from the dashboard (BOb-50 wave 5), all through writeRoute.
+    '/api/bob/responses', '/api/bob/responses/x', '/api/bob/responses/x/level', '/api/bob/sentiment/weight',
+    '/api/bob/text-rules', '/api/bob/text-rules/x', '/api/bob/thresholds/x',
     '/api/config/anomalies', '/api/config/anomalies/x',
     '/api/config/channels', '/api/config/channels/x',
     '/api/config/responses', '/api/config/responses/x',

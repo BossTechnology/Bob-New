@@ -1,7 +1,7 @@
 // BOB-50 wave 3: the settings of the menu. Invented data.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { conAjustes, leerAjustes, leerDestinos, leerRegla, METRICAS_DE_ANOMALIA, referenciaVisible, rolVisible, verificacion } from './tablero-ajustes.ts'
+import { conAjustes, leerAjustes, leerDestinos, leerReglaContenido, leerRespuesta, leerRegla, METRICAS_DE_ANOMALIA, referenciaVisible, rolVisible, verificacion } from './tablero-ajustes.ts'
 
 test('the URL opens only a known section, keeping the period', () => {
   assert.equal(leerAjustes({ ajustes: 'constructor' }), null)
@@ -45,4 +45,37 @@ test('the role is said in words, and an unknown one is not a role', () => {
   assert.equal(rolVisible('viewer'), 'Consulta')
   assert.equal(rolVisible('constructor'), 'Sin rol')
   assert.equal(rolVisible(null), 'Sin rol')
+})
+
+const U = '11111111-1111-4111-8111-111111111111'
+
+test('a content rule needs what its condition needs', () => {
+  const base = { name: 'R', metric_id: 'temas' }
+  assert.equal(leerReglaContenido({ ...base, condition: 'keyword', value: '' }).ok, false)
+  assert.equal(leerReglaContenido({ ...base, condition: 'frequency', value: 'x' }).ok, false)
+  // A ranking rule asks for its number.
+  assert.equal(leerReglaContenido({ ...base, condition: 'ranking', value: '' }).ok, false)
+  assert.equal(leerReglaContenido({ ...base, condition: 'ranking', value: 'tres' }).ok, false)
+  assert.equal(leerReglaContenido({ ...base, condition: 'ranking', value: '0' }).ok, false)
+  assert.equal(leerReglaContenido({ ...base, name: ' ', condition: 'newentry' }).ok, false)
+  assert.equal(leerReglaContenido({ ...base, metric_id: 'otra', condition: 'newentry' }).ok, false)
+  const r = leerReglaContenido({ ...base, condition: 'newentry', value: 'ignorado' })
+  assert.ok(r.ok && r.regla.value === null)
+  const p = leerReglaContenido({ ...base, condition: 'ranking', value: ' 3 ' })
+  assert.ok(p.ok && p.regla.value === '3')
+  const k = leerReglaContenido({ ...base, condition: 'keyword', value: ' queja ' })
+  assert.ok(k.ok && k.regla.value === 'queja')
+})
+
+test('a response hangs from exactly one parent, and only an action carries an AutoBotz', () => {
+  const ok = leerRespuesta({ threshold_id: U, type: 'alert', name: 'A', channel_ids: [U, U] })
+  assert.ok(ok.ok && ok.respuesta.parent === 'threshold_id' && ok.respuesta.channel_ids.length === 1)
+  assert.equal(leerRespuesta({ type: 'alert' }).ok, false)
+  assert.equal(leerRespuesta({ threshold_id: U, text_rule_id: U, type: 'alert' }).ok, false)
+  assert.equal(leerRespuesta({ anomaly_rule_id: U, type: 'alert' }).ok, false)
+  assert.equal(leerRespuesta({ threshold_id: 'x', type: 'alert' }).ok, false)
+  assert.equal(leerRespuesta({ threshold_id: U, type: 'action' }).ok, false)
+  assert.equal(leerRespuesta({ threshold_id: U, type: 'alert', autobotz_id: U }).ok, false)
+  assert.equal(leerRespuesta({ threshold_id: U, type: 'action', autobotz_id: U }).ok, true)
+  assert.equal(leerRespuesta({ threshold_id: U, type: 'alert', channel_ids: ['no'] }).ok, false)
 })

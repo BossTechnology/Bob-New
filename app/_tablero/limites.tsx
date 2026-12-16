@@ -5,14 +5,33 @@ import { readThresholds } from '@/lib/bob/thresholds-db.ts'
 import { NewThreshold } from '../bob/thresholds/threshold-editor'
 import type { Audience } from '@/lib/bob/screen-copy.ts'
 import { Nota } from './centros'
+import { readBots, readContactos, readReglasDeContenido, readRespuestas } from '@/lib/bob/tablero-ajustes-db.ts'
+import { TEMA_DE_PANEL } from '@/lib/bob/tablero-ajustes.ts'
+import { ReglasDeContenido } from './contenido'
 import { Respuestas } from './respuestas'
 import { Umbral } from './umbral'
 import styles from './tablero.module.css'
 
-export async function limitesDePanel(orgId: string, metrica: string | null, a: Audience, canEdit: boolean) {
+// Who can be told and what can run: only a writer needs them.
+async function destinos(orgId: string, canEdit: boolean) {
+  const [contactos, bots] = canEdit ? await Promise.all([readContactos(orgId), readBots(orgId)]) : [[], []]
+  return { contactos, bots }
+}
+
+export async function limitesDePanel(orgId: string, metrica: string | null, a: Audience, canEdit: boolean, clave: string) {
+  const tema = TEMA_DE_PANEL[clave]
+  if (tema) {
+    try {
+      const [reglas, respuestas, d] = await Promise.all([readReglasDeContenido(orgId, tema), readRespuestas(orgId), destinos(orgId, canEdit)])
+      return <ReglasDeContenido tema={tema} reglas={reglas} respuestas={respuestas} {...d} puedeEditar={canEdit} />
+    } catch (e) {
+      console.error('tablero: content rules failed', e)
+      return <Nota>No se pudieron leer las reglas en este momento.</Nota>
+    }
+  }
   if (!metrica) return <Nota>Esta pieza no tiene límites propios.</Nota>
   try {
-    const read = await readThresholds(orgId)
+    const [read, respuestas, d] = await Promise.all([readThresholds(orgId), readRespuestas(orgId), destinos(orgId, canEdit)])
     if (!read.metrics.includes(metrica)) return <Nota>BOb todavía no evalúa límites de duración.</Nota>
     const t = read.thresholds.find((x) => x.metric_id === metrica && x.scope_kind === 'company')
     if (!t) {
@@ -38,7 +57,10 @@ export async function limitesDePanel(orgId: string, metrica: string | null, a: A
             cooldown: t.cooldown_seconds, escalation: t.escalation_after_seconds, dwell: t.recovery_dwell_seconds,
           }}
         >
-          <Respuestas lista={read.responses.filter((r) => r.threshold_id === t.id)} puedeEditar={canEdit} duracion={read.durations?.includes(t.metric_id) === true} />
+          <Respuestas
+            lista={respuestas.filter((r) => r.threshold_id === t.id)} padre="threshold_id" padreId={t.id} puedeEditar={canEdit} {...d}
+            duracion={read.durations?.includes(t.metric_id) === true} conNivel
+          />
         </Umbral>
       </div>
     )
