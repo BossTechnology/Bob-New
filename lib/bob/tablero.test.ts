@@ -34,7 +34,7 @@ test('the average is over the chosen channels, with its arrow against the window
   assert.equal(v.average.trend, 'sube')
   // Only b chosen: it closed nothing, so there is no average, no unit and no arrow.
   const b = interactionsView(read({ selected: [B] }), 'viewer')
-  assert.equal(b.average.value.text, '0')
+  assert.equal(b.average.value.text, '—')
   assert.equal(b.average.unit, '')
   assert.equal(b.average.trend, null)
   assert.deepEqual(b.channels.map((c) => [c.id, c.checked]), [['b', true], ['a', false], ['c', false]])
@@ -209,4 +209,22 @@ test('a duration colours Tiempo Prom. only on a base that limits it in seconds',
   const rows = [status('interaction_duration', null as unknown as string, 'breach')]
   assert.equal(nivelesDe(rows).fila.get('interaction_duration'), undefined)
   assert.equal(nivelesDe(rows, ['interaction_duration']).fila.get('interaction_duration'), 'roto')
+})
+
+const resp = (actor_type: 'asa' | 'human', n: number, sum_ms: number) => ({ actor_type, rows: 1, n, sum_ms, open: 0 })
+
+test('response time wears its limit on the actor it belongs to (BOB-50)', () => {
+  const r = row('response_time', {
+    responseTimes: [resp('asa', 2, 20_000), resp('human', 1, 600_000)], duraciones: ['response_time'],
+    status: [status('response_time', 'asa', 'near', 10), status('response_time', 'human', 'breach')],
+  })
+  assert.deepEqual(r.nivel, { asa: 'rapido', human: 'roto' })
+})
+
+test('a response time with no samples says there is no data, and wears no colour', () => {
+  const r = row('response_time', {
+    responseTimes: [resp('asa', 0, 0)], duraciones: ['response_time'], status: [status('response_time', 'asa', 'breach')],
+  })
+  assert.equal(r.cells.asa.text, '—')
+  assert.deepEqual(r.nivel, {})
 })

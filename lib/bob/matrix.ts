@@ -43,7 +43,8 @@ export type Cell = (
   | { kind: 'no_row' }
   | { kind: 'zero'; rows: number; open: number }
   | { kind: 'value'; value: number; rows: number; open: number; pct: number | null }
-) & { state?: StateInfo }
+// `mean`: the figure is an average, so with no samples there is none to show.
+) & { state?: StateInfo; mean?: true }
 
 export type Channel = {
   id: string
@@ -189,6 +190,7 @@ export function durationRow(
     if (!a || a.rows === 0) cells[actor] = NO_ROW
     else if (a.n === 0) cells[actor] = { kind: 'zero', rows: a.rows, open: a.open }
     else cells[actor] = { kind: 'value', value: a.sum_ms / a.n, rows: a.rows, open: a.open, pct: null }
+    cells[actor] = { ...cells[actor], mean: true }
   }
   const rows = aggregates.reduce((s, a) => s + a.rows, 0)
   const n = aggregates.reduce((s, a) => s + a.n, 0)

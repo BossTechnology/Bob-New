@@ -20,8 +20,8 @@ export function Interacciones({ view, consulta, quieto }: { view: InteractionsVi
       <div className={styles.interacciones}>
         <div className={styles.panel}>
           <h3 className={styles.titulo}><Abre clave="sesiones" consulta={consulta} nombre="Sesiones">Sesiones</Abre></h3>
-          {/* BOB-50: «conversaciones que está atendiendo un agente»; not in the contract yet. */}
-          <SinDato porque="Falta definir cómo se cuenta." />
+          {/* BOB-50: «conversaciones que está atendiendo un agente»; BOb does not receive it yet. */}
+          <SinDato />
         </div>
         <div className={styles.panel}>
           <h3 className={styles.titulo}>Canales</h3>

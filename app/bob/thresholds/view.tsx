@@ -4,7 +4,7 @@
 // bob_threshold_status, the floors and the sides are the base's.
 import { ACTOR_LABEL, type Channel } from '@/lib/bob/matrix.ts'
 import {
-  cifraLimite, durationLabel, metricLabel, statusPaint, subjectStatuses, type StatusRow, type StatusTone,
+  alcanceTexto, cifraLimite, durationLabel, metricLabel, statusPaint, subjectStatuses, type StatusRow, type StatusTone,
 } from '@/lib/bob/thresholds.ts'
 import type { ResponseLevelRow, ThresholdRow, ThresholdsScreen } from '@/lib/bob/thresholds-db.ts'
 import type { Audience } from '@/lib/bob/screen-copy.ts'
@@ -19,14 +19,6 @@ const TONE: Record<StatusTone, string> = {
   critical: styles.critical, warning: styles.warning, near: styles.near, ok: styles.ok, notEvaluated: styles.notEvaluated,
 }
 const RESPONSE_TYPE: Record<string, string> = { alert: 'Alerta', alarm: 'Alarma', action: 'Acción' }
-const SCOPE: Record<string, string> = { company: 'Toda la organización', metric: 'Métrica', entity: 'Canal', actor: 'Actor' }
-
-function scopeText(t: ThresholdRow, channels: Channel[], a: Audience): string {
-  if (t.scope_kind === 'company') return SCOPE.company
-  if (t.scope_kind === 'entity') return `Canal: ${channels.find((c) => c.id === t.scope_ref)?.name ?? (a === 'technical' ? t.scope_ref : 'otro canal')}`
-  if (t.scope_kind === 'actor') return `Actor: ${ACTOR_LABEL[t.scope_ref as keyof typeof ACTOR_LABEL] ?? (a === 'technical' ? t.scope_ref : '—')}`
-  return SCOPE[t.scope_kind] ?? t.scope_kind
-}
 
 function Duration({ label, set, effective, a }: { label: string; set: number | null; effective: number; a: Audience }) {
   return (
@@ -95,7 +87,7 @@ export function ThresholdCard({ t, a, canEdit, read, compacto = false }: { t: Th
             <section className={styles.card}>
               <div className={styles.cardHead}>
                 <span className={styles.cardTitle}>{metricLabel(t.metric_id, a)}</span>
-                <span className={styles.dim}>{scopeText(t, read.channels, a)}</span>
+                <span className={styles.dim}>{alcanceTexto(t, read.channels, a)}</span>
               </div>
               {!t.in_catalog
                 ? <NoteLine note={{ tone: 'notConfigured', text: tech

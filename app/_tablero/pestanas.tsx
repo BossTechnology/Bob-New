@@ -3,8 +3,9 @@ import Link from 'next/link'
 import type { Query } from '@/lib/bob/projection-reader.ts'
 import type { Audience } from '@/lib/bob/screen-copy.ts'
 import type { TableroRead } from '@/lib/bob/tablero.ts'
-import { actividad, type DetalleMetrica, type Panel } from '@/lib/bob/tablero-panel.ts'
+import { actividad, type DetalleMetrica, type Limites, type Panel } from '@/lib/bob/tablero-panel.ts'
 import { readDetalleMetrica, readQuien } from '@/lib/bob/tablero-db.ts'
+import { readThresholds } from '@/lib/bob/thresholds-db.ts'
 import { quienDe } from '@/lib/bob/tablero-quien.ts'
 import { alertasDePanel, anomaliasDePanel, respuestasDePanel } from './centros'
 import { Bloques } from './panel'
@@ -14,14 +15,9 @@ import styles from './tablero.module.css'
 
 const Nota = ({ children }: { children: React.ReactNode }) => <p className={styles.nota}>{children}</p>
 
-// Times are written by the server in the zone the browser said it is in.
-const horaEn = (tz: string | undefined) => (d: Date) =>
-  new Date(d.getTime() - (Number(tz) || 0) * 60_000).toISOString().slice(11, 16) + (tz === undefined ? ' UTC' : '')
-
 export async function contenidoDe(
   panel: Panel, read: TableroRead, a: Audience, orgId: string, periodo: Query, bobee: boolean, canEdit: boolean,
 ): Promise<React.ReactNode> {
-  const tz = periodo.tz
   if (panel.pestana === 'actividad' && panel.actor && panel.metrica) {
     try {
       const { read: detras, instancias } = await readQuien(orgId, panel.metrica, panel.actor, read.window)
@@ -41,7 +37,16 @@ export async function contenidoDe(
         console.error('tablero: metric detail failed', e)
       }
     }
-    return <Bloques bloques={actividad(panel, read, a, detalle, horaEn(tz))} />
+    let limites: Limites | null = null
+    if (panel.clave === 'tiempo') {
+      try {
+        const t = await readThresholds(orgId)
+        limites = { evalua: t.durations?.includes('interaction_duration') ?? false, filas: t.thresholds }
+      } catch (e) {
+        console.error('tablero: duration limits failed', e)
+      }
+    }
+    return <Bloques bloques={actividad(panel, read, a, detalle, limites)} />
   }
   if (panel.pestana === 'alertas') return alertasDePanel(orgId, read, panel.metrica, panel.canal)
   if (panel.pestana === 'alarmas') return respuestasDePanel(orgId, 'alarm', panel.metrica)

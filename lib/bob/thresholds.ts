@@ -12,7 +12,7 @@
 // 20 % and within 10 % inside the bound) is painted, never written as an
 // alert (§5, S8); and the clock of every duration is the bucket's, never
 // now() (§7).
-import { BUCKET_MS, ceilToBucket } from './matrix.ts'
+import { ACTOR_LABEL, BUCKET_MS, ceilToBucket, type Channel } from './matrix.ts'
 import { reasonText } from './cell-state.ts'
 import type { Audience } from './screen-copy.ts'
 
@@ -292,6 +292,18 @@ const INTENTION_REASON: Record<string, string> = {
 }
 
 export const intentionReasonText = (code: string): string => INTENTION_REASON[code] ?? code
+
+const SCOPE: Record<string, string> = { company: 'Toda la organización', metric: 'Métrica', entity: 'Canal', actor: 'Actor' }
+
+// Whom a limit watches.
+export function alcanceTexto(
+  t: { scope_kind: string; scope_ref: string | null }, channels: Pick<Channel, 'id' | 'name'>[], a: Audience,
+): string {
+  if (t.scope_kind === 'company') return SCOPE.company
+  if (t.scope_kind === 'entity') return `Canal: ${channels.find((c) => c.id === t.scope_ref)?.name ?? (a === 'technical' ? t.scope_ref : 'otro canal')}`
+  if (t.scope_kind === 'actor') return `Actor: ${ACTOR_LABEL[t.scope_ref as keyof typeof ACTOR_LABEL] ?? (a === 'technical' ? t.scope_ref : '—')}`
+  return SCOPE[t.scope_kind] ?? t.scope_kind
+}
 
 // ── The bodies of the write routes: shape only ───────────────────────────────
 

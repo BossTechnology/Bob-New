@@ -91,6 +91,13 @@ export function paintCell(cell: Cell, a: Audience, f: CellFormat = {}): Paint {
           : { tone: 'noRow', text: VIEWER_WORD.none, title: VIEWER_NONE }
     }
   }
+  // An average over no samples does not exist: it is not a zero.
+  if (cell.mean && (cell.kind === 'zero' || (st && cell.kind === 'no_row'))) {
+    return {
+      tone: 'noRow', text: tech ? 'sin muestras' : VIEWER_WORD.none,
+      title: 'No hay muestras en este periodo: no hay promedio.',
+    }
+  }
   // Observed with no row: a declared-absent actor, a zero by declaration (F-32).
   // Not formatted: for durations the rollup's value is the sample count, not a time.
   if (st && cell.kind === 'no_row') {

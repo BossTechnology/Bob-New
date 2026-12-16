@@ -17,7 +17,7 @@ export function AutoBotz({ bots, ahora, tecnico }: { bots: Bot[]; ahora: Date; t
             <p>{verificacion(b.verify_state, b.verified_at, ahora)}{b.requires_approval ? ' · pide aprobación' : ''}</p>
             <p>{b.usos === 0 ? 'Ninguna respuesta lo usa.' : `Lo usan ${b.usos} ${b.usos === 1 ? 'respuesta' : 'respuestas'}.`}</p>
             <div className={styles.botones}>
-              <button type="button" disabled title="BOb todavía no verifica ni ejecuta acciones.">Verify</button>
+              <button type="button" disabled title="BOb todavía no verifica ni ejecuta acciones.">Verificar</button>
             </div>
           </li>
         ))}

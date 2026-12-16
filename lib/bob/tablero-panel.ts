@@ -2,12 +2,14 @@
 // (?panel, ?pestana); what Activity shows is derived from what the dashboard
 // already read, plus one read for a metric. Pure.
 import type { Audience, Paint } from './screen-copy.ts'
+import type { ThresholdRow } from './thresholds-db.ts'
+import { alcanceTexto, cifraLimite } from './thresholds.ts'
 import {
   durationParts, interactionsView, rendimientoView, sentimientoView, sinCanales, VISIBLE_ACTORS, type TableroRead,
 } from './tablero.ts'
 
 export const PESTANAS = [
-  ['actividad', 'Activity'], ['alertas', 'Alertas'], ['alarmas', 'Alarmas'], ['acciones', 'Acciones'],
+  ['actividad', 'Actividad'], ['alertas', 'Alertas'], ['alarmas', 'Alarmas'], ['acciones', 'Acciones'],
   ['anomalias', 'Anomalías'], ['bobee', 'BObee'], ['configuracion', 'Configuración'],
 ] as const
 export type Pestana = (typeof PESTANAS)[number][0]
@@ -73,7 +75,8 @@ export function conPanel(consulta: string, clave: string | null, pestana?: Pesta
   return q ? `/?${q}` : '/'
 }
 
-export type Fila = { etiqueta: string; valores: Paint[] }
+// `cuando`: an instant, written by the browser in the reader's own time zone.
+export type Fila = { etiqueta: string; cuando?: string; valores: Paint[] }
 export type Bloque =
   | { tipo: 'tabla'; titulo: string; columnas: string[]; filas: Fila[] }
   | { tipo: 'nota'; titulo?: string; texto: string }
@@ -84,12 +87,33 @@ export type DetalleMetrica = {
   recientes: { channel_id: string; bucket_start: Date; value: number; open: boolean }[]
 }
 
+// The limits as they are configured. `evalua`: the engine compares averaged
+// durations with them (BOb-engine 0.2); before that nothing does.
+export type Limites = {
+  evalua: boolean
+  filas: Pick<ThresholdRow, 'id' | 'metric_id' | 'scope_kind' | 'scope_ref' | 'upper_bound' | 'lower_bound'>[]
+}
+
+function limiteDeDuracion(limites: Limites | null | undefined, channels: TableroRead['channels'], a: Audience): Bloque {
+  if (!limites) return sinDato('Límite', 'No se pudieron leer los límites en este momento.')
+  if (!limites.evalua) return sinDato('Límite', 'BOb todavía no evalúa límites de duración.')
+  const mios = limites.filas.filter((t) => t.metric_id === 'interaction_duration')
+  if (mios.length === 0) return sinDato('Límite', 'Tiempo Prom. no tiene límite.')
+  const cota = (n: number | null): Paint => (n === null
+    ? { tone: 'noRow', text: '—', title: 'Sin límite.' }
+    : { tone: 'value', text: cifraLimite(n, true) })
+  return {
+    tipo: 'tabla', titulo: 'Límite', columnas: ['Alcance', 'Superior', 'Inferior'],
+    filas: mios.map((t) => ({ etiqueta: alcanceTexto(t, channels, a), valores: [cota(t.upper_bound), cota(t.lower_bound)] })),
+  }
+}
+
 const cifra = (v: number, title?: string): Paint => ({ tone: v === 0 ? 'zero' : 'value', text: String(v), title })
 const SIN_FILA: Paint = { tone: 'noRow', text: '—', title: 'No hay registros en este periodo.' }
 const sinDato = (titulo: string, texto = 'BOb todavía no recibe este dato.'): Bloque => ({ tipo: 'nota', titulo, texto })
 
 export function actividad(
-  p: Panel, read: TableroRead, a: Audience, detalle: DetalleMetrica | null, hora: (d: Date) => string,
+  p: Panel, read: TableroRead, a: Audience, detalle: DetalleMetrica | null, limites?: Limites | null,
 ): Bloque[] {
   const nombre = (id: string) => read.channels.find((c) => c.id === id)?.name ?? 'Canal'
   const porActor = (id: string): Bloque => {
@@ -136,7 +160,8 @@ export function actividad(
       : {
         tipo: 'tabla', titulo: 'Últimos tramos de 5 minutos', columnas: ['Hora y canal', 'Cuántas'],
         filas: detalle.recientes.map((r) => ({
-          etiqueta: `${hora(r.bucket_start)} · ${nombre(r.channel_id)}`,
+          etiqueta: nombre(r.channel_id),
+          cuando: r.bucket_start.toISOString(),
           valores: [{ ...cifra(r.value), open: r.open ? 'El periodo aún no cierra.' : undefined }],
         })),
       })
@@ -157,7 +182,7 @@ export function actividad(
         tipo: 'tabla', titulo: 'Tiempo de respuesta: IA contra humano', columnas: ['', 'Promedio'],
         filas: (['asa', 'human'] as const).map((x) => ({ etiqueta: ACTORES[x], valores: [t.cells[x]] })),
       },
-      sinDato('Límite', 'BOb todavía no evalúa límites de duración.'),
+      limiteDeDuracion(limites, read.channels, a),
     ]
   }
   if (p.clave === 'sentimiento') {
@@ -179,6 +204,6 @@ export function actividad(
       { tipo: 'nota', titulo: 'Cómo se calcula', texto: 'Lo responde BOb en vivo para los canales elegidos: personas en turno e instancias de IA activas. No se suman entre actores.' },
     ]
   }
-  if (p.clave === 'sesiones') return [sinDato('Sesiones', 'Falta definir cómo se cuenta.')]
+  if (p.clave === 'sesiones') return [sinDato('Sesiones')]
   return [sinDato(TITULOS[p.clave])]
 }

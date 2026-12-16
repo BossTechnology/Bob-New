@@ -71,7 +71,7 @@ export function AutoComm({ contactos, puedeEditar }: { contactos: Contacto[]; pu
                   <p><b>{c.label}</b> · {TIPOS_CONTACTO[c.type as TipoContacto] ?? c.type}</p>
                   <p>{c.values.join(', ') || 'Sin destinos'}</p>
                   <div className={styles.botones}>
-                    <button type="button" disabled title={SIN_ENVIO}>Test</button>
+                    <button type="button" disabled title={SIN_ENVIO}>Probar</button>
                     {puedeEditar && <button type="button" onClick={() => setEditando(c.id)}>Editar</button>}
                     {puedeEditar && borrando !== c.id && <button type="button" onClick={() => setBorrando(c.id)}>Borrar</button>}
                   </div>
