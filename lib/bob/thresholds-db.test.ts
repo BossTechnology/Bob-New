@@ -175,7 +175,7 @@ test('days and time zone round-trip, and the base refuses a zone or a day it doe
   assert.equal(t.peak_timezone, 'America/Bogota')
   assert.deepEqual(t.peak_windows, windows)
   for (const bad of [{ peak_timezone: 'Marte/Olimpo' }, { peak_windows: [{ start: '09:00', end: '11:00', days: [8] }] }]) {
-    assert.equal((await refusalOf(saveThreshold(A, 'resolved', patch({ peak_mode: 'manual', ...bad }) as never, rb.pool)))?.status, 422)
+    assert.equal((await refusalOf(saveThreshold(A, 'resolved', patch({ peak_mode: 'manual', ...bad }) as never, rb.pool)))?.refusal?.status, 422)
   }
 })
 
