@@ -8,6 +8,7 @@ import { readDetalleMetrica, readQuien } from '@/lib/bob/tablero-db.ts'
 import { quienDe } from '@/lib/bob/tablero-quien.ts'
 import { alertasDePanel, anomaliasDePanel, respuestasDePanel } from './centros'
 import { Bloques } from './panel'
+import { limitesDePanel } from './limites'
 import { Quien } from './quien'
 import styles from './tablero.module.css'
 
@@ -18,7 +19,7 @@ const horaEn = (tz: string | undefined) => (d: Date) =>
   new Date(d.getTime() - (Number(tz) || 0) * 60_000).toISOString().slice(11, 16) + (tz === undefined ? ' UTC' : '')
 
 export async function contenidoDe(
-  panel: Panel, read: TableroRead, a: Audience, orgId: string, periodo: Query, bobee: boolean,
+  panel: Panel, read: TableroRead, a: Audience, orgId: string, periodo: Query, bobee: boolean, canEdit: boolean,
 ): Promise<React.ReactNode> {
   const tz = periodo.tz
   if (panel.pestana === 'actividad' && panel.actor && panel.metrica) {
@@ -51,5 +52,5 @@ export async function contenidoDe(
   }
   if (panel.pestana === 'anomalias') return anomaliasDePanel(orgId, read, panel.canal, periodo, a)
   if (panel.pestana === 'acciones') return respuestasDePanel(orgId, 'action', panel.metrica)
-  return <Nota>Todavía no está en este panel. <Link href="/bob/thresholds">Abrir Umbrales</Link>.</Nota>
+  return limitesDePanel(orgId, panel.metrica, a, canEdit, periodo)
 }

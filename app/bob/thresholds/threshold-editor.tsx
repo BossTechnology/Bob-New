@@ -62,6 +62,18 @@ export function ThresholdEditor({ t, technical }: { t: EditableThreshold; techni
     if (r.kind === 'saved') setTimeout(() => window.location.reload(), 600)
   }
 
+  // CF-21: cancel puts back everything that was saved.
+  function restore() {
+    setUpper(show(t.upper))
+    setLower(show(t.lower))
+    setMode(t.peakMode)
+    setWindows(t.windows)
+    setCooldown(show(t.cooldown))
+    setEscalation(show(t.escalation))
+    setDwell(show(t.dwell))
+    setState({ kind: 'idle' })
+  }
+
   const inherit = (d: number) => `hereda ${durationLabel(d)}`
   return (
     <form className={styles.form} onSubmit={submit}>
@@ -106,6 +118,7 @@ export function ThresholdEditor({ t, technical }: { t: EditableThreshold; techni
       </fieldset>
       <div className={styles.actions}>
         <button className={styles.button} disabled={state.kind === 'busy'}>{state.kind === 'busy' ? 'Guardando…' : 'Guardar umbral'}</button>
+        <button type="button" className={`${styles.button} ${styles.quiet}`} onClick={restore}>Cancelar</button>
         <Status s={state} />
       </div>
     </form>

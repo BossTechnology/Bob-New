@@ -86,6 +86,53 @@ function ResponseLine({ r, canEdit }: { r: ResponseLevelRow; canEdit: boolean })
   )
 }
 
+// One threshold: its limits, durations, status and responses. Also the panel
+// of the dashboard at `/`.
+export function ThresholdCard({ t, a, canEdit, read, compacto = false }: { t: ThresholdRow; a: Audience; canEdit: boolean; read: ThresholdsScreen; compacto?: boolean }) {
+  const tech = a === 'technical'
+  const rows = read.status.filter((r) => r.threshold_id === t.id)
+  const responses = read.responses.filter((r) => r.threshold_id === t.id)
+  return (
+            <section className={styles.card}>
+              <div className={styles.cardHead}>
+                <span className={styles.cardTitle}>{metricLabel(t.metric_id, a)}</span>
+                <span className={styles.dim}>{scopeText(t, read.channels, a)}</span>
+              </div>
+              {!t.in_catalog
+                ? <NoteLine note={{ tone: 'notConfigured', text: tech
+                  ? `La métrica «${t.metric_id}» no está en el catálogo: la base evalúa por el nombre del catálogo, así que nada evalúa este umbral.`
+                  : 'Este umbral no se evalúa.' }} />
+                : null}
+              <p className={matrix.meta}>
+                Límite superior {num(t.upper_bound)} · inferior {num(t.lower_bound)}
+                {' · '}<Duration label="Enfriamiento" set={t.cooldown_seconds} effective={t.effective.cooldown_seconds} a={a} />
+                {' · '}<Duration label="Escalamiento" set={t.escalation_after_seconds} effective={t.effective.escalation_after_seconds} a={a} />
+                {' · '}<Duration label="Recuperación" set={t.recovery_dwell_seconds} effective={t.effective.recovery_dwell_seconds} a={a} />
+              </p>
+              <p className={matrix.meta}>
+                Horas pico: {t.peak_mode === 'off' ? 'sin ventanas' : t.peak_mode === 'observed' ? 'observado (todavía no soportado: no se evalúa)'
+                  : t.peak_windows.length === 0 ? 'manual, sin ventanas' : `manual · ${t.peak_windows.map((w) => `${w.start}–${w.end}`).join(', ')} UTC`}
+              </p>
+              {compacto
+                ? <details><summary>Estado por canal y actor</summary><StatusTable rows={rows} channels={read.channels} a={a} /></details>
+                : <StatusTable rows={rows} channels={read.channels} a={a} />}
+              {responses.length > 0
+                ? <ul className={styles.list}>{responses.map((r) => <ResponseLine key={r.id} r={r} canEdit={canEdit} />)}</ul>
+                : <p className={styles.dim}>Sin respuestas: el umbral se pinta, pero no escribe alertas.</p>}
+              {canEdit && t.scope_kind === 'company' && t.in_catalog ? (
+                <details>
+                  <summary>Editar umbral</summary>
+                  <ThresholdEditor technical={tech} t={{
+                    metricId: t.metric_id, upper: t.upper_bound, lower: t.lower_bound, peakMode: t.peak_mode,
+                    windows: t.peak_windows, cooldown: t.cooldown_seconds, escalation: t.escalation_after_seconds,
+                    dwell: t.recovery_dwell_seconds, defaults: read.defaults,
+                  }} />
+                </details>
+              ) : null}
+            </section>
+  )
+}
+
 export type ThresholdsViewProps = {
   a: Audience
   canEdit: boolean
@@ -109,47 +156,7 @@ export function ThresholdsView({ a, canEdit, read, currentChannel }: ThresholdsV
 
       {read.thresholds.length === 0
         ? <p className={matrix.legend}>No hay umbrales configurados.{canEdit ? ' Crea el primero abajo.' : ''}</p>
-        : read.thresholds.map((t) => {
-          const rows = read.status.filter((r) => r.threshold_id === t.id)
-          const responses = read.responses.filter((r) => r.threshold_id === t.id)
-          return (
-            <section className={styles.card} key={t.id}>
-              <div className={styles.cardHead}>
-                <span className={styles.cardTitle}>{metricLabel(t.metric_id, a)}</span>
-                <span className={styles.dim}>{scopeText(t, read.channels, a)}</span>
-              </div>
-              {!t.in_catalog
-                ? <NoteLine note={{ tone: 'notConfigured', text: tech
-                  ? `La métrica «${t.metric_id}» no está en el catálogo: la base evalúa por el nombre del catálogo, así que nada evalúa este umbral.`
-                  : 'Este umbral no se evalúa.' }} />
-                : null}
-              <p className={matrix.meta}>
-                Límite superior {num(t.upper_bound)} · inferior {num(t.lower_bound)}
-                {' · '}<Duration label="Enfriamiento" set={t.cooldown_seconds} effective={t.effective.cooldown_seconds} a={a} />
-                {' · '}<Duration label="Escalamiento" set={t.escalation_after_seconds} effective={t.effective.escalation_after_seconds} a={a} />
-                {' · '}<Duration label="Recuperación" set={t.recovery_dwell_seconds} effective={t.effective.recovery_dwell_seconds} a={a} />
-              </p>
-              <p className={matrix.meta}>
-                Horas pico: {t.peak_mode === 'off' ? 'sin ventanas' : t.peak_mode === 'observed' ? 'observado (todavía no soportado: no se evalúa)'
-                  : t.peak_windows.length === 0 ? 'manual, sin ventanas' : `manual · ${t.peak_windows.map((w) => `${w.start}–${w.end}`).join(', ')} UTC`}
-              </p>
-              <StatusTable rows={rows} channels={read.channels} a={a} />
-              {responses.length > 0
-                ? <ul className={styles.list}>{responses.map((r) => <ResponseLine key={r.id} r={r} canEdit={canEdit} />)}</ul>
-                : <p className={styles.dim}>Sin respuestas: el umbral se pinta, pero no escribe alertas.</p>}
-              {canEdit && t.scope_kind === 'company' && t.in_catalog ? (
-                <details>
-                  <summary>Editar umbral</summary>
-                  <ThresholdEditor technical={tech} t={{
-                    metricId: t.metric_id, upper: t.upper_bound, lower: t.lower_bound, peakMode: t.peak_mode,
-                    windows: t.peak_windows, cooldown: t.cooldown_seconds, escalation: t.escalation_after_seconds,
-                    dwell: t.recovery_dwell_seconds, defaults: read.defaults,
-                  }} />
-                </details>
-              ) : null}
-            </section>
-          )
-        })}
+        : read.thresholds.map((t) => <ThresholdCard key={t.id} t={t} a={a} canEdit={canEdit} read={read} />)}
 
       {canEdit ? (
         <section className={styles.card}>
