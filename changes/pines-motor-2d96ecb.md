@@ -1,0 +1,1 @@
+- CI: la web se prueba contra `main` de BOb-engine en `2d96ecb` (antes `f758e7e`), el motor instalado en Febor; `deploy/caja/evaluador/` sigue idéntico a `scripts/caja/` del motor en ese commit.
