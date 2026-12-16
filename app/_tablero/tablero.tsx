@@ -1,14 +1,17 @@
 // The dashboard at `/` (BOB-50): the demo's screen painted from bob. The demo
 // is the visual reference (BOb-engine docs/demo-bob/). A piece with no data
 // keeps its place and says so: nothing here is invented.
-import { boxOrgId } from '@/lib/bob/runtime.ts'
+import Link from 'next/link'
+import { BobConfigError, boxOrgId } from '@/lib/bob/runtime.ts'
 import { audienceFor } from '@/lib/bob/screen-copy.ts'
 import { requireScreen } from '@/lib/bob/screen-gate.ts'
 import { bobeeConfigured, interactionsView, rendimientoView, sentimientoView, type TableroRead } from '@/lib/bob/tablero.ts'
 import { readContadores } from '@/lib/bob/tablero-contadores.ts'
 import { readTablero } from '@/lib/bob/tablero-db.ts'
+import { leerFiltros } from '@/lib/bob/tablero-filtros.ts'
 import { Barra } from './barra'
 import { Interacciones } from './interacciones'
+import { Marco } from './marco'
 import { Refresco } from './refresco'
 import { Rendimiento } from './rendimiento'
 import { Sentimiento } from './sentimiento'
@@ -17,39 +20,49 @@ import styles from './tablero.module.css'
 
 export type TableroSearch = Record<string, string | string[] | undefined>
 
-const Aviso = ({ texto }: { texto: string }) => (
-  <main className={styles.root}><p className={styles.aviso} role="alert">{texto}</p></main>
+const Aviso = ({ texto, volver = false }: { texto: string; volver?: boolean }) => (
+  <main className={styles.root}>
+    <p className={styles.aviso} role="alert">{texto} {volver && <Link href="/">Volver a Ahora</Link>}</p>
+  </main>
 )
 
-export async function Tablero(props: { search: TableroSearch }) {
-  void props
+export async function Tablero({ search }: { search: TableroSearch }) {
   const gate = await requireScreen()
   if (gate === 'unavailable') return <Aviso texto="BOb no puede leer su base. Vuelve a intentarlo en un momento." />
   if (gate === 'forbidden') return <Aviso texto="Esta cuenta no tiene acceso a BOb en esta caja." />
   const audience = audienceFor(gate.role)
 
+  // «Ahora» is the frame the demo opens on.
+  const filtros = leerFiltros(search)
+  const consulta = new URLSearchParams(
+    Object.entries(search).flatMap(([k, v]) => (typeof v === 'string' ? [[k, v]] : [])),
+  ).toString()
+
   let read: TableroRead
   try {
-    // «Ahora», the frame the demo opens on.
-    read = await readTablero(boxOrgId(), { range: 'now' })
+    read = await readTablero(boxOrgId(), filtros.q, undefined, filtros.canales)
   } catch (e) {
+    // A window the reader refuses (backwards, over 31 days): say so and offer the way back.
+    if (e instanceof BobConfigError && e.message.startsWith('ventana')) {
+      return <Aviso texto={`Ese periodo no se puede leer: ${e.message}.`} volver />
+    }
     console.error('tablero: read failed', e)
     // The page keeps trying; meanwhile no figure of another moment is shown.
     return <><Refresco /><Aviso texto="BOb no puede leer sus datos en este momento. Se reintenta solo." /></>
   }
 
-  const contadores = await readContadores(boxOrgId())
+  const contadores = await readContadores(boxOrgId(), undefined, filtros.q)
 
   return (
     <div className={styles.root}>
       {/* The demo's face, from the origin the box's CSP already allows. */}
       {/* eslint-disable-next-line @next/next/no-page-custom-font */}
       <link rel="stylesheet" precedence="default" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700;800&display=swap" />
-      <Barra bobee={bobeeConfigured()} hasta={read.watermark?.toISOString() ?? null} contadores={contadores} />
-      <Refresco />
+      <Barra bobee={bobeeConfigured()} hasta={read.watermark?.toISOString() ?? null} contadores={contadores} marco={<Marco periodo={filtros.periodo} consulta={consulta} />} />
+      {filtros.vivo && <Refresco />}
       <main className={styles.grid}>
         <div className={styles.izquierda}>
-          <Interacciones view={interactionsView(read, audience)} />
+          <Interacciones view={interactionsView(read, audience)} consulta={consulta} quieto={!filtros.vivo} />
           <section className={styles.crece}>
             <div className={styles.calidadTop}>
               <h2 className={styles.seccion}>Calidad y experiencia</h2>
@@ -62,7 +75,9 @@ export async function Tablero(props: { search: TableroSearch }) {
           <h2 className={styles.seccion}>Rendimiento</h2>
           <Rendimiento
             rows={rendimientoView(read, audience)}
-            aviso={read.status === 'unreadable' ? 'No se pudieron evaluar los límites en este momento.' : undefined}
+            aviso={read.sinEstados
+              ? 'Este periodo no se pudo calcular completo: no se muestran los totales.'
+              : read.status === 'unreadable' ? 'No se pudieron evaluar los límites en este momento.' : undefined}
           />
         </div>
         <div className={styles.abajoIzquierda}>

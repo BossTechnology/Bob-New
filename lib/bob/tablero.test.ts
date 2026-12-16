@@ -5,6 +5,7 @@ import { channelIcon, durationParts, interactionsView, rendimientoView, sentimie
 import { existsSync } from 'node:fs'
 import type { Channel } from './matrix.ts'
 import { alertasAbiertas, nivelesDe } from './tablero-alertas.ts'
+import { conCanal, elegidos, leerFiltros } from './tablero-filtros.ts'
 import type { StatusRow } from './thresholds.ts'
 import type { RollupRow, SourceName } from './sentiment.ts'
 
@@ -36,7 +37,8 @@ test('the average is over the chosen channels, with its arrow against the window
   assert.equal(b.average.value.text, '0')
   assert.equal(b.average.unit, '')
   assert.equal(b.average.trend, null)
-  assert.deepEqual(b.channels.map((c) => c.checked), [false, true, false])
+  assert.deepEqual(b.channels.map((c) => [c.id, c.checked]), [['b', true], ['a', false], ['c', false]])
+  assert.equal(b.activos, '1 de 3 canales activos')
 })
 
 test('no average is made up, and no arrow without a window before', () => {
@@ -45,9 +47,9 @@ test('no average is made up, and no arrow without a window before', () => {
 })
 
 test('a viewer reads no jargon; an analyst finds the technical reading in the tooltip', () => {
-  const viewer = interactionsView(read(), 'viewer').channels[2].count
+  const viewer = interactionsView(read(), 'viewer').channels.find((c) => c.id === 'c')!.count
   assert.doesNotMatch(`${viewer.text} ${viewer.title}`, /fila|proyec/)
-  assert.match(interactionsView(read(), 'technical').channels[2].count.title ?? '', /fila/)
+  assert.match(interactionsView(read(), 'technical').channels.find((c) => c.id === 'c')!.count.title ?? '', /fila/)
 })
 
 test('durations read in seconds under a minute and in minutes above', () => {
@@ -173,4 +175,32 @@ test('only counts are coloured until the engine evaluates the other measures', (
 test('an alert is open until a recovery is the newest word on its subject', () => {
   const a = (id: string, subject_key: string | null, alert_type: string) => ({ id, subject_key, alert_type })
   assert.equal(alertasAbiertas([a('4', 'x', 'recovery'), a('3', 'y', 'escalation'), a('2', 'x', 'upper'), a('1', 'y', 'upper'), a('0', null, 'upper')]), 2)
+})
+
+test('with no channel chosen everything reads zero (FR-03)', () => {
+  const none = read({ selected: [], counts: [count('resolved', 'asa', 3)] })
+  assert.equal(interactionsView(none, 'viewer').average.value.text, '0')
+  for (const r of rendimientoView(none, 'viewer')) {
+    assert.deepEqual([r.cells.user.text, r.cells.asa.text, r.cells.human.text], ['0', '0', '0'], r.id)
+    assert.deepEqual(r.nivel, {}, r.id)
+  }
+  const s = sentimientoView(none, 'viewer')
+  assert.ok(s.kind === 'estados' && s.estados.every((e) => e.mezcla.text === '0 %' && !e.orga && !e.meca))
+})
+
+test('the URL names the period and the channels', () => {
+  assert.deepEqual(leerFiltros({}).q, { range: 'now', tz: undefined })
+  assert.deepEqual(leerFiltros({ periodo: 'semana', tz: '300' }), { periodo: 'semana', vivo: false, q: { range: 'week', tz: '300' }, canales: null })
+  assert.deepEqual(leerFiltros({ periodo: 'personalizado', desde: 'x', hasta: 'y' }).q, { from: 'x', to: 'y' })
+  assert.equal(leerFiltros({ periodo: 'nada' }).periodo, 'ahora')
+  assert.deepEqual(leerFiltros({ canales: 'ninguno' }).canales, [])
+  assert.deepEqual(elegidos([A, B], []), [])
+  assert.deepEqual(elegidos([A, B], ['b', 'zz']), [B])
+  assert.deepEqual(elegidos([A, B], ['zz']), [A, B])
+})
+
+test('ticking a channel rewrites only the channels of the URL', () => {
+  assert.equal(conCanal('periodo=hoy', ['a', 'b'], ['a', 'b'], 'a'), 'periodo=hoy&canales=b')
+  assert.equal(conCanal('periodo=hoy&canales=b', ['a', 'b'], ['b'], 'b'), 'periodo=hoy&canales=ninguno')
+  assert.equal(conCanal('periodo=hoy&canales=b', ['a', 'b'], ['b'], 'a'), 'periodo=hoy')
 })

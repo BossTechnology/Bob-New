@@ -2,7 +2,7 @@
 // The demo's fixed top bar (52 px): menu, logo, the intelligence centres and
 // BObee. A control with nothing behind it says so and does nothing.
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { Contador, Contadores } from '@/lib/bob/tablero-alertas.ts'
 import { SignOut } from '../bob/sign-out'
 import { Hora } from './hora'
@@ -32,7 +32,7 @@ export const Icono = ({ src, size, alt = '' }: { src: string; size: number; alt?
 const enPalabras = (nombre: string, c: Contador) =>
   c === null ? `${nombre}: sin dato` : `${nombre}: ${c.n}${c.mas ? ' o más' : ''} ${c.que}`
 
-export function Barra({ bobee, hasta = null, contadores }: { bobee: boolean; hasta?: string | null; contadores?: Contadores }) {
+export function Barra({ bobee, hasta = null, contadores, marco }: { bobee: boolean; hasta?: string | null; contadores?: Contadores; marco?: ReactNode }) {
   const [menu, setMenu] = useState(false)
   useEffect(() => {
     if (!menu) return
@@ -49,6 +49,7 @@ export function Barra({ bobee, hasta = null, contadores }: { bobee: boolean; has
       <button type="button" className={styles.logo} aria-label="Configuración general" onClick={() => setMenu(true)}>
         <Icono src="/tablero/bobee.png" size={26} />
       </button>
+      {marco}
       {CENTROS.map(([icono, nombre, href]) => {
         if (!href) {
           return (
