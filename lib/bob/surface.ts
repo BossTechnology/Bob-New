@@ -23,6 +23,8 @@ const SESSION: string[] = [
   '/dashboard.html', '/bob-live.mjs',
   '/auth/logout', '/auth/refresh', '/auth/me',
   '/bob/',
+  // The new dashboard's icons (public/tablero/).
+  '/tablero/',
   '/api/bob/',
   '/api/config/thresholds/',
   '/api/config/anomalies/',

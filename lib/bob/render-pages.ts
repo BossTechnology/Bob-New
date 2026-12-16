@@ -27,7 +27,7 @@ const CHSRC = new URL('lib/bob/channel-sources-db.ts', ROOT).href
 
 const STUBS: Record<string, string> = {
   'next-link.mjs': `import { createElement } from 'react'
-export default function Link({ href, className, children }) { return createElement('a', { href, className }, children) }`,
+export default function Link({ children, ...props }) { return createElement('a', props, children) }`,
   'next-navigation.mjs': `export function notFound() { throw new Error('NEXT_NOT_FOUND') }
 export function redirect(to) { throw new Error('NEXT_REDIRECT ' + to) }`,
   'screen-gate.mjs': `export async function requireScreen() { return globalThis.__bobGate }`,

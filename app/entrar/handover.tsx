@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 import { handover } from '@/lib/bob/portal-handover.ts'
 import { PantallaCarga } from '../_carga/pantalla'
 
-export default function Handover({ portal }: { portal: string }) {
+export default function Handover({ portal, home }: { portal: string; home: string }) {
   const [message, setMessage] = useState('')
   useEffect(() => {
     void handover({
@@ -15,8 +15,9 @@ export default function Handover({ portal }: { portal: string }) {
       post: (url, init) => fetch(url, init),
       replace: (url) => window.location.replace(url),
       show: setMessage,
+      home,
     })
-  }, [])
+  }, [home])
   return message
     ? <PantallaCarga mensaje={message} enlace={{ href: portal, texto: 'Entrar por el portal de BzzzBX' }} />
     : <PantallaCarga lema="Entrando en BOb…" />

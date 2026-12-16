@@ -306,6 +306,20 @@ sudo systemctl daemon-reload
 `generar-secretos-bob.sh --deshacer --evaluador` de Bzzz, y los permisos del rol con lo que dice la cabecera de
 `20261209100000_evaluador_role.sql` (lo corre Henry en la base).
 
+## El tablero nuevo en `/` (BOB-50)
+
+Apagado de fábrica: `/` sigue llevando a `/dashboard.html`. Necesita el `compose.yml` de este paquete en
+`/opt/bob` (es el que pasa `BOB_TABLERO` a `bob-web`) y una imagen que traiga el tablero.
+
+**Encender**, con la imagen nueva ya instalada:
+1. añadir la línea `BOB_TABLERO=1` a `/opt/bob/.env` (no en `config/caja.env`: `deploy.sh` no la acepta ahí);
+2. correr otra vez `deploy.sh --imagen <el mismo tar> --atestacion <la misma atestación>`. Con la misma imagen la
+   anterior guardada no cambia: solo se recrea el contenedor con la variable.
+3. entrar a `https://<BOB_HOST>/`.
+
+**Apagar:** cambiar la línea a `BOB_TABLERO=0` (o quitarla) y repetir el paso 2. `/bob/*` y `/dashboard.html` no
+cambian con el interruptor.
+
 ## Volver atrás
 
 ```bash
