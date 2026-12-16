@@ -9,7 +9,7 @@ import { asBobApp } from './db.ts'
 import { rollbackPool } from './rollback-pool.ts'
 import {
   createRegla, createReglaContenido, createRespuesta, deleteReglaContenido, deleteRespuesta, readBots, readContactos,
-  readReglas, readReglasDeContenido, readRespuestas, setReglaActiva, updateReglaContenido,
+  readReglasDeAnomalia, readReglasDeContenido, readRespuestas, setReglaActiva, updateReglaContenido,
 } from './tablero-ajustes-db.ts'
 import { readCola } from './tablero-cola.ts'
 import { readContadores } from './tablero-contadores.ts'
@@ -78,9 +78,9 @@ test('AutoBotz read as bob_app, of one organization', { skip }, async () => {
 test('an anomaly rule is created complete and on, and only its organization turns it off', { skip }, async () => {
   const id = await createRegla(TENANT_A, { metric_id: 'abandoned', name: 'Prueba', deviation: 3, direction: 'up', seasonality: 'none', baseline_days: 7 }, pool!)
   try {
-    const mine = (await readReglas(TENANT_A, pool!)).anomalias.find((r) => r.id === id)
+    const mine = (await readReglasDeAnomalia(TENANT_A, 'abandoned', pool!)).find((r) => r.id === id)
     assert.ok(mine?.enabled && mine.completa)
-    assert.ok(!(await readReglas(TENANT_B, pool!)).anomalias.some((r) => r.id === id))
+    assert.ok(!(await readReglasDeAnomalia(TENANT_B, 'abandoned', pool!)).some((r) => r.id === id))
     assert.equal(await setReglaActiva(TENANT_B, id, false, pool!), false)
     assert.equal(await setReglaActiva(TENANT_A, id, false, pool!), true)
   } finally {

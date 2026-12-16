@@ -1,6 +1,6 @@
 // BOB-50 wave 3: the settings the menu opens on top of the board (?ajustes=).
 // Pure.
-export const SECCIONES = { autocomm: 'AutoComm · quién se entera', autobotz: 'AutoBotz · qué se hace', reglas: 'Reglas', cuenta: 'Identidad, idioma y canales' } as const
+export const SECCIONES = { autocomm: 'AutoComm · quién se entera', autobotz: 'AutoBotz · qué se hace', cuenta: 'Identidad, idioma y canales' } as const
 export type Seccion = keyof typeof SECCIONES
 
 type Search = Record<string, string | string[] | undefined>

@@ -8,9 +8,9 @@ import { requireScreen } from '@/lib/bob/screen-gate.ts'
 import { bobeeConfigured, interactionsView, rendimientoView, sentimientoView, type TableroRead } from '@/lib/bob/tablero.ts'
 import { readContadores } from '@/lib/bob/tablero-contadores.ts'
 import { readTablero } from '@/lib/bob/tablero-db.ts'
-import { leerFiltros } from '@/lib/bob/tablero-filtros.ts'
+import { leerFiltros, PERIODOS } from '@/lib/bob/tablero-filtros.ts'
 import { CENTROS, conCentro, leerCentro } from '@/lib/bob/tablero-centros.ts'
-import { leerPanel, tituloDe } from '@/lib/bob/tablero-panel.ts'
+import { cifraDe, leerPanel, leerSubpestana, tituloDe } from '@/lib/bob/tablero-panel.ts'
 import { Barra } from './barra'
 import { Interacciones } from './interacciones'
 import { Abre } from './abre'
@@ -70,8 +70,9 @@ export async function Tablero({ search }: { search: TableroSearch }) {
     ? await contenidoDeCentro(centro.centro, centro.filtro, boxOrgId(), read, consulta, filtros.q, audience)
     : null
   const panel = ajustes || centro ? null : leerPanel(search)
+  const sub = leerSubpestana(search)
   const contenido = panel
-    ? await contenidoDe(panel, read, audience, boxOrgId(), filtros.q, bobeeConfigured(), puedeEditar)
+    ? await contenidoDe(panel, read, audience, boxOrgId(), filtros.q, bobeeConfigured(), puedeEditar, sub)
     : null
 
   return (
@@ -125,7 +126,12 @@ export async function Tablero({ search }: { search: TableroSearch }) {
           <div className={styles.cuerpo}>{enCentro}</div>
         </PanelMarco>
       )}
-      {panel && <Actionables panel={panel} titulo={tituloDe(panel, read.channels)} consulta={consulta} contenido={contenido} />}
+      {panel && (
+        <Actionables
+          panel={panel} sub={sub} titulo={tituloDe(panel, read.channels)} consulta={consulta} contenido={contenido}
+          periodo={PERIODOS.find(([id]) => id === filtros.periodo)?.[1] ?? ''} cifra={cifraDe(panel, read, audience)}
+        />
+      )}
     </div>
   )
 }

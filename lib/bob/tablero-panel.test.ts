@@ -1,8 +1,8 @@
 // BOB-50 2.1: the Actionables panel. Invented data.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { actividad, conPanel, leerPanel, tituloDe, type DetalleMetrica, type Panel } from './tablero-panel.ts'
-import type { TableroRead } from './tablero.ts'
+import { actividad, cifraDe, conPanel, leerPanel, leerSubpestana, tituloDe, type DetalleMetrica, type Panel } from './tablero-panel.ts'
+import { interactionsView, rendimientoView, type TableroRead } from './tablero.ts'
 
 const canal = { id: 'a', name: 'Canal Demo', type: 'chat', lag_seconds: null, idle_bound_seconds: null, capabilities: ['resolution'] }
 const read: TableroRead = {
@@ -31,6 +31,28 @@ test('opening and closing keeps the period and the channels', () => {
   assert.equal(conPanel('periodo=hoy&canales=a', 'tiempo', 'alertas'), '/?periodo=hoy&canales=a&panel=tiempo&pestana=alertas')
   assert.equal(conPanel('periodo=hoy&panel=tiempo&pestana=alertas', null), '/?periodo=hoy')
   assert.equal(conPanel('panel=tiempo', null), '/')
+})
+
+test('Configuración opens on Umbrales; its other tabs live in ?sub and leave with the panel', () => {
+  assert.equal(leerSubpestana({}), 'umbrales')
+  assert.equal(leerSubpestana({ sub: 'nada' }), 'umbrales')
+  assert.equal(leerSubpestana({ sub: 'anomalias' }), 'anomalias')
+  assert.equal(conPanel('periodo=hoy', 'metrica:resolved', 'configuracion', 'autocomm'), '/?periodo=hoy&panel=metrica%3Aresolved&pestana=configuracion&sub=autocomm')
+  assert.equal(conPanel('panel=tiempo', 'tiempo', 'configuracion', 'umbrales'), '/?panel=tiempo&pestana=configuracion')
+  // Another tab, or closing, drops it.
+  assert.equal(conPanel('panel=tiempo&pestana=configuracion&sub=autobotz', 'tiempo', 'alertas'), '/?panel=tiempo&pestana=alertas')
+  assert.equal(conPanel('panel=tiempo&pestana=configuracion&sub=autobotz', null), '/')
+})
+
+test('the header shows the figure the board shows for what was clicked, and none where there is none', () => {
+  const fila = rendimientoView(read, 'viewer').find((r) => r.id === 'resolved')!
+  assert.deepEqual(cifraDe(abre('metrica:resolved'), read, 'viewer')?.valor, fila.total)
+  assert.deepEqual(cifraDe(abre('quien:resolved:asa'), read, 'viewer')?.valor, fila.cells.asa)
+  assert.deepEqual(cifraDe(abre('canal:a'), read, 'viewer')?.valor, interactionsView(read, 'viewer').channels[0].count)
+  const t = cifraDe(abre('tiempo'), read, 'viewer')
+  assert.equal(t?.valor.tone, 'value')
+  assert.ok(t?.unidad)
+  for (const sin of ['sesiones', 'nps', 'temas']) assert.equal(cifraDe(abre(sin), read, 'viewer'), null, sin)
 })
 
 test('a metric shows its actors, its channels and its newest buckets; no row is never 0', () => {

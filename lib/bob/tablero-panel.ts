@@ -14,6 +14,12 @@ export const PESTANAS = [
 ] as const
 export type Pestana = (typeof PESTANAS)[number][0]
 
+// Configuración's own tabs, as the demo draws them (?sub).
+export const SUBPESTANAS = [
+  ['umbrales', 'Umbrales'], ['anomalias', 'Anomalías'], ['autocomm', 'AutoComm'], ['autobotz', 'AutoBotz'],
+] as const
+export type Subpestana = (typeof SUBPESTANAS)[number][0]
+
 export const ACTORES = { user: 'Usuario', asa: 'Agente IA', human: 'Agente humano' } as const
 
 const TITULOS: Record<string, string> = {
@@ -57,6 +63,11 @@ export function leerPanel(search: Search): Panel | null {
   return { clave, pestana, metrica, canal, actor }
 }
 
+export function leerSubpestana(search: Search): Subpestana {
+  const pedida = one(search.sub)
+  return SUBPESTANAS.find(([id]) => id === pedida)?.[0] ?? 'umbrales'
+}
+
 export function tituloDe(p: Panel, channels: { id: string; name: string }[]): string {
   if (p.canal) return channels.find((c) => c.id === p.canal)?.name ?? 'Canal'
   if (p.actor) return `${METRICAS[p.metrica as string]} · ${ACTORES[p.actor]}`
@@ -66,11 +77,12 @@ export function tituloDe(p: Panel, channels: { id: string; name: string }[]): st
 
 // The URL with one panel open, one tab of it, or none. `consulta` is the page's
 // own query: the period and the channels stay as they are.
-export function conPanel(consulta: string, clave: string | null, pestana?: Pestana): string {
+export function conPanel(consulta: string, clave: string | null, pestana?: Pestana, sub?: Subpestana): string {
   const p = new URLSearchParams(consulta)
-  for (const k of ['panel', 'pestana', 'centro', 'filtro', 'ajustes']) p.delete(k)
+  for (const k of ['panel', 'pestana', 'sub', 'centro', 'filtro', 'ajustes']) p.delete(k)
   if (clave) p.set('panel', clave)
   if (clave && pestana && pestana !== 'actividad') p.set('pestana', pestana)
+  if (clave && pestana === 'configuracion' && sub && sub !== 'umbrales') p.set('sub', sub)
   const q = p.toString()
   return q ? `/?${q}` : '/'
 }
@@ -206,4 +218,21 @@ export function actividad(
   }
   if (p.clave === 'sesiones') return [sinDato('Sesiones')]
   return [sinDato(TITULOS[p.clave])]
+}
+
+// The figure the header shows, the same one the board shows for what was
+// clicked. null: that piece has no single figure, or BOb does not receive it.
+export function cifraDe(p: Panel, read: TableroRead, a: Audience): { valor: Paint; unidad?: string } | null {
+  if (p.canal) {
+    const c = interactionsView(read, a).channels.find((x) => x.id === p.canal)
+    return c ? { valor: c.count } : null
+  }
+  if (p.clave === 'tiempo') {
+    const { value, unit } = interactionsView(read, a).average
+    return { valor: value, unidad: value.tone === 'value' ? unit : undefined }
+  }
+  if (!p.metrica) return null
+  const fila = rendimientoView(read, a).find((r) => r.id === p.metrica)
+  const valor = fila && (p.actor ? fila.cells[p.actor] : fila.total)
+  return valor && valor.tone !== 'empty' ? { valor } : null
 }

@@ -22,16 +22,14 @@ export async function readBots(orgId: string, source?: Pool): Promise<Bot[]> {
      ORDER BY a.created_at, a.id`)).rows as Bot[], source)
 }
 
-export async function readReglas(orgId: string, source?: Pool): Promise<{ anomalias: ReglaAnomalia[]; contenido: ReglaContenido[] }> {
-  return asBobApp(orgId, async (db) => ({
-    anomalias: (await db.query(`
-      SELECT id, metric_id, name, enabled, method IS NOT NULL AS completa, direction,
-             deviation::float8 AS deviation, baseline_days, seasonality
-        FROM bob.anomaly_rules
-       ORDER BY created_at, id`)).rows as ReglaAnomalia[],
-    contenido: (await db.query(`
-      SELECT id, metric_id, name, condition, value FROM bob.text_rules ORDER BY created_at, id`)).rows as ReglaContenido[],
-  }), source)
+// The anomaly rules of one metric, as the panel's Anomalías tab lists them.
+export async function readReglasDeAnomalia(orgId: string, metricId: string, source?: Pool): Promise<ReglaAnomalia[]> {
+  return asBobApp(orgId, async (db) => (await db.query(`
+    SELECT id, metric_id, name, enabled, method IS NOT NULL AS completa, direction,
+           deviation::float8 AS deviation, baseline_days, seasonality
+      FROM bob.anomaly_rules
+     WHERE metric_id = $1
+     ORDER BY created_at, id`, [metricId])).rows as ReglaAnomalia[], source)
 }
 
 // A rule the evaluator reads: robust_z, company scope, the minimum sample the
