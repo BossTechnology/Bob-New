@@ -4,7 +4,7 @@
 // (the 300 s floors, the shape of a peak window, the side of a trigger level)
 // its own message is what appears, not one of ours.
 import { useState } from 'react'
-import { durationLabel, type PeakWindow } from '@/lib/bob/thresholds.ts'
+import { aCampo, deCampo, durationLabel, type PeakWindow } from '@/lib/bob/thresholds.ts'
 import type { Durations } from '@/lib/bob/thresholds-db.ts'
 import styles from '../umbrales.module.css'
 
@@ -31,8 +31,12 @@ function Status({ s }: { s: Saved }) {
   return null
 }
 
+const unidad = (duracion: boolean) => (duracion ? ' (minutos, promedio)' : '')
+
 export type EditableThreshold = {
   metricId: string
+  // Its limit is an average time, typed in minutes.
+  duration?: boolean
   upper: number | null
   lower: number | null
   peakMode: string
@@ -44,8 +48,9 @@ export type EditableThreshold = {
 }
 
 export function ThresholdEditor({ t, technical }: { t: EditableThreshold; technical: boolean }) {
-  const [upper, setUpper] = useState(show(t.upper))
-  const [lower, setLower] = useState(show(t.lower))
+  const min = t.duration === true
+  const [upper, setUpper] = useState(aCampo(t.upper, min))
+  const [lower, setLower] = useState(aCampo(t.lower, min))
   const [mode, setMode] = useState(t.peakMode)
   const [windows, setWindows] = useState<PeakWindow[]>(t.windows)
   const [cooldown, setCooldown] = useState(show(t.cooldown))
@@ -57,15 +62,15 @@ export function ThresholdEditor({ t, technical }: { t: EditableThreshold; techni
     e.preventDefault()
     setState({ kind: 'busy' })
     const r = await put(`/api/bob/thresholds/${encodeURIComponent(t.metricId)}`,
-      { upper, lower, peak_mode: mode, windows, cooldown, escalation, dwell })
+      { upper: deCampo(upper, min), lower: deCampo(lower, min), peak_mode: mode, windows, cooldown, escalation, dwell })
     setState(r)
     if (r.kind === 'saved') setTimeout(() => window.location.reload(), 600)
   }
 
   // CF-21: cancel puts back everything that was saved.
   function restore() {
-    setUpper(show(t.upper))
-    setLower(show(t.lower))
+    setUpper(aCampo(t.upper, min))
+    setLower(aCampo(t.lower, min))
     setMode(t.peakMode)
     setWindows(t.windows)
     setCooldown(show(t.cooldown))
@@ -77,10 +82,10 @@ export function ThresholdEditor({ t, technical }: { t: EditableThreshold; techni
   const inherit = (d: number) => `hereda ${durationLabel(d)}`
   return (
     <form className={styles.form} onSubmit={submit}>
-      <label className={styles.field}>Límite superior
+      <label className={styles.field}>Límite superior{unidad(min)}
         <input inputMode="decimal" value={upper} onChange={(e) => setUpper(e.target.value)} placeholder="sin límite" />
       </label>
-      <label className={styles.field}>Límite inferior
+      <label className={styles.field}>Límite inferior{unidad(min)}
         <input inputMode="decimal" value={lower} onChange={(e) => setLower(e.target.value)} placeholder="sin límite" />
       </label>
       <label className={styles.field}>Horas pico
@@ -125,8 +130,9 @@ export function ThresholdEditor({ t, technical }: { t: EditableThreshold; techni
   )
 }
 
-export function NewThreshold({ metrics, defaults }: { metrics: { id: string; label: string }[]; defaults: Durations }) {
+export function NewThreshold({ metrics, defaults }: { metrics: { id: string; label: string; duration?: boolean }[]; defaults: Durations }) {
   const [metric, setMetric] = useState(metrics[0]?.id ?? '')
+  const min = metrics.find((m) => m.id === metric)?.duration === true
   const [upper, setUpper] = useState('')
   const [lower, setLower] = useState('')
   const [state, setState] = useState<Saved>({ kind: 'idle' })
@@ -134,7 +140,7 @@ export function NewThreshold({ metrics, defaults }: { metrics: { id: string; lab
     e.preventDefault()
     setState({ kind: 'busy' })
     const r = await put(`/api/bob/thresholds/${encodeURIComponent(metric)}`,
-      { upper, lower, peak_mode: 'off', windows: [], cooldown: '', escalation: '', dwell: '' })
+      { upper: deCampo(upper, min), lower: deCampo(lower, min), peak_mode: 'off', windows: [], cooldown: '', escalation: '', dwell: '' })
     setState(r)
     if (r.kind === 'saved') setTimeout(() => window.location.reload(), 600)
   }
@@ -145,10 +151,10 @@ export function NewThreshold({ metrics, defaults }: { metrics: { id: string; lab
           {metrics.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
         </select>
       </label>
-      <label className={styles.field}>Límite superior
+      <label className={styles.field}>Límite superior{unidad(min)}
         <input inputMode="decimal" value={upper} onChange={(e) => setUpper(e.target.value)} placeholder="sin límite" />
       </label>
-      <label className={styles.field}>Límite inferior
+      <label className={styles.field}>Límite inferior{unidad(min)}
         <input inputMode="decimal" value={lower} onChange={(e) => setLower(e.target.value)} placeholder="sin límite" />
       </label>
       <div className={styles.actions}>
@@ -160,18 +166,18 @@ export function NewThreshold({ metrics, defaults }: { metrics: { id: string; lab
   )
 }
 
-export function LevelEditor({ responseId, level, sustained }: { responseId: string; level: number | null; sustained: number | null }) {
-  const [lvl, setLvl] = useState(show(level))
+export function LevelEditor({ responseId, level, sustained, duration = false }: { responseId: string; level: number | null; sustained: number | null; duration?: boolean }) {
+  const [lvl, setLvl] = useState(aCampo(level, duration))
   const [sus, setSus] = useState(show(sustained))
   const [state, setState] = useState<Saved>({ kind: 'idle' })
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     setState({ kind: 'busy' })
-    setState(await put(`/api/bob/responses/${encodeURIComponent(responseId)}/level`, { trigger_level: lvl, sustained_for: sus }))
+    setState(await put(`/api/bob/responses/${encodeURIComponent(responseId)}/level`, { trigger_level: deCampo(lvl, duration), sustained_for: sus }))
   }
   return (
     <form className={styles.windowRow} onSubmit={submit}>
-      <label className={styles.field}>Nivel
+      <label className={styles.field}>Nivel{duration ? ' (min)' : ''}
         <input inputMode="decimal" value={lvl} onChange={(e) => setLvl(e.target.value)} placeholder="el límite" />
       </label>
       <label className={styles.field}>Sostenido (s)

@@ -58,6 +58,8 @@ export type ThresholdsRead = {
   defaults: Durations
   // The catalog's metrics a threshold can hang from.
   metrics: string[]
+  // Those of them limited in seconds (BOb-engine 0.2). Empty on a base without it.
+  durations?: string[]
 }
 
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v))
@@ -67,8 +69,16 @@ export async function readThresholds(orgId: string, source?: Pool): Promise<Thre
 }
 
 async function thresholdsIn(db: PoolClient): Promise<ThresholdsRead> {
-  const metrics = (await db.query(
-    'SELECT metric FROM bob.cell_catalog WHERE NOT degenerate ORDER BY metric')).rows.map((r) => r.metric as string)
+  // to_jsonb: threshold_unit does not exist before BOb-engine 0.2, and there a
+  // duration limit would compare how many samples there were.
+  const catalog = (await db.query(`
+    SELECT k.metric, coalesce(bool_or(to_jsonb(k)->>'threshold_unit' = 'seconds'), false) AS seconds
+      FROM bob.cell_catalog k
+     GROUP BY k.metric
+    HAVING bool_or(NOT k.degenerate) OR bool_or(to_jsonb(k)->>'threshold_unit' = 'seconds')
+     ORDER BY k.metric`)).rows
+  const metrics = catalog.map((r) => r.metric as string)
+  const durations = catalog.filter((r) => r.seconds).map((r) => r.metric as string)
   const { rows } = await db.query(`
     SELECT t.id, t.metric_id, t.scope_kind, t.scope_ref, t.upper_bound, t.lower_bound, t.peak_mode, t.peak_windows,
            t.cooldown_seconds, t.escalation_after_seconds, t.recovery_dwell_seconds,
@@ -83,7 +93,7 @@ async function thresholdsIn(db: PoolClient): Promise<ThresholdsRead> {
     SELECT bob.bob_default_cooldown_seconds() AS c, bob.bob_default_escalation_after_seconds() AS e,
            bob.bob_default_recovery_dwell_seconds() AS r`)).rows[0]
   return {
-    metrics,
+    metrics, durations,
     thresholds: rows.map((r): ThresholdRow => ({
       id: r.id, metric_id: r.metric_id, scope_kind: r.scope_kind, scope_ref: r.scope_ref,
       upper_bound: num(r.upper_bound), lower_bound: num(r.lower_bound),

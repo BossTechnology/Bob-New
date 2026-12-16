@@ -6,7 +6,7 @@ import type { AlertItem } from './alerts-db.ts'
 import type { DetectionRow } from './anomalies-db.ts'
 import type { Audience } from './screen-copy.ts'
 import { ACTOR_LABEL } from './matrix.ts'
-import { ALERT_KIND_LABEL, intentionReasonText, metricLabel } from './thresholds.ts'
+import { ALERT_KIND_LABEL, cifraLimite, intentionReasonText, metricLabel } from './thresholds.ts'
 
 export const CENTROS = {
   alertas: 'Alert Intelligence', anomalias: 'Anomaly Intelligence', alarmas: 'Alarm Intelligence', acciones: 'Action Intelligence',
@@ -56,7 +56,7 @@ export function tarjetaAlerta(a: AlertItem): Tarjeta {
     tipo: ALERT_KIND_LABEL[a.kind],
     cuando: a.bucket_start?.toISOString() ?? null,
     lineas: [
-      a.value !== null && a.threshold !== null ? `Valor ${a.value} · límite ${a.threshold}` : null,
+      a.value !== null && a.threshold !== null ? `Valor ${cifraLimite(a.value, a.duration === true)} · límite ${cifraLimite(a.threshold, a.duration === true)}` : null,
       [a.channel_name, actor(a.actor_type)].filter(Boolean).join(' · ') || null,
       ...a.suppressed.map(intentionReasonText),
     ].filter((x): x is string => !!x),

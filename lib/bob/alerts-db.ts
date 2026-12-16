@@ -34,6 +34,8 @@ export type AlertItem = {
   escalates_alert_id: string | null
   // The reasons the limits refused this alert's intentions.
   suppressed: string[]
+  // value and threshold are seconds.
+  duration?: boolean
 }
 
 export type FilterKind = 'fired' | 'escalated' | 'recovered' | 'suppressed'
@@ -47,6 +49,7 @@ const COLUMNS = `
   a.id, a.alert_type, a.severity, a.metric_id, a.metric_name, a.value, a.threshold, a.channel_id,
   c.display_name AS channel_name, a.actor_type, a.bucket_start, a.created_at, a.subject_key,
   a.threshold_id, a.escalates_alert_id,
+  (SELECT bool_or(to_jsonb(k)->>'threshold_unit' = 'seconds') FROM bob.cell_catalog k WHERE k.metric = a.metric_id) AS duration,
   coalesce(array_agg(q.suppressed_reason ORDER BY q.created_at) FILTER (WHERE q.state = 'suppressed'), '{}') AS suppressed`
 
 const FROM = `
@@ -76,6 +79,7 @@ function item(r: Row): AlertItem {
     bucket_start: (r.bucket_start as Date | null) ?? null, created_at: r.created_at as Date,
     subject_key: (r.subject_key as string | null) ?? null, threshold_id: (r.threshold_id as string | null) ?? null,
     escalates_alert_id: (r.escalates_alert_id as string | null) ?? null, suppressed,
+    duration: r.duration === true,
   }
 }
 
