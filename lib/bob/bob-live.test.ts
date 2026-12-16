@@ -5,8 +5,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
-  THRESHOLD_TARGETS, cellText, durationText, failureText, liveMode, saveFailureText, screenQuery,
-  sentimentBars, thresholdBody,
+  cellText, durationText, failureText, liveMode, screenQuery, sentimentBars,
 } from '../../public/bob-live.mjs'
 
 test('a cell paints as what it is: no row, a written zero, or a value', () => {
@@ -63,36 +62,6 @@ test('a failed read says why, and never falls back to invented figures', () => {
 // Thresholds in the box: only for figures bob paints, under the simulator's
 // own keys (threshold_configs "maps to metricCfg[mid]", BOb-engine
 // 20260729130000). Nothing here evaluates a threshold: that is Slice 5's.
-test('only the figures bob paints take a threshold, under the simulator\'s keys', () => {
-  assert.deepEqual(Object.keys(THRESHOLD_TARGETS).sort(), ['aba', 'alu', 'avgtime', 'der', 'des', 'res'])
-  assert.equal(THRESHOLD_TARGETS.res.row, 'resolved')
-  assert.equal(THRESHOLD_TARGETS.avgtime.unit, 'min')
-  for (const none of ['sessions', 'nps', 'quality', 'sentiment', 'temas', 'acciones', 'faq', 'words']) {
-    assert.equal((THRESHOLD_TARGETS as Record<string, unknown>)[none], undefined, none)
-  }
-})
-
-test('a threshold body keeps peak settings and refuses what is not a bound', () => {
-  const current = { peak_mode: 'manual', peak_windows: [{ from: '09:00', to: '11:00' }] }
-  assert.deepEqual(thresholdBody({ upper: '12', lower: '' }, current), {
-    ok: true, body: { upper_bound: 12, lower_bound: null, peak_mode: 'manual', peak_windows: current.peak_windows },
-  })
-  assert.deepEqual(thresholdBody({ upper: '', lower: ' 2.5 ' }, null), {
-    ok: true, body: { upper_bound: null, lower_bound: 2.5, peak_mode: 'off', peak_windows: [] },
-  })
-  // Both empty clears the bounds, which is a valid save.
-  assert.equal(thresholdBody({ upper: '', lower: '' }, null).ok, true)
-  assert.match(thresholdBody({ upper: 'abc', lower: '' }, null).error ?? '', /número/)
-  assert.match(thresholdBody({ upper: '-1', lower: '' }, null).error ?? '', /negativ/)
-  assert.match(thresholdBody({ upper: '5', lower: '9' }, null).error ?? '', /inferior/)
-})
-
-test('a refused save says why', () => {
-  assert.match(saveFailureText(403), /papel/)
-  assert.match(saveFailureText(400, 'Invalid peak_mode'), /Invalid peak_mode/)
-  assert.match(saveFailureText(503), /no disponible/)
-})
-
 test('observed with no row is a plain 0, never a zero-length time', () => {
   // For durations the rollup's value is the sample count n (F-32), not ms.
   const state = { state: 'observed', reasons: ['actor_not_present'], provisional: false, value: 0 }
@@ -187,4 +156,24 @@ test('Disponibles in the demo: a figure, a declared zero, or a dash, never a mad
   assert.equal(cellText(row.cells.asa).text, '3')
   assert.equal(cellText(row.cells.human).text, '—')
   assert.equal(cellText(row.cells.user).text, '—')
+})
+
+// BOB-50 0.1: the box's main page shows none of the simulator's sample data
+// and offers no limit the engine would not evaluate.
+test('in the box the sample counters in the header are hidden', () => {
+  const live = readFileSync('public/bob-live.mjs', 'utf8')
+  assert.match(live, /html\.bob-live \.hdr-icon-badge,[^{]*\{display:none!important\}/)
+})
+
+test('the main page edits no threshold and links to the screen that does', async () => {
+  const mod = await import('../../public/bob-live.mjs') as Record<string, unknown>
+  assert.equal(mod.THRESHOLDS_URL, '/bob/thresholds')
+  for (const gone of ['THRESHOLD_TARGETS', 'thresholdBody', 'saveFailureText']) assert.equal(mod[gone], undefined, gone)
+  const live = readFileSync('public/bob-live.mjs', 'utf8')
+  assert.doesNotMatch(live, /\/api\/config\/|data-threshold|bobThreshold/)
+})
+
+test('«No configurado» wraps inside its column', () => {
+  const live = readFileSync('public/bob-live.mjs', 'utf8')
+  assert.match(live, /\.bob-notconf\{display:inline-block;max-width:48px;white-space:normal/)
 })
