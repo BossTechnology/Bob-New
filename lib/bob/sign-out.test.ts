@@ -46,7 +46,7 @@ test('every box screen offers it', () => {
   assert.match(parts, /export function ScreenNav[\s\S]*<SignOut \/>/)
   const live = readFileSync('public/bob-live.mjs', 'utf8')
   assert.match(live, /function enableSignOut\(\)/)
-  assert.match(live, /enableThresholds\(\)\s*\n\s*enableSignOut\(\)/)
+  assert.match(live, /stopSimulation\(\)[\s\S]{0,120}enableSignOut\(\)/)
 })
 
 // Behaviour, not text: replace() keeps the signed-in page out of the history;
