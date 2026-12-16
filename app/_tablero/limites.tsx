@@ -25,7 +25,7 @@ export async function limitesDePanel(orgId: string, metrica: string | null, a: A
         {canEdit && !mios.some((t) => t.scope_kind === 'company') && (
           <section>
             <h3>Nuevo umbral</h3>
-            <NewThreshold metrics={[{ id: metrica, label: metricLabel(metrica, a) }]} defaults={read.defaults} />
+            <NewThreshold metrics={[{ id: metrica, label: metricLabel(metrica, a), duration: read.durations?.includes(metrica) }]} defaults={read.defaults} />
           </section>
         )}
       </div>

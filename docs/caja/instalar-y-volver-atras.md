@@ -320,6 +320,11 @@ Apagado de fábrica: `/` sigue llevando a `/dashboard.html`. Necesita el `compos
 **Apagar:** cambiar la línea a `BOB_TABLERO=0` (o quitarla) y repetir el paso 2. `/bob/*` y `/dashboard.html` no
 cambian con el interruptor.
 
+**Límites de duración (motor con 0.2).** Desde la migración `20261216110000` de BOb-engine, un límite de
+`response_time` o `interaction_duration` se compara como promedio en segundos; antes se comparaba la cantidad de
+muestras. Los que ya estén guardados no se convierten: al instalar ese motor, revisarlos con la consulta de
+`docs/umbral-duracion.md` §4 del motor. En pantalla se escriben en minutos. Con un motor anterior la web no cambia.
+
 ## Volver atrás
 
 ```bash

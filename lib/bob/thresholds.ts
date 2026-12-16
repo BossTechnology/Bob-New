@@ -34,6 +34,26 @@ export function durationLabel(seconds: number): string {
   return `${seconds} s`
 }
 
+// ── Duration limits (BOb-engine F-103) ───────────────────────────────────────
+// A metric whose cell_catalog.threshold_unit is 'seconds' is compared as an
+// average in seconds. The screens read and write it in minutes.
+
+const redondo = (n: number, d: number) => Math.round(n * 10 ** d) / 10 ** d
+
+export const enMinutos = (segundos: number) => redondo(segundos / 60, 2)
+
+// A limit, a value or a level as a screen says it.
+export const cifraLimite = (n: number | null, duracion: boolean): string =>
+  n === null ? '—' : duracion ? `${enMinutos(n)} min` : String(n)
+
+// What an editor shows, and what it sends back. Text that is not a number goes
+// through as typed, so the server is the one that refuses it.
+export const aCampo = (n: number | null, duracion: boolean) => (n === null ? '' : String(duracion ? enMinutos(n) : n))
+export function deCampo(texto: string, duracion: boolean): string {
+  const t = texto.trim()
+  return !duracion || t === '' || !Number.isFinite(Number(t)) ? texto : String(redondo(Number(t) * 60, 3))
+}
+
 // ── The status (§5), one row per subject and bucket ──────────────────────────
 
 export type StatusName = 'breach' | 'near' | 'ok' | 'not_evaluated'

@@ -5,6 +5,7 @@ import { Icono } from './barra'
 import { Casilla } from './casilla'
 import { Cifra } from './cifra'
 import { SinDato } from './sin-dato'
+import { Nivelada } from './rendimiento'
 import styles from './tablero.module.css'
 
 export function Interacciones({ view, consulta, quieto }: { view: InteractionsView; consulta: string; quieto: boolean }) {
@@ -43,7 +44,7 @@ export function Interacciones({ view, consulta, quieto }: { view: InteractionsVi
         <div className={styles.panel}>
           <h3 className={styles.titulo}><Abre clave="tiempo" consulta={consulta} nombre="Tiempo Prom.">Tiempo Prom.</Abre></h3>
           <p className={styles.promedio}>
-            <Cifra p={average.value} />
+            <Nivelada nivel={average.nivel} p={average.value} />
             {average.unit && <span className={styles.unidad}>{average.unit}</span>}
             {average.trend && (
               <span className={`${average.trend === 'sube' ? styles.sube : styles.baja} ${quieto ? styles.atenuada : ''}`} title={`${average.trend === 'sube' ? 'Sube' : 'Baja'} frente al periodo anterior`}>

@@ -34,6 +34,8 @@ export type TableroRead = {
   sentiment: RollupRow[] | null | 'unreadable'
   // null: not the live view, so nothing is coloured.
   status: StatusRow[] | null | 'unreadable'
+  // The metrics whose limit is a time (BOb-engine 0.2).
+  duraciones?: string[]
 }
 
 // A cell as the dashboard paints it: the viewer's short word for everyone (the
@@ -69,6 +71,8 @@ export const channelIcon = (type: string) => `/tablero/${CHANNEL_ICONS[type] ?? 
 export type AverageView = {
   value: Paint
   unit: string
+  // Past or near its limit (Tiempo Prom. is interaction_duration).
+  nivel?: Nivel
   // Against the window before. null when either has no average.
   trend: 'sube' | 'baja' | null
 }
@@ -107,6 +111,9 @@ export function interactionsView(read: TableroRead, a: Audience): InteractionsVi
     activos: chosen.size < read.channels.length ? `${chosen.size} de ${read.channels.length} canales activos` : null,
     average: {
       value,
+      nivel: value.tone === 'value'
+        ? nivelesDe(Array.isArray(read.status) ? read.status : [], read.duraciones).fila.get('interaction_duration')
+        : undefined,
       unit: shown === null ? '' : durationParts(shown).unit,
       trend: shown === null || before === null || shown === before ? null : shown > before ? 'sube' : 'baja',
     },
@@ -179,7 +186,7 @@ export function rendimientoView(read: TableroRead, a: Audience): RendimientoRow[
   const matrix = buildMatrix(read.counts, read.responseTimes, read.selected, read.cells, read.totals, read.available)
   const each = (f: (actor: VisibleActor) => Paint) =>
     Object.fromEntries(VISIBLE_ACTORS.map((actor) => [actor, f(actor)])) as Record<VisibleActor, Paint>
-  const niveles = nivelesDe(Array.isArray(read.status) ? read.status : [])
+  const niveles = nivelesDe(Array.isArray(read.status) ? read.status : [], read.duraciones)
   const conCifra = (p: Paint) => p.tone === 'value' || p.tone === 'zero'
   const nivelDe = (metric: string | undefined, total: Paint, cells: Record<VisibleActor, Paint>): RendimientoRow['nivel'] => {
     const out: RendimientoRow['nivel'] = {}

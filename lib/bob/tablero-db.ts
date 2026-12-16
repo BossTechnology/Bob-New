@@ -20,6 +20,13 @@ import type { TableroRead } from './tablero.ts'
 // stays breached (§4), so the newest evaluated one has to be in the frame.
 const STATUS_BUCKETS = 12
 
+// The metrics limited in seconds; none on a base without BOb-engine 0.2.
+async function readDuraciones(db: PoolClient): Promise<string[]> {
+  return (await db.query(`
+    SELECT DISTINCT k.metric FROM bob.cell_catalog k WHERE to_jsonb(k)->>'threshold_unit' = 'seconds'`))
+    .rows.map((r) => r.metric as string)
+}
+
 // Savepoint: without Slice 5, or if it fails, the figures still read.
 async function readStatus(db: PoolClient, orgId: string, to: Date, channelIds: string[]): Promise<StatusRow[] | 'unreadable'> {
   await db.query('SAVEPOINT bob_status_read')
@@ -71,7 +78,9 @@ export async function readTablero(
     const sentiment = await readSentimentRollup(db, orgId, w)
     // Colours are of the live views only.
     const status = q.range === 'now' || q.range === 'today' ? await readStatus(db, orgId, w.to, w.channelIds) : null
+    const duraciones = status ? await readDuraciones(db) : []
     return {
+      duraciones,
       channels: scope.channels, selected, window: w, watermark: scope.watermark,
       durations, previous, cells, sinEstados, counts, responseTimes, totals, available, sentiment, status,
     }

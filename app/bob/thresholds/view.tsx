@@ -4,7 +4,7 @@
 // bob_threshold_status, the floors and the sides are the base's.
 import { ACTOR_LABEL, type Channel } from '@/lib/bob/matrix.ts'
 import {
-  durationLabel, metricLabel, statusPaint, subjectStatuses, type StatusRow, type StatusTone,
+  cifraLimite, durationLabel, metricLabel, statusPaint, subjectStatuses, type StatusRow, type StatusTone,
 } from '@/lib/bob/thresholds.ts'
 import type { ResponseLevelRow, ThresholdRow, ThresholdsScreen } from '@/lib/bob/thresholds-db.ts'
 import type { Audience } from '@/lib/bob/screen-copy.ts'
@@ -20,8 +20,6 @@ const TONE: Record<StatusTone, string> = {
 }
 const RESPONSE_TYPE: Record<string, string> = { alert: 'Alerta', alarm: 'Alarma', action: 'Acción' }
 const SCOPE: Record<string, string> = { company: 'Toda la organización', metric: 'Métrica', entity: 'Canal', actor: 'Actor' }
-
-const num = (n: number | null) => (n === null ? '—' : String(n))
 
 function scopeText(t: ThresholdRow, channels: Channel[], a: Audience): string {
   if (t.scope_kind === 'company') return SCOPE.company
@@ -39,7 +37,7 @@ function Duration({ label, set, effective, a }: { label: string; set: number | n
   )
 }
 
-function StatusTable({ rows, channels, a }: { rows: StatusRow[]; channels: Channel[]; a: Audience }) {
+function StatusTable({ rows, channels, a, min }: { rows: StatusRow[]; channels: Channel[]; a: Audience; min: boolean }) {
   const subjects = subjectStatuses(rows).sort((x, y) => x.subject_key.localeCompare(y.subject_key))
   if (subjects.length === 0) {
     return <p className={styles.dim}>{a === 'technical' ? 'Ningún sujeto: el umbral no alcanza ningún canal ni actor de la selección.' : 'Este umbral no alcanza nada de lo seleccionado.'}</p>
@@ -63,7 +61,7 @@ function StatusTable({ rows, channels, a }: { rows: StatusRow[]; channels: Chann
                 <span className={TONE[(last ?? latest).tone]} title={(last ?? latest).title}>{(last ?? latest).text}</span>
                 {stale ? <div className={styles.dim} title={latest.title}>{tech ? `Último bucket: ${latest.text}` : 'El último bucket no tiene dato'}</div> : null}
               </td>
-              <td>{shown.value === null ? '—' : shown.value} / {shown.bound === null ? '—' : shown.bound}</td>
+              <td>{cifraLimite(shown.value, min)} / {cifraLimite(shown.bound, min)}</td>
               <td><BucketClock start={shown.bucket_start.getTime()} technical={tech} /></td>
             </tr>
           )
@@ -73,15 +71,15 @@ function StatusTable({ rows, channels, a }: { rows: StatusRow[]; channels: Chann
   )
 }
 
-function ResponseLine({ r, canEdit }: { r: ResponseLevelRow; canEdit: boolean }) {
+function ResponseLine({ r, canEdit, min }: { r: ResponseLevelRow; canEdit: boolean; min: boolean }) {
   const buckets = r.sustained_for_seconds === null ? null : Math.ceil(r.sustained_for_seconds / 300)
   return (
     <li>
       <strong>{RESPONSE_TYPE[r.type] ?? r.type}</strong>{r.name ? ` · ${r.name}` : ''}{' — '}
-      Nivel {r.trigger_level === null ? 'el límite' : r.trigger_level}
+      Nivel {r.trigger_level === null ? 'el límite' : cifraLimite(r.trigger_level, min)}
       {' · '}
       {buckets === null ? 'dispara en el primer bucket sellado' : `sostenido ${durationLabel(r.sustained_for_seconds!)} (${buckets} ${buckets === 1 ? 'bucket' : 'buckets'})`}
-      {canEdit ? <LevelEditor responseId={r.id} level={r.trigger_level} sustained={r.sustained_for_seconds} /> : null}
+      {canEdit ? <LevelEditor responseId={r.id} level={r.trigger_level} sustained={r.sustained_for_seconds} duration={min} /> : null}
     </li>
   )
 }
@@ -90,6 +88,7 @@ function ResponseLine({ r, canEdit }: { r: ResponseLevelRow; canEdit: boolean })
 // of the dashboard at `/`.
 export function ThresholdCard({ t, a, canEdit, read, compacto = false }: { t: ThresholdRow; a: Audience; canEdit: boolean; read: ThresholdsScreen; compacto?: boolean }) {
   const tech = a === 'technical'
+  const min = read.durations?.includes(t.metric_id) === true
   const rows = read.status.filter((r) => r.threshold_id === t.id)
   const responses = read.responses.filter((r) => r.threshold_id === t.id)
   return (
@@ -104,7 +103,7 @@ export function ThresholdCard({ t, a, canEdit, read, compacto = false }: { t: Th
                   : 'Este umbral no se evalúa.' }} />
                 : null}
               <p className={matrix.meta}>
-                Límite superior {num(t.upper_bound)} · inferior {num(t.lower_bound)}
+                Límite superior {cifraLimite(t.upper_bound, min)} · inferior {cifraLimite(t.lower_bound, min)}{min ? ' (promedio)' : ''}
                 {' · '}<Duration label="Enfriamiento" set={t.cooldown_seconds} effective={t.effective.cooldown_seconds} a={a} />
                 {' · '}<Duration label="Escalamiento" set={t.escalation_after_seconds} effective={t.effective.escalation_after_seconds} a={a} />
                 {' · '}<Duration label="Recuperación" set={t.recovery_dwell_seconds} effective={t.effective.recovery_dwell_seconds} a={a} />
@@ -114,16 +113,16 @@ export function ThresholdCard({ t, a, canEdit, read, compacto = false }: { t: Th
                   : t.peak_windows.length === 0 ? 'manual, sin ventanas' : `manual · ${t.peak_windows.map((w) => `${w.start}–${w.end}`).join(', ')} UTC`}
               </p>
               {compacto
-                ? <details><summary>Estado por canal y actor</summary><StatusTable rows={rows} channels={read.channels} a={a} /></details>
-                : <StatusTable rows={rows} channels={read.channels} a={a} />}
+                ? <details><summary>Estado por canal y actor</summary><StatusTable rows={rows} channels={read.channels} a={a} min={min} /></details>
+                : <StatusTable rows={rows} channels={read.channels} a={a} min={min} />}
               {responses.length > 0
-                ? <ul className={styles.list}>{responses.map((r) => <ResponseLine key={r.id} r={r} canEdit={canEdit} />)}</ul>
+                ? <ul className={styles.list}>{responses.map((r) => <ResponseLine key={r.id} r={r} canEdit={canEdit} min={min} />)}</ul>
                 : <p className={styles.dim}>Sin respuestas: el umbral se pinta, pero no escribe alertas.</p>}
               {canEdit && t.scope_kind === 'company' && t.in_catalog ? (
                 <details>
                   <summary>Editar umbral</summary>
                   <ThresholdEditor technical={tech} t={{
-                    metricId: t.metric_id, upper: t.upper_bound, lower: t.lower_bound, peakMode: t.peak_mode,
+                    metricId: t.metric_id, duration: min, upper: t.upper_bound, lower: t.lower_bound, peakMode: t.peak_mode,
                     windows: t.peak_windows, cooldown: t.cooldown_seconds, escalation: t.escalation_after_seconds,
                     dwell: t.recovery_dwell_seconds, defaults: read.defaults,
                   }} />
@@ -143,7 +142,7 @@ export type ThresholdsViewProps = {
 export function ThresholdsView({ a, canEdit, read, currentChannel }: ThresholdsViewProps) {
   const tech = a === 'technical'
   const { from, to } = read.window
-  const catalog = read.metrics.map((id) => ({ id, label: metricLabel(id, a) }))
+  const catalog = read.metrics.map((id) => ({ id, label: metricLabel(id, a), duration: read.durations?.includes(id) }))
   return (
     <main className={matrix.page}>
       <ScreenNav current="thresholds" />

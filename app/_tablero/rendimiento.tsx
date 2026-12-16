@@ -16,7 +16,7 @@ const ACTORS: { id: VisibleActor; icon: string; name: string }[] = [
 
 const NIVEL_TEXTO: Record<Nivel, string> = { roto: '(pasó el límite)', rapido: '(muy cerca del límite)', lento: '(cerca del límite)' }
 
-const Nivelada = ({ nivel, p }: { nivel?: Nivel; p: Paint }) => (
+export const Nivelada = ({ nivel, p }: { nivel?: Nivel; p: Paint }) => (
   nivel
     ? <span className={styles[nivel]} data-nivel={nivel}><Cifra p={p} /><span className={styles.oculto}> {NIVEL_TEXTO[nivel]}</span></span>
     : <Cifra p={p} />

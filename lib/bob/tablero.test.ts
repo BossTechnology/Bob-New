@@ -204,3 +204,9 @@ test('ticking a channel rewrites only the channels of the URL', () => {
   assert.equal(conCanal('periodo=hoy&canales=b', ['a', 'b'], ['b'], 'b'), 'periodo=hoy&canales=ninguno')
   assert.equal(conCanal('periodo=hoy&canales=b', ['a', 'b'], ['b'], 'a'), 'periodo=hoy')
 })
+
+test('a duration colours Tiempo Prom. only on a base that limits it in seconds', () => {
+  const rows = [status('interaction_duration', null as unknown as string, 'breach')]
+  assert.equal(nivelesDe(rows).fila.get('interaction_duration'), undefined)
+  assert.equal(nivelesDe(rows, ['interaction_duration']).fila.get('interaction_duration'), 'roto')
+})

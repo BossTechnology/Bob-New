@@ -4,10 +4,8 @@
 // Read only: alerts are written by the evaluator alone (F-53).
 import Link from 'next/link'
 import { ACTOR_LABEL } from '@/lib/bob/matrix.ts'
-import {
-  ALERT_KIND_LABEL, bucketEnd, clearsAtBucketEnd, durationLabel, intentionReasonText, metricLabel,
-  type AlertKind,
-} from '@/lib/bob/thresholds.ts'
+import { cifraLimite, ALERT_KIND_LABEL, bucketEnd, clearsAtBucketEnd, durationLabel, intentionReasonText, metricLabel,
+  type AlertKind, } from '@/lib/bob/thresholds.ts'
 import type { AlertDetail, AlertItem, FilterKind } from '@/lib/bob/alerts-db.ts'
 import type { EvaluationCycle } from '@/lib/bob/evaluation-cycle.ts'
 import type { Audience } from '@/lib/bob/screen-copy.ts'
@@ -59,7 +57,7 @@ export function AlertsListView({ a, alerts, truncated, filter, cycle }: {
                   <td><Link className={styles.link} href={`/bob/alerts/${al.id}`}>{metricLabel(al.metric_id, a)}</Link></td>
                   <td>{al.channel_name ?? '—'} · {actorText(al.actor_type)}</td>
                   <td>{al.bucket_start ? <BucketClock start={al.bucket_start.getTime()} technical={tech} /> : '—'}</td>
-                  <td>{al.value ?? '—'} / {al.threshold ?? '—'}</td>
+                  <td>{cifraLimite(al.value, al.duration === true)} / {cifraLimite(al.threshold, al.duration === true)}</td>
                   <td>{severityText(al.severity)}</td>
                 </tr>
               ))}
@@ -93,7 +91,7 @@ export function AlertDetailView({ a, d }: { a: Audience; d: AlertDetail }) {
         <dl className={styles.clock}>
           <dt>Bucket</dt>
           <dd>{start ? <BucketClock start={start.getTime()} technical={tech} /> : 'sin bucket'}</dd>
-          <dt>Valor / límite</dt><dd>{al.value ?? '—'} / {al.threshold ?? '—'}</dd>
+          <dt>Valor / límite</dt><dd>{cifraLimite(al.value, al.duration === true)} / {cifraLimite(al.threshold, al.duration === true)}</dd>
           <dt>Severidad</dt><dd>{severityText(al.severity)}</dd>
           {tech ? <><dt>Escrita</dt><dd><InstantClock at={al.created_at.getTime()} technical /></dd></> : null}
           {tech && al.subject_key ? <><dt>Sujeto</dt><dd><code>{al.subject_key}</code></dd></> : null}

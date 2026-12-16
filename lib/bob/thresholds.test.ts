@@ -1,3 +1,4 @@
+import { aCampo, cifraLimite, deCampo } from './thresholds.ts'
 // Slice 5 on the web (BOb-engine docs/slice-5-thresholds.md): what the
 // threshold and alert screens decide with no database. The limits are the
 // database's (floors of 300 s, the trigger_level side, the shape of
@@ -192,4 +193,17 @@ test('a level body carries two fields as text; blank is none', () => {
   assert.deepEqual(parseLevelBody({ trigger_level: '1', sustained_for: '299' }), { ok: true, level: { trigger_level: 1, sustained_for_seconds: 299 } })
   assert.equal(parseLevelBody({ trigger_level: 'x', sustained_for: '' }).ok, false)
   assert.equal(parseLevelBody(null).ok, false)
+})
+
+test('a duration limit is typed in minutes and stored in seconds', () => {
+  assert.equal(deCampo('5', true), '300')
+  assert.equal(deCampo('0.1', true), '6')
+  assert.equal(deCampo('', true), '')
+  assert.equal(deCampo('abc', true), 'abc')
+  assert.equal(deCampo('5', false), '5')
+  assert.equal(aCampo(150, true), '2.5')
+  assert.equal(aCampo(null, true), '')
+  assert.equal(cifraLimite(90, true), '1.5 min')
+  assert.equal(cifraLimite(12, false), '12')
+  assert.equal(cifraLimite(null, true), '—')
 })

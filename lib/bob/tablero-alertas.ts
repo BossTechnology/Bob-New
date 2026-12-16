@@ -11,7 +11,8 @@ const PESO: Record<Nivel, number> = { lento: 1, rapido: 2, roto: 3 }
 export const peor = (a: Nivel | undefined, b: Nivel | undefined): Nivel | undefined =>
   !a ? b : !b ? a : PESO[b] > PESO[a] ? b : a
 
-// Only counts until the engine evaluates the other measures (BOb-engine 0.2).
+// Counts, and durations once the engine compares their average (BOb-engine 0.2):
+// before that a duration limit compares how many samples there were.
 export const METRICAS_DE_CONTEO = ['resolved', 'abandoned', 'disambiguation', 'escalations', 'hallucinations', 'abandoned_in_queue']
 
 export type Niveles = {
@@ -21,10 +22,10 @@ export type Niveles = {
   fila: Map<string, Nivel>
 }
 
-export function nivelesDe(rows: StatusRow[]): Niveles {
+export function nivelesDe(rows: StatusRow[], duraciones: string[] = []): Niveles {
   const out: Niveles = { celda: new Map(), fila: new Map() }
   for (const s of subjectStatuses(rows)) {
-    if (!METRICAS_DE_CONTEO.includes(s.metric)) continue
+    if (!METRICAS_DE_CONTEO.includes(s.metric) && !duraciones.includes(s.metric)) continue
     const r = s.lastEvaluated
     const n: Nivel | undefined = !r ? undefined
       : r.status === 'breach' ? 'roto'
