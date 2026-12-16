@@ -14,24 +14,24 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # El `main` de BOb-engine del 10 dic (`701f3fd`, ADR 0007: quien cambia en el
+  # El `main` de BOb-engine (`f758e7e`, ADR 0007: quien cambia en el
   # motor algo que lee la web mueve estos pines). Trae el total de fila del
   # Slice 3 (`bob_cell_row_total`, #103), el rol `bob_evaluador` y su timer
   # (#101), y la foto de cola (#96). No trae lo que solo está en
   # `release/febor-v2` (D55, Slice 4b, el arreglo O-3 de #81): el CI prueba la
   # web contra `main`, no contra el motor que corre Febor.
-  BOB_ENGINE_REF: 701f3fd0bc25faa4730ef84d5860bc52c26e6db8
+  BOB_ENGINE_REF: f758e7e5cecd0b6105a4a09256330e40c658e781
   # Mismo motor; solo lo lee el job de los drill-downs.
-  BOB_ENGINE_REF_SLICE7: 701f3fd0bc25faa4730ef84d5860bc52c26e6db8
+  BOB_ENGINE_REF_SLICE7: f758e7e5cecd0b6105a4a09256330e40c658e781
   # Mismo motor; solo lo lee el job del sentimiento.
-  BOB_ENGINE_REF_SLICE4: 701f3fd0bc25faa4730ef84d5860bc52c26e6db8
+  BOB_ENGINE_REF_SLICE4: f758e7e5cecd0b6105a4a09256330e40c658e781
   # Mismo motor; solo lo lee el job de la cola (contrato §6.9, bob_queue_state).
-  BOB_ENGINE_REF_QUEUE: 701f3fd0bc25faa4730ef84d5860bc52c26e6db8
+  BOB_ENGINE_REF_QUEUE: f758e7e5cecd0b6105a4a09256330e40c658e781
   # Same CLI version as BOb-engine's own CI.
   SUPABASE_CLI_VERSION: 2.120.0
   # El commit de BOb-engine de cuyo feeder/main.mjs lee lib/bob/caja-feeder-vars.test.ts las variables del feeder,
   # y de cuyo scripts/caja/ lee lib/bob/caja-evaluador.test.ts el timer que empaqueta deploy/caja. Mismo `main`.
-  BOB_FEEDER_ENGINE_REF: 701f3fd0bc25faa4730ef84d5860bc52c26e6db8
+  BOB_FEEDER_ENGINE_REF: f758e7e5cecd0b6105a4a09256330e40c658e781
 
 jobs:
   static:

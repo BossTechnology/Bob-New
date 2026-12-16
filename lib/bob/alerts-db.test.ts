@@ -46,8 +46,8 @@ async function world() {
   const recovery = await plantAlert({ type: 'recovery', bucket: '2026-11-18T14:20:00Z' })
   const refused = await plantAlert({ type: 'lower', bucket: '2026-11-18T14:30:00Z', subject: `${thresholdId}:${WHATSAPP}:asa` })
   await rb.plant(`
-    INSERT INTO bob.outbound_queue (org_id, response_rule_id, autobotz_id, alert_log_id, idempotency_key, state, suppressed_reason)
-    VALUES ($1, $2, $3, $4, 'k1', 'suppressed', 'rate_limit_per_hour')`, [A, responseId, AUTOBOTZ, refused])
+    INSERT INTO bob.outbound_queue (org_id, response_rule_id, autobotz_id, alert_log_id, idempotency_key, state, suppressed_reason, mutative)
+    VALUES ($1, $2, $3, $4, 'k1', 'suppressed', 'rate_limit_per_hour', true)`, [A, responseId, AUTOBOTZ, refused])
   return { fired, escalation, recovery, refused }
 }
 
