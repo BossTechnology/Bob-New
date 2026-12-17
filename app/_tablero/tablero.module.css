@@ -177,9 +177,26 @@
 .accionables{position:fixed;top:0;right:0;height:100vh;width:min(440px,100vw);background:var(--white);z-index:201;box-shadow:-4px 0 24px rgba(0,0,0,.13);display:flex;flex-direction:column;animation:entra .32s cubic-bezier(.4,0,.2,1)}
 @keyframes entra{from{transform:translateX(101%)}}
 @keyframes aparece{from{opacity:0}}
-.pestanas{display:flex;overflow-x:auto;border-bottom:1px solid var(--gray-border);flex-shrink:0;padding:0 8px}
-.pestanas a{padding:10px 6px;font-size:11px;font-weight:700;color:var(--gray-mid);text-decoration:none;white-space:nowrap;border-bottom:2px solid transparent}
+.pestanas{display:flex;align-items:stretch;gap:4px;overflow-x:auto;border-bottom:1px solid var(--gray-border);flex-shrink:0;padding:0 16px 0 12px}
+.pestanas a{display:flex;align-items:center;justify-content:center;min-width:44px;height:44px;padding:0 8px;font-size:12px;font-weight:600;color:var(--gray-mid);text-decoration:none;white-space:nowrap;border-bottom:2px solid transparent;box-sizing:border-box}
+.pestanas a .icono{opacity:.55}
+.pestanas a:hover .icono,.pestanas a[aria-current] .icono{opacity:1}
 .pestanas a[aria-current]{color:var(--black);border-bottom-color:var(--black)}
+.root .pestanas a.pestanaEngrane{margin-left:auto}
+/* The panel's header, as the demo's: name and period, «Actionables», the figure */
+.panelCabeza{flex:1;display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+.root .panelCabeza h2{font-size:14px;font-weight:800;margin:0;display:flex;align-items:center;gap:8px}
+.panelPeriodo{border:1px solid var(--gray-border);border-radius:3px;padding:1px 6px;font-size:9px;font-weight:600;color:var(--gray-mid)}
+.root .panelMarca{margin:3px 0 0;font-size:9px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--gray-mid)}
+.root .panelCifra{margin:0 4px 0 0;font-size:20px;font-weight:700;color:var(--black);white-space:nowrap}
+.panelCifra small{font-size:12px;font-weight:500;color:var(--gray-mid)}
+/* Configuración's own tabs: Umbrales, Anomalías | AutoComm, AutoBotz */
+.root .panelSeccion{font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--gray-light);margin:2px 0 12px}
+.subpestanas{display:flex;border-bottom:1px solid var(--gray-border);margin-bottom:14px}
+.subpestanas a{flex:1;text-align:center;padding:10px 4px;font-size:12px;font-weight:600;color:var(--gray-mid);text-decoration:none;white-space:nowrap;border-bottom:2px solid transparent;margin-bottom:-1px}
+.subpestanas a[aria-current]{color:var(--black);border-bottom-color:var(--black)}
+.subpestanas a:nth-child(3){position:relative}
+.subpestanas a:nth-child(3)::before{content:'';position:absolute;left:0;top:8px;bottom:8px;width:1px;background:var(--gray-border)}
 .cuerpo{overflow-y:auto;padding:16px 20px 32px;flex:1}
 .bloque{margin-bottom:20px}
 .root .bloque h3{font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--gray-light);margin:0 0 8px}
@@ -280,3 +297,14 @@
 .cuerpoNueva{border-top:1px solid var(--gray-border);margin-top:8px;padding-top:4px}
 /* The demo's notice at the foot of the screen, «Respuesta guardada» */
 .avisoGuardado{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#111;color:#fff;padding:9px 18px;border-radius:8px;font-size:12px;font-weight:500;z-index:9999;pointer-events:none;white-space:nowrap}
+
+/* Configuración › Anomalías */
+.root .selectorVista{flex:1;font:inherit;font-size:13px;border:1px solid var(--gray-border);border-radius:6px;padding:8px 10px;background:var(--white);color:var(--black);min-width:0}
+.filaRegla .botones{margin-top:0;flex-shrink:0}
+.root .nombreRegla{margin:0;display:flex;align-items:center;gap:8px;font-size:12px}
+.nombreRegla span{margin-left:auto;font-size:11px;color:var(--gray-mid)}
+.puntoRojo,.puntoAmbar{width:14px;height:14px;border-radius:50%;background:var(--red);flex-shrink:0}
+.puntoAmbar{background:#E8C33A}
+.reglaTarjeta .nota{margin:0}
+.root .notaAnomalias{margin:0 0 10px}
+.reglaTarjeta .campo{margin-top:0;font-size:11px;font-weight:600;color:var(--gray-mid)}

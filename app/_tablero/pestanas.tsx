@@ -3,10 +3,15 @@ import Link from 'next/link'
 import type { Query } from '@/lib/bob/projection-reader.ts'
 import type { Audience } from '@/lib/bob/screen-copy.ts'
 import type { TableroRead } from '@/lib/bob/tablero.ts'
-import { actividad, type DetalleMetrica, type Limites, type Panel } from '@/lib/bob/tablero-panel.ts'
+import { actividad, type DetalleMetrica, type Limites, type Panel, type Subpestana } from '@/lib/bob/tablero-panel.ts'
+import { METRICAS_DE_ANOMALIA } from '@/lib/bob/tablero-ajustes.ts'
+import { readBots, readContactos, readReglasDeAnomalia } from '@/lib/bob/tablero-ajustes-db.ts'
 import { readDetalleMetrica, readQuien } from '@/lib/bob/tablero-db.ts'
 import { readThresholds } from '@/lib/bob/thresholds-db.ts'
 import { quienDe } from '@/lib/bob/tablero-quien.ts'
+import { Anomalias } from './anomalias'
+import { AutoBotz } from './autobotz'
+import { AutoComm } from './autocomm'
 import { alertasDePanel, anomaliasDePanel, respuestasDePanel } from './centros'
 import { Bloques } from './panel'
 import { limitesDePanel } from './limites'
@@ -17,6 +22,7 @@ const Nota = ({ children }: { children: React.ReactNode }) => <p className={styl
 
 export async function contenidoDe(
   panel: Panel, read: TableroRead, a: Audience, orgId: string, periodo: Query, bobee: boolean, canEdit: boolean,
+  sub: Subpestana = 'umbrales',
 ): Promise<React.ReactNode> {
   if (panel.pestana === 'actividad' && panel.actor && panel.metrica) {
     try {
@@ -57,5 +63,20 @@ export async function contenidoDe(
   }
   if (panel.pestana === 'anomalias') return anomaliasDePanel(orgId, read, panel.canal, periodo, a)
   if (panel.pestana === 'acciones') return respuestasDePanel(orgId, 'action', panel.metrica)
-  return limitesDePanel(orgId, panel.metrica, a, canEdit, panel.clave)
+  if (sub === 'umbrales') return limitesDePanel(orgId, panel.metrica, a, canEdit, panel.clave)
+  return configuracion(sub, panel.metrica, orgId, a, canEdit)
+}
+
+// Configuración's other tabs. AutoComm and AutoBotz are the organization's,
+// the same lists the menu opens; Anomalías is this metric's.
+async function configuracion(sub: Exclude<Subpestana, 'umbrales'>, metrica: string | null, orgId: string, a: Audience, canEdit: boolean) {
+  try {
+    if (sub === 'autocomm') return <AutoComm contactos={await readContactos(orgId)} puedeEditar={canEdit} />
+    if (sub === 'autobotz') return <AutoBotz bots={await readBots(orgId)} ahora={new Date()} tecnico={a === 'technical'} />
+    if (!metrica || !METRICAS_DE_ANOMALIA.includes(metrica)) return <Nota>Esta pieza todavía no admite reglas de anomalía.</Nota>
+    return <Anomalias metrica={metrica} reglas={await readReglasDeAnomalia(orgId, metrica)} puedeEditar={canEdit} />
+  } catch (e) {
+    console.error(`tablero: ${sub} tab failed`, e)
+    return <Nota>No se pudo leer esta sección en este momento.</Nota>
+  }
 }
