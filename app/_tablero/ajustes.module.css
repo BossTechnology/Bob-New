@@ -20,7 +20,10 @@
 .field input, .field select { font: inherit; padding: 4px 6px; border: 1px solid var(--gray-border); border-radius: 4px; background: var(--white); color: var(--black) }
 .field .hint { font-size: 10px; color: var(--gray-mid) }
 .windows { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 4px }
-.windowRow { display: flex; gap: 6px; align-items: center }
+.windowRow { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-end }
+.windowRow .field { flex: 1 1 110px; min-width: 0 }
+.windowRow .field input { width: 100%; box-sizing: border-box }
+.desborde { overflow-x: auto }
 .actions { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; flex-wrap: wrap }
 .button { font: inherit; font-weight: 600; padding: 4px 12px; border-radius: 6px; border: 1px solid var(--black); background: var(--black); color: var(--white); cursor: pointer }
 .button.quiet { background: var(--white); color: var(--black); border-color: var(--gray-border) }
@@ -32,3 +35,4 @@
 .clock dt { color: var(--gray-mid) }
 .clock dd { margin: 0 }
 .link { color: var(--black); text-decoration: underline }
+.seccion { display: flex; flex-direction: column; gap: 12px }

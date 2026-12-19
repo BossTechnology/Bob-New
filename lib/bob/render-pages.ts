@@ -1,18 +1,19 @@
-// Loads the /bob pages (app/bob/*/page.tsx) under node:test so a test can
-// render them with react-dom/server. Test support only: nothing in the app
-// imports this file.
+// Loads the dashboard's components (app/_tablero/*.tsx) under node:test so a
+// test can render them with react-dom/server. Test support only: nothing in the
+// app imports this file.
 //
 // Module hooks (node:module registerHooks):
 // - .tsx is transpiled by TypeScript (jsx: react-jsx);
 // - `@/` is the repository root, and an extensionless relative import tries
 //   .tsx then .ts, as Next resolves them;
 // - CSS modules export their class names as themselves;
-// - next/link is a plain <a>, next/navigation throws;
+// - next/link is a plain <a>, next/navigation throws; useSearchParams answers
+//   globalThis.__bobSearch (a query string, empty by default);
 // - lib/bob/screen-gate.ts answers what the test puts in globalThis.__bobGate,
 //   and the three reads of lib/bob/projection-reader.ts, and the two of
 //   lib/bob/drilldown-reader.ts, answer globalThis.__bobRead; everything else of the reader is the real module.
-//   So does readChannelSources of lib/bob/channel-sources-db.ts (Configuración).
-//   The pages themselves run unchanged.
+//   So does readChannelSources of lib/bob/channel-sources-db.ts (Canales de origen).
+//   The components themselves run unchanged.
 import { existsSync, readFileSync } from 'node:fs'
 import { registerHooks } from 'node:module'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -30,7 +31,8 @@ const STUBS: Record<string, string> = {
 export default function Link({ children, ...props }) { return createElement('a', props, children) }`,
   'next-navigation.mjs': `export function notFound() { throw new Error('NEXT_NOT_FOUND') }
 export function redirect(to) { throw new Error('NEXT_REDIRECT ' + to) }
-export function useRouter() { return { push() {}, replace() {}, refresh() {} } }`,
+export function useRouter() { return { push() {}, replace() {}, refresh() {} } }
+export function useSearchParams() { return new URLSearchParams(globalThis.__bobSearch ?? '') }`,
   'screen-gate.mjs': `export async function requireScreen() { return globalThis.__bobGate }`,
   'projection-reader.mjs': `export * from '${READER}?real'
 export async function readPerformance() { return globalThis.__bobRead }
@@ -93,4 +95,5 @@ export function registerPageHooks() {
   })
 }
 
-export const pageUrl = (screen: string) => pathToFileURL(fileURLToPath(new URL(`app/bob/${screen}/page.tsx`, ROOT))).href
+// A file of the app, by its path from the repository root (app/_tablero/umbrales.tsx).
+export const appUrl = (path: string) => pathToFileURL(fileURLToPath(new URL(path, ROOT))).href

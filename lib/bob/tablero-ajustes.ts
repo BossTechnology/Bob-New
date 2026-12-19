@@ -1,6 +1,10 @@
 // BOB-50 wave 3: the settings the menu opens on top of the board (?ajustes=).
 // Pure.
-export const SECCIONES = { autocomm: 'AutoComm · quién se entera', autobotz: 'AutoBotz · qué se hace', cuenta: 'Identidad, idioma y canales' } as const
+// In the menu's order. Umbrales holds the limits and their cooldown, escalation
+// and recovery (before BOB-50, the /bob/thresholds screen).
+export const SECCIONES = {
+  umbrales: 'Umbrales', autocomm: 'AutoComm · quién se entera', autobotz: 'AutoBotz · qué se hace', cuenta: 'Identidad, idioma y canales',
+} as const
 export type Seccion = keyof typeof SECCIONES
 
 type Search = Record<string, string | string[] | undefined>
@@ -11,7 +15,7 @@ export function leerAjustes(search: Search): Seccion | null {
 
 export function conAjustes(consulta: string, seccion: Seccion | null): string {
   const p = new URLSearchParams(consulta)
-  for (const k of ['ajustes', 'panel', 'pestana', 'centro', 'filtro']) p.delete(k)
+  for (const k of ['ajustes', 'panel', 'pestana', 'centro', 'filtro', 'alerta']) p.delete(k)
   if (seccion) p.set('ajustes', seccion)
   const q = p.toString()
   return q ? `/?${q}` : '/'

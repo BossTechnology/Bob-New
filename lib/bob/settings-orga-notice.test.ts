@@ -1,18 +1,18 @@
 // BOb-43 · slice-4 §10: in the channel editor, the channel that declares
 // orga_conversation says that removing it turns that channel's sentiment off.
-// Only the notice: no control is added. Rendered as it ships (render-pages.ts).
+// Only the notice: no control is added. Rendered as it ships in Canales de
+// origen (app/_tablero/canales.tsx, render-pages.ts).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import type { ReactElement } from 'react'
+import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { pageUrl, registerPageHooks } from './render-pages.ts'
+import { appUrl, registerPageHooks } from './render-pages.ts'
+import { audienceFor } from './screen-copy.ts'
 import type { ChannelSourceRow, ChannelSourcesRead } from './channel-sources-db.ts'
 
 registerPageHooks()
 process.env.BOB_ORG_ID = '00000000-0000-4000-8000-000000000000'
 
-const g = globalThis as unknown as { __bobGate: unknown; __bobRead: unknown }
-type Page = (p: { searchParams: Promise<Record<string, string>> }) => Promise<ReactElement>
 
 const base = (id: string, name: string): ChannelSourceRow => ({
   id, channel_type: 'chat', display_name: name, source_key: 'chat-demo', key_unset: false,
@@ -25,11 +25,10 @@ const read = (a: boolean | undefined, b: boolean | undefined): ChannelSourcesRea
   channels: [{ ...WITH, orga_conversation: a }, { ...WITHOUT, source_key: 'chat-demo-2', orga_conversation: b }],
 })
 
+// As «Identidad, idioma y canales» renders it; admin alone edits.
 async function render(role: string, r: ChannelSourcesRead): Promise<string> {
-  g.__bobGate = { role }
-  g.__bobRead = r
-  const { default: page } = await import(pageUrl('settings')) as { default: Page }
-  return renderToStaticMarkup(await page({ searchParams: Promise.resolve({}) }))
+  const { CanalesDeOrigen } = await import(appUrl('app/_tablero/canales.tsx'))
+  return renderToStaticMarkup(createElement(CanalesDeOrigen, { a: audienceFor(role), canEdit: role === 'admin', read: r }))
 }
 const NOTICE = /Quitar la capacidad <code>orga_conversation<\/code> apaga el sentimiento de este canal/g
 const controls = (html: string) => (html.match(/<(input|select|button|textarea)\b/g) ?? []).length

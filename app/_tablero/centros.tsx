@@ -13,6 +13,7 @@ import {
   tarjetaAccion, tarjetaAlerta, tarjetaAnomalia, tarjetaConfigurada, type Centro, type Configurada,
 } from '@/lib/bob/tablero-centros.ts'
 import type { TableroRead } from '@/lib/bob/tablero.ts'
+import { CycleLine } from './cycle-line'
 import { Tarjetas } from './tarjetas'
 import styles from './tablero.module.css'
 
@@ -54,14 +55,18 @@ async function alertas(orgId: string, read: TableroRead, consulta: string, filtr
       </>
     )
   }
+  // Absent is not zero: with nobody evaluating, an empty list is not «none»
+  // (before BOB-50 the /bob/alerts screen said it; now the centre does).
+  const nunca = r.cycle.last === null
   return (
     <>
       {pildoras}
+      <div className={styles.ciclo}><CycleLine cycle={r.cycle} /></div>
       {filtro === 'todas' && urgentes.length > 0 && (
         <Seccion titulo="Urgente"><Tarjetas tarjetas={urgentes.map(tarjetaAlerta)} vacio="" /></Seccion>
       )}
       <Seccion titulo="Alertas">
-        <Tarjetas tarjetas={filtrarAlertas(lista, filtro).map(tarjetaAlerta)} vacio="No hay alertas en este periodo." />
+        <Tarjetas tarjetas={filtrarAlertas(lista, filtro).map(tarjetaAlerta)} vacio={nunca ? '' : 'No hay alertas en este periodo.'} />
         {r.truncated && <Nota>Solo se leen las {MAX} más recientes.</Nota>}
       </Seccion>
       <Seccion titulo="Patrones">{dichos.length ? dichos.map((d) => <Nota key={d}>{d}</Nota>) : <Nota>Sin alertas no hay patrón.</Nota>}</Seccion>

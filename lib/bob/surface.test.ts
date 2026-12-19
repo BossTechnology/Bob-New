@@ -26,7 +26,7 @@ test('category (iii) is off in the box until bob has an equivalent', () => {
 
 test('category (i) needs a session', () => {
   for (const p of [
-    '/', '/bob/performance', '/bob/interactions', '/bob/quality', '/api/bob/quality',
+    '/', '/api/bob/quality',
     '/api/config/thresholds', '/api/config/thresholds/csat', '/api/config/channels/x',
     '/api/config/responses', '/api/config/anomalies/x', '/api/config/textrules/temas',
     '/auth/me', '/auth/logout', '/auth/refresh',
@@ -64,7 +64,8 @@ test('every route in app/ resolves to one access, and new ones default to off', 
     '/',
     // Reglas on the new dashboard: what the anomaly evaluator reads, through writeRoute.
     '/api/bob/anomaly-rules', '/api/bob/anomaly-rules/x',
-    // BObee (BOb-42): the question to the box's inference service, and its screen.
+    // BObee (BOb-42): the question to the box's inference service. Its screen
+    // went with the /bob/* screens (BOB-50); the dashboard's button is off.
     '/api/bob/bobee',
     // Configuración · Canales de origen: bob.channels, written through writeRoute.
     '/api/bob/channels', '/api/bob/channels/x',
@@ -79,18 +80,15 @@ test('every route in app/ resolves to one access, and new ones default to off', 
     '/api/config/thresholds', '/api/config/thresholds/x',
     '/api/health',
     '/auth/logout', '/auth/me', '/auth/portal', '/auth/refresh',
-    '/bob/actions', '/bob/alerts', '/bob/alerts/x', '/bob/anomalies', '/bob/bobee', '/bob/drilldown', '/bob/drilldown/bucket', '/bob/interactions', '/bob/performance', '/bob/quality',
-    '/bob/sentiment', '/bob/settings', '/bob/thresholds',
     '/entrar',
     '/login',
   ])
 })
 
-// P-4: the simulator paints bob's projections in the box, so it and its
-// painter are served with a session. The rest of public/ stays off.
-test('the simulator and its painter need a session in the box', () => {
-  for (const p of ['/dashboard.html', '/bob-live.mjs']) assert.equal(boxAccess(p), 'session', p)
-  for (const p of ['/dashboard.htm', '/dashboard.html/x', '/bob-live.js', '/coop.html']) {
+// BOB-50 (Henry, 2026-12-17): the dashboard is the box's only screen. The
+// simulator and its painter, and the old /bob/* screens, are off in the box.
+test('the simulator, its painter and the old /bob/* screens are off in the box', () => {
+  for (const p of ['/dashboard.html', '/bob-live.mjs', '/bob', '/bob/performance', '/bob/thresholds', '/bob/settings', '/bob/alerts/x', '/bob/bobee']) {
     assert.equal(boxAccess(p), 'off', p)
   }
 })

@@ -1,6 +1,6 @@
 // The menu's own section: who is signed in, the language, and the channels the
 // organization really has. No industry, volume or speed: those are the demo's.
-import Link from 'next/link'
+import type { ReactNode } from 'react'
 import { rolVisible } from '@/lib/bob/tablero-ajustes.ts'
 import { Nota } from './centros'
 import styles from './tablero.module.css'
@@ -10,9 +10,11 @@ type Props = {
   correo: string | null
   role: string | null
   canales: { id: string; display_name: string; active: boolean; key_unset: boolean }[]
+  // Where each channel's signal comes from, and its editor: admin only.
+  origen?: ReactNode
 }
 
-export function Cuenta({ organizacion, correo, role, canales }: Props) {
+export function Cuenta({ organizacion, correo, role, canales, origen }: Props) {
   return (
     <>
       <section className={styles.bloque}>
@@ -35,8 +37,13 @@ export function Cuenta({ organizacion, correo, role, canales }: Props) {
             </li>
           ))}
         </ul>
-        {role === 'admin' && <p><Link href="/bob/settings">Configurar canales de origen</Link></p>}
       </section>
+      {origen && (
+        <section className={styles.bloque}>
+          <h3>Canales de origen</h3>
+          {origen}
+        </section>
+      )}
     </>
   )
 }

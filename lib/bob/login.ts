@@ -164,5 +164,5 @@ export async function boxLogin(body: unknown, ip: string, deps: LoginDeps): Prom
   deps.known.add(here)
   await deps.setSession(g.session)
   record('login.ok')
-  return ok({ next: '/bob/performance' })
+  return ok({ next: '/' })
 }

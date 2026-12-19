@@ -11,7 +11,7 @@ const routes = boxRoutes('.')
 const paths = routes.map((r) => r.path)
 
 test('pages, route handlers and public files are all found, with their access', () => {
-  for (const p of ['/', '/login', '/bob/performance', '/auth/login', '/auth/logout', '/api/health',
+  for (const p of ['/', '/login', '/auth/login', '/auth/logout', '/api/health',
     '/api/bob/interactions', '/api/config/thresholds/x', '/dashboard.html', '/bob-live.mjs', '/api/ai']) {
     assert.ok(paths.includes(p), p)
   }
@@ -19,6 +19,11 @@ test('pages, route handlers and public files are all found, with their access', 
   assert.equal(access['/api/ai'], 'off')
   assert.equal(access['/api/health'], 'public')
   assert.equal(access['/api/bob/interactions'], 'session')
+  assert.equal(access['/'], 'session')
+  // The simulator is in public/ for outside the box; in the box it is off (BOB-50).
+  assert.equal(access['/dashboard.html'], 'off')
+  assert.equal(access['/bob-live.mjs'], 'off')
+  assert.ok(!paths.some((p) => p === '/bob' || p.startsWith('/bob/')), 'no /bob/* page is left')
 })
 
 test('every rule of the box surface is exercised by at least one discovered path', () => {
@@ -29,5 +34,5 @@ test('every rule of the box surface is exercised by at least one discovered path
 
 test('API and auth answers are data; the rest are pages', () => {
   const data = Object.fromEntries(routes.map((r) => [r.path, r.data]))
-  assert.deepEqual([data['/api/health'], data['/auth/me'], data['/bob/quality'], data['/dashboard.html']], [true, true, false, false])
+  assert.deepEqual([data['/api/health'], data['/auth/me'], data['/'], data['/dashboard.html']], [true, true, false, false])
 })

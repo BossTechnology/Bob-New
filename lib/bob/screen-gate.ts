@@ -1,4 +1,5 @@
-// Who may see the /bob/* screens and /api/bob/*.
+// Who may see the dashboard at `/` and /api/bob/* (the /bob/* screens are gone,
+// BOB-50).
 //
 // In the box they are the product: the proxy has checked the GoTrue session
 // and the role, and this checks both again, because a page never relies on

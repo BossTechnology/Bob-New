@@ -5,7 +5,7 @@
 import { useState } from 'react'
 import { ADAPTER_KINDS, SOURCE_KEY } from '@/lib/bob/channel-sources.ts'
 import type { ChannelSourceRow } from '@/lib/bob/channel-sources-db.ts'
-import styles from '../umbrales.module.css'
+import styles from './ajustes.module.css'
 
 type Saved = { kind: 'idle' } | { kind: 'busy' } | { kind: 'saved' } | { kind: 'refused'; text: string }
 

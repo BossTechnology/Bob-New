@@ -49,15 +49,15 @@ test('public routes pass without a session', async () => {
 
 test('no identity configuration or GoTrue down is a 503; no session is the login', async () => {
   const noConf = deps({ gotrueUrl: () => { throw new Error('unset') } })
-  assert.equal((await boxProxy(req('/bob/quality'), noConf)).status, 503)
+  assert.equal((await boxProxy(req('/'), noConf)).status, 503)
   const down = deps({ resolveSession: async () => ({ kind: 'unavailable' }) as SessionState })
-  assert.equal((await boxProxy(req('/bob/quality'), down)).status, 503)
+  assert.equal((await boxProxy(req('/'), down)).status, 503)
   assert.equal((await boxProxy(req('/api/bob/quality'), down)).status, 503)
   const none = deps({ resolveSession: async () => ({ kind: 'none' }) as SessionState })
   assert.equal((await boxProxy(req('/api/bob/quality'), none)).status, 401)
-  const page = await boxProxy(req('/bob/quality'), none)
+  const page = await boxProxy(req('/'), none)
   assert.equal(page.status, 307)
-  assert.equal(page.headers.get('location'), 'https://portal.test/?volver=https%3A%2F%2Fbox.test%2Fbob%2Fquality')
+  assert.equal(page.headers.get('location'), 'https://portal.test/?volver=https%3A%2F%2Fbox.test%2F')
 })
 
 // Henry, 2026-11-26 («se quita el login de bob», «H1: el portal pasa el
@@ -69,9 +69,9 @@ const noSession = (o: Partial<BoxProxyDeps> = {}) =>
 const withCookie = (path: string, cookie: string) => new NextRequest(`http://box.test${path}`, { headers: { cookie } })
 
 test('without a session a page goes to the portal once, and marks that it went', async () => {
-  const r = await boxProxy(req('/bob/performance?range=week'), noSession())
+  const r = await boxProxy(req('/?periodo=semana'), noSession())
   assert.equal(r.status, 307)
-  assert.equal(r.headers.get('location'), 'https://portal.test/?volver=https%3A%2F%2Fbox.test%2Fbob%2Fperformance%3Frange%3Dweek')
+  assert.equal(r.headers.get('location'), 'https://portal.test/?volver=https%3A%2F%2Fbox.test%2F%3Fperiodo%3Dsemana')
   const mark = r.cookies.get(PORTAL_COOKIE)
   assert.ok(mark, 'no mark set')
   assert.equal(mark.httpOnly, true)
@@ -79,7 +79,7 @@ test('without a session a page goes to the portal once, and marks that it went',
 })
 
 test('back from the portal still without a session, it is not sent again: a page with a link, no loop', async () => {
-  const r = await boxProxy(withCookie('/bob/performance', `${PORTAL_COOKIE}=1`), noSession())
+  const r = await boxProxy(withCookie('/', `${PORTAL_COOKIE}=1`), noSession())
   assert.equal(r.status, 401)
   assert.equal(r.headers.get('location'), null)
   assert.match(r.headers.get('content-type') ?? '', /text\/html/)
@@ -87,10 +87,10 @@ test('back from the portal still without a session, it is not sent again: a page
   assert.match(body, /href="https:\/\/portal\.test\/"/)
 })
 
-test('/login has no form in the box: it goes to the portal, and comes back to the screens', async () => {
+test('/login has no form in the box: it goes to the portal, and comes back to the dashboard', async () => {
   const r = await boxProxy(req('/login'), noSession({ resolveSession: async () => { throw new Error('must not be called') } }))
   assert.equal(r.status, 307)
-  assert.equal(r.headers.get('location'), 'https://portal.test/?volver=https%3A%2F%2Fbox.test%2Fbob%2Fperformance')
+  assert.equal(r.headers.get('location'), 'https://portal.test/?volver=https%3A%2F%2Fbox.test%2F')
   const again = await boxProxy(withCookie('/login', `${PORTAL_COOKIE}=1`), noSession())
   assert.equal(again.status, 401)
 })
@@ -133,21 +133,21 @@ test('/entrar passes straight through: never a 3xx, never a session, identity or
 // Review of #63: the way back names the same host the write guard checks
 // (Host, which Traefik keeps), never one a header from the client claims.
 test('the way back to BOb is the Host the request came to, not X-Forwarded-Host', async () => {
-  const r = await boxProxy(new NextRequest('http://box.test/bob/quality', {
+  const r = await boxProxy(new NextRequest('http://box.test/', {
     headers: { host: 'bob.box.example', 'x-forwarded-host': 'evil.example' },
   }), noSession())
   assert.equal(r.status, 307)
-  assert.equal(r.headers.get('location'), 'https://portal.test/?volver=https%3A%2F%2Fbob.box.example%2Fbob%2Fquality')
+  assert.equal(r.headers.get('location'), 'https://portal.test/?volver=https%3A%2F%2Fbob.box.example%2F')
 })
 
 test('without BOB_PORTAL_URL a page without a session is a 503, not a loop to nowhere', async () => {
-  const r = await boxProxy(req('/bob/quality'), noSession({ portalUrl: () => { throw new Error('unset') } }))
+  const r = await boxProxy(req('/'), noSession({ portalUrl: () => { throw new Error('unset') } }))
   assert.equal(r.status, 503)
 })
 
 test('Henry, 2026-11-21: an account with no role (inactive, another organization, no seat) is a 403', async () => {
   const noRow = deps({ role: async () => null })
-  for (const p of ['/bob/performance', '/bob/quality', '/api/bob/interactions', '/api/config/thresholds',
+  for (const p of ['/', '/api/bob/interactions', '/api/config/thresholds',
     '/api/config/responses/x']) {
     assert.equal((await boxProxy(req(p), noRow)).status, 403, p)
   }
@@ -161,7 +161,7 @@ test('Henry, 2026-11-21: an account with no role (inactive, another organization
 test('the role lookup gets the account GoTrue answered, and nothing else', async () => {
   const seen: unknown[] = []
   const d = deps({ role: async (u) => { seen.push(u); return 'viewer' } })
-  const forged = new NextRequest('http://box.test/bob/quality', {
+  const forged = new NextRequest('http://box.test/', {
     headers: { 'x-forwarded-user': 'bbbbbbbb-1111-4000-8000-000000000002', 'x-user-email': 'evil@example.com' } })
   assert.ok(passes(await boxProxy(forged, d)))
   assert.deepEqual(seen, [{ id: 'aaaaaaaa-1111-4000-8000-000000000001', email: 'user@example.com' }])
@@ -170,7 +170,7 @@ test('the role lookup gets the account GoTrue answered, and nothing else', async
 test('no session, or GoTrue refusing or down, never reaches the role lookup (no seat)', async () => {
   for (const state of [{ kind: 'none' }, { kind: 'unavailable' }] as SessionState[]) {
     const d = deps({ resolveSession: async () => state, role: async () => { throw new Error('must not be called') } })
-    for (const p of ['/bob/quality', '/api/bob/quality', '/api/config/thresholds']) {
+    for (const p of ['/', '/api/bob/quality', '/api/config/thresholds']) {
       assert.ok(!passes(await boxProxy(req(p), d)), `${p} ${state.kind}`)
     }
   }
@@ -188,11 +188,11 @@ test('a forged token in the session cookie is refused by GoTrue and takes no sea
 })
 
 test('an account with a role passes; a failed role lookup is a 503, not a pass', async () => {
-  assert.ok(passes(await boxProxy(req('/bob/quality'), deps())))
+  assert.ok(passes(await boxProxy(req('/'), deps())))
   const broken = deps({ role: async () => { throw new Error('db down') } })
   const e = console.error; console.error = () => {}
   try {
-    assert.equal((await boxProxy(req('/bob/quality'), broken)).status, 503)
+    assert.equal((await boxProxy(req('/'), broken)).status, 503)
   } finally { console.error = e }
 })
 
@@ -266,7 +266,7 @@ test('a refused write is recorded, without its origin header verbatim or the que
   for (const l of lines) assert.doesNotMatch(l, /token=abc/)
 })
 
-test('one account cannot flood the API or the screens; another account is not affected', async () => {
+test('one account cannot flood the API or the dashboard; another account is not affected', async () => {
   let now = 0
   const clock = () => now
   const d = deps({ apiBudget: new Attempts(3, 60_000, clock), pageBudget: new Attempts(2, 60_000, clock),
@@ -279,15 +279,23 @@ test('one account cannot flood the API or the screens; another account is not af
     for (let i = 0; i < 3; i++) assert.ok(passes(await boxProxy(req('/api/bob/interactions'), d)))
     for (let i = 0; i < 5; i++) assert.equal((await boxProxy(req('/api/config/thresholds'), d)).status, 429)
     assert.ok(passes(await boxProxy(req('/api/bob/interactions'), other)))
-    // The screens read the same projections: their own budget.
-    for (let i = 0; i < 2; i++) assert.ok(passes(await boxProxy(req('/bob/performance'), d)))
-    assert.equal((await boxProxy(req('/bob/quality'), d)).status, 429)
-    assert.ok(passes(await boxProxy(req('/bob/quality'), other)))
+    // The dashboard reads the same projections: its own budget.
+    for (let i = 0; i < 2; i++) assert.ok(passes(await boxProxy(req('/'), d)))
+    assert.equal((await boxProxy(req('/'), d)).status, 429)
+    assert.ok(passes(await boxProxy(req('/'), other)))
     now += 60_000
     assert.ok(passes(await boxProxy(req('/api/bob/interactions'), d)))
-    assert.ok(passes(await boxProxy(req('/bob/performance'), d)))
+    assert.ok(passes(await boxProxy(req('/'), d)))
   } finally { console.info = info }
   const throttled = lines.map((l) => JSON.parse(l)).filter((e) => e.event === 'access.throttled')
   // Five API refusals and one page refusal: said once for each, per account and window.
   assert.deepEqual(throttled.map((e) => e.kind), ['api', 'page'])
+})
+
+// BOB-50: the old screens are gone. With a session and a role, /bob/* is still a 404.
+test('the old /bob/* screens are a 404 in the box, with or without a session', async () => {
+  for (const p of ['/bob', '/bob/performance', '/bob/thresholds', '/bob/alerts/x', '/bob/bobee']) {
+    assert.equal((await boxProxy(req(p), deps())).status, 404, p)
+    assert.equal((await boxProxy(req(p), noSession())).status, 404, p)
+  }
 })

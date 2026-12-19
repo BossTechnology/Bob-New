@@ -39,14 +39,16 @@ test('the way out to the portal comes back to the same BOb page, over https', ()
 })
 
 test('after the handover BOb only opens one of its own paths', () => {
-  assert.equal(safeNext('/bob/quality?range=today'), '/bob/quality?range=today')
+  assert.equal(safeNext('/?centro=alertas&periodo=semana'), '/?centro=alertas&periodo=semana')
   assert.equal(safeNext('/'), '/')
+  // BOB-50: a saved link to an old screen lands on the dashboard, not on a 404.
+  assert.equal(safeNext('/bob/quality?range=today'), '/')
   for (const bad of [null, '', 'https://evil.example/', '//evil.example', '/\\evil.example', 'bob/quality',
     '/entrar', '/entrar?x', '/login', '\t/x', '/%0d%0aSet-Cookie:x',
     // Review of #63: a path that a browser reads as another origin.
     '\\evil.example', '\\\\evil.example', '\\/evil.example', '//', '///evil.example', '/\\', ' /x', '/x y',
     'https:/evil.example', 'javascript:alert(1)', '/entrar/', '/login/']) {
-    assert.equal(safeNext(bad), '/bob/performance', String(bad))
+    assert.equal(safeNext(bad), '/', String(bad))
   }
 })
 
@@ -147,9 +149,9 @@ function page(hash: string, answer: { status: number } | 'throws') {
 }
 
 test('the page clears the fragment first, posts the token once, then opens where the person was going', async () => {
-  const p = page('#bob_at=a.b.c&ir=%2Fbob%2Fquality', { status: 200 })
+  const p = page('#bob_at=a.b.c&ir=%2F%3Fcentro%3Dalertas', { status: 200 })
   await p.run()
-  assert.deepEqual(p.steps, ['clear', 'post a.b.c', 'replace /bob/quality'])
+  assert.deepEqual(p.steps, ['clear', 'post a.b.c', 'replace /?centro=alertas'])
 })
 
 test('without a token, or with one refused, the page says so and does not send the person back (no loop)', async () => {
@@ -163,11 +165,11 @@ test('without a token, or with one refused, the page says so and does not send t
   }
 })
 
-test('a destination that is not one of BOb\'s own paths opens the screens instead', async () => {
+test('a destination that is not one of BOb\'s own paths opens the dashboard instead', async () => {
   for (const ir of ['https%3A%2F%2Fevil.example', '%2F%2Fevil.example', '%5C%5Cevil.example', '%2F%5Cevil.example',
     '%5C%2Fevil.example', 'evil.example']) {
     const p = page(`#bob_at=a.b.c&ir=${ir}`, { status: 200 })
     await p.run()
-    assert.deepEqual(p.steps.at(-1), 'replace /bob/performance', ir)
+    assert.deepEqual(p.steps.at(-1), 'replace /', ir)
   }
 })

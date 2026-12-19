@@ -26,14 +26,31 @@ export function leerCentro(search: Search): { centro: Centro; filtro: string } |
 // The URL with a centre open (one pill of it) or none; a panel closes it.
 export function conCentro(consulta: string, centro: Centro | null, filtro?: string): string {
   const p = new URLSearchParams(consulta)
-  for (const k of ['centro', 'filtro', 'panel', 'pestana', 'ajustes']) p.delete(k)
+  for (const k of ['centro', 'filtro', 'panel', 'pestana', 'ajustes', 'alerta']) p.delete(k)
   if (centro) p.set('centro', centro)
   if (centro && filtro && filtro !== 'todas') p.set('filtro', filtro)
   const q = p.toString()
   return q ? `/?${q}` : '/'
 }
 
+// One alert's detail (before BOB-50, the /bob/alerts/:id screen) opens on top
+// of whatever is open, and closing it goes back there: only `alerta` changes.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+export function leerAlerta(search: Search): string | null {
+  const a = one(search.alerta)
+  return a && UUID.test(a) ? a : null
+}
+export function conAlerta(consulta: string, alerta: string | null): string {
+  const p = new URLSearchParams(consulta)
+  p.delete('alerta')
+  if (alerta) p.set('alerta', alerta)
+  const q = p.toString()
+  return q ? `/?${q}` : '/'
+}
+
 export type Tono = 'critica' | 'advertencia' | 'recuperada' | 'neutra'
+// What «Ver detalle» opens, inside the board.
+export type Destino = { alerta: string } | { ajustes: 'umbrales' }
 export type Tarjeta = {
   id: string
   tono: Tono
@@ -41,7 +58,7 @@ export type Tarjeta = {
   tipo: string
   cuando: string | null
   lineas: string[]
-  enlace: string | null
+  destino: Destino | null
 }
 
 const actor = (a: string | null) => (a ? ACTOR_LABEL[a as keyof typeof ACTOR_LABEL] ?? a : null)
@@ -61,7 +78,7 @@ export function tarjetaAlerta(a: AlertItem): Tarjeta {
       [a.channel_name, actor(a.actor_type)].filter(Boolean).join(' · ') || null,
       ...a.suppressed.map(intentionReasonText),
     ].filter((x): x is string => !!x),
-    enlace: `/bob/alerts/${a.id}`,
+    destino: { alerta: a.id },
   }
 }
 
@@ -82,7 +99,7 @@ export function tarjetaAccion(x: ActionItem): Tarjeta {
     tipo: ESTADO_INTENCION[x.state] ?? 'Estado desconocido',
     cuando: x.created_at.toISOString(),
     lineas: x.channel_name ? [x.channel_name] : [],
-    enlace: `/bob/alerts/${x.alert_log_id}`,
+    destino: { alerta: x.alert_log_id },
   }
 }
 
@@ -152,7 +169,7 @@ export function tarjetaAnomalia(d: DetectionRow, nombreCanal: (id: string) => st
     tipo: d.channel_id ? nombreCanal(d.channel_id) : 'Toda la organización',
     cuando: d.detected_at?.toISOString() ?? null,
     lineas: [...(d.confidence !== null ? [`Confianza ${Math.round(d.confidence * 100)} %`] : []), ...evidencia],
-    enlace: null,
+    destino: null,
   }
 }
 
@@ -173,6 +190,6 @@ export function tarjetaConfigurada(r: Configurada): Tarjeta {
     tipo: metricLabel(r.metrica, 'viewer'),
     cuando: null,
     lineas: [r.nivel !== null ? `Desde ${r.nivel}` : 'Al pasar el límite'],
-    enlace: '/bob/thresholds',
+    destino: { ajustes: 'umbrales' },
   }
 }

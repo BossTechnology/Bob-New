@@ -1,5 +1,4 @@
 // What each tab of the panel shows.
-import Link from 'next/link'
 import type { Query } from '@/lib/bob/projection-reader.ts'
 import type { Audience } from '@/lib/bob/screen-copy.ts'
 import type { TableroRead } from '@/lib/bob/tablero.ts'
@@ -21,7 +20,7 @@ import styles from './tablero.module.css'
 const Nota = ({ children }: { children: React.ReactNode }) => <p className={styles.nota}>{children}</p>
 
 export async function contenidoDe(
-  panel: Panel, read: TableroRead, a: Audience, orgId: string, periodo: Query, bobee: boolean, canEdit: boolean,
+  panel: Panel, read: TableroRead, a: Audience, orgId: string, periodo: Query, canEdit: boolean,
   sub: Subpestana = 'umbrales',
 ): Promise<React.ReactNode> {
   if (panel.pestana === 'actividad' && panel.actor && panel.metrica) {
@@ -56,11 +55,7 @@ export async function contenidoDe(
   }
   if (panel.pestana === 'alertas') return alertasDePanel(orgId, read, panel.metrica, panel.canal)
   if (panel.pestana === 'alarmas') return respuestasDePanel(orgId, 'alarm', panel.metrica)
-  if (panel.pestana === 'bobee') {
-    return bobee
-      ? <Nota><Link href="/bob/bobee">Abrir BObee</Link></Nota>
-      : <Nota>BObee está apagado en esta caja.</Nota>
-  }
+  if (panel.pestana === 'bobee') return <Nota>BObee todavía no está en el tablero.</Nota>
   if (panel.pestana === 'anomalias') return anomaliasDePanel(orgId, read, panel.canal, periodo, a)
   if (panel.pestana === 'acciones') return respuestasDePanel(orgId, 'action', panel.metrica)
   if (sub === 'umbrales') return limitesDePanel(orgId, panel.metrica, a, canEdit, panel.clave)

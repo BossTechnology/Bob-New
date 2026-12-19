@@ -34,11 +34,15 @@ El resto de `app/api/*` es el backend de la discovery: ninguna pantalla de la de
 
 ## (i) Se pasa a `bob.*` como `bob_app`
 
+> **BOB-50 (17 dic 2026):** en la caja la única pantalla es el tablero en `/`. Las pantallas `/bob/*` de esta tabla
+> y el simulador (`/dashboard.html`, `/bob-live.mjs`) ya no se sirven en la caja (404). Las rutas `/api/bob/*` y
+> `/api/config/*` siguen.
+
 | Qué | Hoy | En la caja |
 |---|---|---|
-| Pantalla RENDIMIENTO (`/bob/performance`) | ya lee `bob.proj_*` como `bob_app` (PR #29) | igual; la conexión sale del fichero de secretos (punto 5) |
-| Pantalla INTERACCIONES (`/bob/interactions`) | el simulador | `bob.channels` y `proj_durations` (`interaction_duration`). «Sesiones», ver (iii) |
-| Pantalla CALIDAD (`/bob/quality`) | el simulador | `proj_sentiment` (ORGA y MECA por separado) y `proj_metric_counts` (fallas de etiqueta). NPS, ver (iii) |
+| Pantalla RENDIMIENTO (`/bob/performance`, retirada en BOB-50) | ya lee `bob.proj_*` como `bob_app` (PR #29) | el bloque Rendimiento del tablero en `/`; la conexión sale del fichero de secretos (punto 5) |
+| Pantalla INTERACCIONES (`/bob/interactions`, retirada en BOB-50) | el simulador | `bob.channels` y `proj_durations` (`interaction_duration`). «Sesiones», ver (iii) |
+| Pantalla CALIDAD (`/bob/quality`, retirada en BOB-50) | el simulador | `proj_sentiment` (ORGA y MECA por separado) y `proj_metric_counts` (fallas de etiqueta). NPS, ver (iii) |
 | `GET /api/bob/{performance,interactions,quality}` | no existía | lo mismo en JSON, para que el simulador lo lea después |
 | `/api/config/thresholds`, `/thresholds/:metricId` | PostgREST con el JWT del usuario | `bob.threshold_configs`, `bob.response_rules` |
 | `/api/config/anomalies`, `/anomalies/:key` | PostgREST | `bob.anomaly_rules`, `bob.response_rules` |

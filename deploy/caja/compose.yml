@@ -58,8 +58,6 @@ services:
       HOSTNAME: 0.0.0.0
       PORT: "3000"
       BOB_CAJA: "1"
-      # El tablero nuevo en `/`. Apagado de fábrica: se enciende con BOB_TABLERO=1 en /opt/bob/.env.
-      BOB_TABLERO: "${BOB_TABLERO:-0}"
       NODE_OPTIONS: "--max-old-space-size=${BOB_WEB_HEAP_MB:-768}"
     volumes:
       - ${BOB_RAIZ:-/opt/bob}/secrets/app.env:/run/secrets/bob/app.env:ro
