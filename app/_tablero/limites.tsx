@@ -2,7 +2,7 @@
 // the demo draws them and saved through the same write routes as /bob/thresholds.
 import { metricLabel } from '@/lib/bob/thresholds.ts'
 import { readThresholds } from '@/lib/bob/thresholds-db.ts'
-import { NewThreshold } from '../bob/thresholds/threshold-editor'
+import { NewThreshold } from './threshold-editor'
 import type { Audience } from '@/lib/bob/screen-copy.ts'
 import { Nota } from './centros'
 import { readBots, readContactos, readReglasDeContenido, readRespuestas } from '@/lib/bob/tablero-ajustes-db.ts'

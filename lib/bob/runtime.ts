@@ -23,12 +23,10 @@ const defaultRead: Reader = (p) => readFileSync(p, 'utf8')
 
 export const isBox = (env: Env = process.env) => env.BOB_CAJA === '1'
 
-// The new dashboard at `/` (BOB-50). A box switch, off unless the box says
-// BOB_TABLERO=1: off, `/` keeps sending to the current page.
-export const tableroOn = (env: Env = process.env) => isBox(env) && env.BOB_TABLERO === '1'
-
-// Where a person lands after signing in.
-export const homePath = (env: Env = process.env) => (tableroOn(env) ? '/' : '/bob/performance')
+// Where a person lands after signing in: the dashboard at `/` (BOB-50), the
+// only screen. The /bob/* screens and the switch that hid it are gone (Henry,
+// 2026-12-17).
+export const HOME_PATH = '/'
 
 export const SECRETS_FILE = '/run/secrets/bob/app.env'
 

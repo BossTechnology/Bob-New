@@ -117,16 +117,18 @@ npm run dev      # http://localhost:3000  → redirige a /dashboard.html
 (En local los cron de Vercel no corren; puedes invocarlos a mano:
 `curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/metric-refresh`.)
 
-### Pantallas sobre proyecciones (`/bob/performance`, `/bob/interactions`, `/bob/quality`)
-Leen el esquema `bob` de BOb-engine como `bob_app`, bajo el claim del `org_id` de la caja (P5
-§3.3). Nunca con la service role ni por PostgREST. `/api/bob/*` devuelve lo mismo en JSON.
-Fuera de la caja responden 404 salvo con `BOB_PERF_MATRIX=1` y la auth de Supabase configurada
+### El tablero y `/api/bob/*` sobre proyecciones
+El tablero en `/` (BOB-50) es la única pantalla de BOb y solo existe en modo caja (`BOB_CAJA=1`);
+fuera de ella `/` lleva al simulador. Las pantallas `/bob/*` se retiraron en BOB-50. El tablero y
+`/api/bob/*` leen el esquema `bob` de BOb-engine como `bob_app`, bajo el claim del `org_id` de la
+caja (P5 §3.3). Nunca con la service role ni por PostgREST. Fuera de la caja, `/api/bob/*`
+responde 404 salvo con `BOB_PERF_MATRIX=1` y la auth de Supabase configurada
 (`NEXT_PUBLIC_SUPABASE_*`); en producción de Vercel, 404 siempre.
 
 - `BOB_DATABASE_URL`: conexión a Postgres de BOb, solo servidor y solo fuera de la caja. En local,
   el stack Supabase de BOb-engine (`postgresql://postgres:postgres@127.0.0.1:<puerto>/postgres`).
 - `BOB_ORG_ID`: la única organización de la caja (P5: una organización por caja).
-- `BOB_PERF_MATRIX=1`: enciende las pantallas fuera de la caja.
+- `BOB_PERF_MATRIX=1`: enciende `/api/bob/*` fuera de la caja.
 
 En local, `postgres` no es superusuario: antes de leer hay que darle el rol, como hacen los tests
 de BOb-engine (`GRANT bob_app TO postgres`). Para tener filas, correr el alimentador de referencia

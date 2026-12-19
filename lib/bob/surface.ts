@@ -18,11 +18,10 @@ const PUBLIC: string[] = ['/login', '/entrar', '/auth/portal', '/api/health']
 // Exact paths, or a prefix ending in '/' that also matches its own path
 // without the slash.
 const SESSION: string[] = [
+  // The dashboard, the only screen (BOB-50). The simulator (/dashboard.html,
+  // /bob-live.mjs) and the old /bob/* screens are off in the box.
   '/',
-  // The simulator, painting bob's projections instead of inventing (P-4).
-  '/dashboard.html', '/bob-live.mjs',
   '/auth/logout', '/auth/refresh', '/auth/me',
-  '/bob/',
   // The new dashboard's icons (public/tablero/).
   '/tablero/',
   '/api/bob/',
@@ -37,7 +36,7 @@ const SESSION: string[] = [
 export const SURFACE = { public: PUBLIC, session: SESSION } as const
 
 // Next's own assets. Other files under public/ reach the proxy and are off,
-// but for the simulator and its painter, named in SESSION.
+// but for the dashboard's icons, named in SESSION.
 const ASSETS = ['/_next/', '/favicon.ico']
 
 function matches(path: string, rule: string): boolean {

@@ -219,6 +219,7 @@
 /* Intelligence centres: 580 px, no animation, blurred veil */
 .veloCentro{position:fixed;inset:0;background:rgba(0,0,0,.45);backdrop-filter:blur(4px);z-index:200}
 .centroIntel{position:fixed;top:0;right:0;height:100vh;width:min(580px,100vw);background:var(--white);z-index:201;box-shadow:-4px 0 24px rgba(0,0,0,.13);display:flex;flex-direction:column}
+.ciclo{margin-bottom:16px}
 .pildoras{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
 .pildoras a{padding:5px 12px;border:1px solid var(--gray-border);border-radius:20px;font-size:11px;font-weight:700;color:var(--gray-dark);text-decoration:none}
 .pildoras a[aria-current]{background:var(--black);border-color:var(--black);color:var(--white)}

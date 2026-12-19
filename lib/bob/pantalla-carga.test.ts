@@ -1,7 +1,6 @@
 // BOb's loading screen (app/_carga) is Hivemonic's: the portal's black and
 // amber, Boss Technology's logo, no client brand. It loads nothing from another
-// origin (the box's CSP, security-headers.ts), and /entrar and the /bob screens
-// use it. /entrar's handover itself is portal.test.ts's and box-proxy.test.ts's.
+// origin (the box's CSP, security-headers.ts), and /entrar uses it. /entrar's handover itself is portal.test.ts's and box-proxy.test.ts's.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -9,7 +8,6 @@ import { readFileSync } from 'node:fs'
 const css = readFileSync('app/_carga/pantalla.module.css', 'utf8')
 const tsx = readFileSync('app/_carga/pantalla.tsx', 'utf8')
 const entrar = readFileSync('app/entrar/handover.tsx', 'utf8')
-const loading = readFileSync('app/bob/loading.tsx', 'utf8')
 
 test('the loading screen has the colours of Hivemonic\'s (Bzzz marca.css)', () => {
   for (const [name, value] of [['tinta', '#000000'], ['ambar', '#ffb020'], ['hueso', '#e8e4dc'], ['gris', '#8b8780']]) {
@@ -32,10 +30,9 @@ test('it shows Boss Technology and no client', () => {
   assert.doesNotMatch(tsx + css, /cliente|febor/i)
 })
 
-test('/entrar and the /bob screens use it', () => {
+test('/entrar uses it', () => {
   assert.match(entrar, /<PantallaCarga lema="Entrando en BOb…" \/>/)
   assert.match(entrar, /<PantallaCarga mensaje=\{message\} enlace=\{\{ href: portal,/)
-  assert.match(loading, /<PantallaCarga lema=/)
 })
 
 test('/entrar still hands over exactly as before: fragment, post, replace, show', () => {

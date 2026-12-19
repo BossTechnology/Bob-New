@@ -1,5 +1,7 @@
-// The BObee route and screen as files (BOb-engine docs/bobee-inference.md §9,
-// BOb-14/D55): what they import, who passes, and where the question travels.
+// The BObee route as a file (BOb-engine docs/bobee-inference.md §9,
+// BOb-14/D55): what it imports, who passes, and where the question travels.
+// Its screen (/bob/bobee) went with the old screens in BOB-50: the dashboard's
+// BObee button is off until BObee lives inside the board.
 // The service itself is tested against a fake in bobee.test.ts.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -11,8 +13,6 @@ import { boxProxy, type BoxProxyDeps } from './box-proxy.ts'
 import type { SessionState } from './session.ts'
 
 const ROUTE = 'app/api/bob/bobee/route.ts'
-const SCREEN_DIR = 'app/bob/bobee'
-const screenFiles = () => readdirSync(SCREEN_DIR).filter((f) => /\.tsx?$/.test(f)).map((f) => join(SCREEN_DIR, f))
 const bobeeLib = () => readdirSync('lib/bob').filter((f) => /^bobee.*\.ts$/.test(f) && !f.endsWith('.test.ts')).map((f) => join('lib/bob', f))
 
 // Every import, export-from and dynamic import() of one file.
@@ -61,10 +61,10 @@ function reachable(roots: string[]): Set<string> {
 
 const forbidden = (f: string) => f === normalize('lib/claude.ts') || f.startsWith(normalize('app/api/ai/')) || f === normalize('services/BObeeService.ts')
 
-test('the route and the screen do not reach lib/claude.ts, app/api/ai or services/BObeeService.ts', () => {
+test('the route does not reach lib/claude.ts, app/api/ai or services/BObeeService.ts', () => {
   assert.ok(existsSync(ROUTE), 'the route exists')
-  assert.ok(screenFiles().length > 0, 'the screen exists')
-  const all = reachable([ROUTE, ...screenFiles()])
+  assert.equal(existsSync('app/bob/bobee'), false, 'the old screen is gone')
+  const all = reachable([ROUTE])
   assert.ok(all.has(normalize('lib/bob/bobee.ts')), 'the walk follows the imports')
   assert.deepEqual([...all].filter(forbidden), [])
 })
@@ -75,7 +75,7 @@ test('the walk would see lib/claude.ts behind a re-export', () => {
 })
 
 test('no BObee file names a model provider or an outside address', () => {
-  for (const f of [ROUTE, ...screenFiles(), ...bobeeLib()]) {
+  for (const f of [ROUTE, ...bobeeLib()]) {
     const src = readFileSync(f, 'utf8')
     assert.doesNotMatch(src, /anthropic|openai|api\.claude|x-api-key/i, f)
     assert.doesNotMatch(src, /https?:\/\/(?!127\.0\.0\.1)[a-z0-9.-]+\.[a-z]{2,}/i, `${f} hardcodes an address`)
@@ -118,14 +118,6 @@ test('the route forwards only the question: the org of the gate and of the body 
   assert.doesNotMatch(src, /searchParams|nextUrl|new URL\(/, 'the route reads the URL')
 })
 
-test('the screen sends the question in a POST body, never in the URL', () => {
-  const src = screenFiles().map((f) => readFileSync(f, 'utf8')).join('\n')
-  assert.match(src, /fetch\('\/api\/bob\/bobee',\s*\{\s*method: 'POST'/)
-  assert.match(src, /body: JSON\.stringify\(\{ question \}\)/)
-  assert.doesNotMatch(src, /\/api\/bob\/bobee\?|`\/api\/bob\/bobee\$\{|searchParams|router\.push|console\./)
-  assert.doesNotMatch(src, /<form[^>]*method=["']get/i)
-})
-
 // ── Sin sesión: rechazado (the box's proxy, before the route) ──────────────
 
 const deps = (s: SessionState, role: 'viewer' | 'admin' = 'admin'): BoxProxyDeps => ({
@@ -139,16 +131,15 @@ const post = (path: string) => new NextRequest(`http://box.test${path}`, {
 })
 const passes = (r: Response) => r.headers.get('x-middleware-next') === '1'
 
-test('without a session the box refuses the route (401) and the screen (to the portal)', async () => {
+test('without a session the box refuses the route (401)', async () => {
   const none = deps({ kind: 'none' } as SessionState)
   assert.equal((await boxProxy(post('/api/bob/bobee'), none)).status, 401)
-  assert.equal((await boxProxy(new NextRequest('http://box.test/bob/bobee'), none)).status, 307)
   const down = deps({ kind: 'unavailable' } as SessionState)
   assert.equal((await boxProxy(post('/api/bob/bobee'), down)).status, 503)
 })
 
-test('with a session and a role the box lets the route and the screen through, unedited', async () => {
+test('with a session and a role the box lets the route through, unedited; the old screen is a 404', async () => {
   const user = deps({ kind: 'user', user: { id: 'aaaaaaaa-1111-4000-8000-000000000001', email: 'user@example.com' } } as SessionState)
   assert.ok(passes(await boxProxy(post('/api/bob/bobee'), user)))
-  assert.ok(passes(await boxProxy(new NextRequest('http://box.test/bob/bobee'), user)))
+  assert.equal((await boxProxy(new NextRequest('http://box.test/bob/bobee'), user)).status, 404)
 })

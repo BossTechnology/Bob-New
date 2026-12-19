@@ -1,22 +1,21 @@
-// Configuración · Canales de origen (app/bob/settings/page.tsx), rendered as it
-// ships. Only the gate and the read are stubs (render-pages.ts).
+// Canales de origen (app/_tablero/canales.tsx), inside «Identidad, idioma y
+// canales», rendered as it ships (render-pages.ts).
 // - a viewer reads the channels in plain words, with no form and no column names;
 // - admin and analyst see source_key, lag and adapter, and the editors;
 // - with SR-1 broken or not checkable, the reason is shown and no editor is;
 // - the unset sentinel is said in words, never printed as a key.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import type { ReactElement } from 'react'
+import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { pageUrl, registerPageHooks } from './render-pages.ts'
+import { appUrl, registerPageHooks } from './render-pages.ts'
+import { audienceFor } from './screen-copy.ts'
 import type { ChannelSourcesRead } from './channel-sources-db.ts'
 import type { Sr1 } from './channel-sources.ts'
 
 registerPageHooks()
 process.env.BOB_ORG_ID = '00000000-0000-4000-8000-000000000000'
 
-const g = globalThis as unknown as { __bobGate: unknown; __bobRead: unknown }
-type Page = (p: { searchParams: Promise<Record<string, string>> }) => Promise<ReactElement>
 
 const READ = (s: Sr1): ChannelSourcesRead => ({
   sr1: s,
@@ -29,16 +28,14 @@ const READ = (s: Sr1): ChannelSourcesRead => ({
 })
 const MATCH: Sr1 = { kind: 'match', slug: 'bzzz-demo-01' }
 
+// As «Identidad, idioma y canales» renders it; admin alone edits.
 async function render(role: string, read: ChannelSourcesRead): Promise<string> {
-  g.__bobGate = { role }
-  g.__bobRead = read
-  const { default: page } = await import(pageUrl('settings')) as { default: Page }
-  return renderToStaticMarkup(await page({ searchParams: Promise.resolve({}) }))
+  const { CanalesDeOrigen } = await import(appUrl('app/_tablero/canales.tsx'))
+  return renderToStaticMarkup(createElement(CanalesDeOrigen, { a: audienceFor(role), canEdit: role === 'admin', read: read }))
 }
 
 test('a viewer reads the channels without forms or jargon', async () => {
   const html = await render('viewer', READ(MATCH))
-  assert.match(html, /Configuración/)
   assert.match(html, /Conmutador Demo/)
   assert.match(html, /WhatsApp Demo/)
   assert.doesNotMatch(html, /<form/)

@@ -306,19 +306,27 @@ sudo systemctl daemon-reload
 `generar-secretos-bob.sh --deshacer --evaluador` de Bzzz, y los permisos del rol con lo que dice la cabecera de
 `20261209100000_evaluador_role.sql` (lo corre Henry en la base).
 
-## El tablero nuevo en `/` (BOB-50)
+## El tablero en `/` (BOB-50)
 
-Apagado de fábrica: `/` sigue llevando a `/dashboard.html`. Necesita el `compose.yml` de este paquete en
-`/opt/bob` (es el que pasa `BOB_TABLERO` a `bob-web`) y una imagen que traiga el tablero.
+Desde la imagen que trae BOB-50 «sin pantallas viejas», el tablero es la única pantalla de BOb en la caja: `/` es el
+tablero y es adonde se llega después de entrar por el portal. Ya no hay interruptor: `BOB_TABLERO` no se lee y el
+`compose.yml` de este paquete ya no la pasa. Si quedó la línea en `/opt/bob/.env`, no estorba; se puede quitar.
 
-**Encender**, con la imagen nueva ya instalada:
-1. añadir la línea `BOB_TABLERO=1` a `/opt/bob/.env` (no en `config/caja.env`: `deploy.sh` no la acepta ahí);
-2. correr otra vez `deploy.sh --imagen <el mismo tar> --atestacion <la misma atestación>`. Con la misma imagen la
-   anterior guardada no cambia: solo se recrea el contenedor con la variable.
-3. entrar a `https://<BOB_HOST>/`.
+- Las pantallas viejas `/bob/*` (Rendimiento, Interacciones, Calidad, Sentimiento, Umbrales, Canales de origen,
+  Alertas, Anomalías, Acciones, drill-down y BObee) ya no existen: responden 404 aunque se escriba la dirección. Un
+  enlace guardado a una de ellas que vuelve por el portal cae en el tablero.
+- El simulador (`/dashboard.html`, `/bob-live.mjs`) tampoco se sirve en la caja.
+- Lo que solo estaba en esas pantallas vive ahora en el tablero: **Umbrales** (los límites, el enfriamiento, el
+  escalamiento y la recuperación) en el menú ☰; el **detalle de una alerta** en «Ver detalle» de las tarjetas de
+  Alertas y Acciones; los **canales de origen** (solo admin) en ☰ → «Identidad, idioma y canales».
+- El botón BOb de la barra queda apagado hasta que BObee viva dentro del tablero. La ruta `/api/bob/bobee` sigue.
 
-**Apagar:** cambiar la línea a `BOB_TABLERO=0` (o quitarla) y repetir el paso 2. `/bob/*` y `/dashboard.html` no
-cambian con el interruptor.
+**Revisar después de instalar:** entrar a `https://<BOB_HOST>/`; abrir ☰ → Umbrales; abrir Alertas y un «Ver
+detalle»; comprobar que `https://<BOB_HOST>/bob/performance` responde 404.
+
+**Volver atrás:** `sudo ./rollback.sh` desde `/opt/bob` vuelve a la imagen anterior (con sus pantallas `/bob/*`);
+no toca la base. Con una imagen anterior a este cambio, el tablero vuelve a depender de `BOB_TABLERO=1` en
+`/opt/bob/.env` y del `compose.yml` que la pasa.
 
 **Límites de duración (motor con 0.2).** Desde la migración `20261216110000` de BOb-engine, un límite de
 `response_time` o `interaction_duration` se compara como promedio en segundos; antes se comparaba la cantidad de

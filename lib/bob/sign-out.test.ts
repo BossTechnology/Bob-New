@@ -41,9 +41,10 @@ test('the page goes even when the request fails', async () => {
   assert.deepEqual(steps, ['/login'])
 })
 
-test('every box screen offers it', () => {
-  const parts = readFileSync('app/bob/screen-parts.tsx', 'utf8')
-  assert.match(parts, /export function ScreenNav[\s\S]*<SignOut \/>/)
+test('the dashboard\'s menu offers it, and so does the simulator outside the box', () => {
+  const barra = readFileSync('app/_tablero/barra.tsx', 'utf8')
+  assert.match(barra, /import \{ SignOut \} from '\.\/sign-out'/)
+  assert.match(barra, /<nav[\s\S]*<SignOut \/>[\s\S]*<\/nav>/)
   const live = readFileSync('public/bob-live.mjs', 'utf8')
   assert.match(live, /function enableSignOut\(\)/)
   assert.match(live, /stopSimulation\(\)[\s\S]{0,120}enableSignOut\(\)/)

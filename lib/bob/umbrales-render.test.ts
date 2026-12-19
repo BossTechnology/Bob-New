@@ -1,9 +1,12 @@
-// The Slice 5 screens, rendered as they ship (app/bob/thresholds/view.tsx,
-// app/bob/alerts/view.tsx), as admin and as a viewer. The views take what the
-// readers return, so the figures here are the ones the base decided; what is
-// pinned is how they are painted and who may edit.
+// Umbrales and an alert's detail, as the dashboard renders them on top of the
+// board (app/_tablero/umbrales.tsx, ?ajustes=umbrales; app/_tablero/alerta.tsx,
+// ?alerta=id), as admin and as a viewer. Before BOB-50 they were the
+// /bob/thresholds and /bob/alerts screens. The views take what the readers
+// return, so the figures here are the ones the base decided; what is pinned is
+// how they are painted and who may edit.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { pathToFileURL } from 'node:url'
@@ -71,13 +74,13 @@ const render = async (path: string, name: string, props: Record<string, unknown>
   return renderToStaticMarkup(createElement(m[name], props))
 }
 const withoutHrefs = (html: string) => html.replace(/ href="[^"]*"/g, '')
-// The screens' own navigation carries the sign-out button; what a screen edits is below it.
-const body = (html: string) => html.replace(/<nav class="channels">[\s\S]*?<\/nav>/, '')
+const UMBRALES = 'app/_tablero/umbrales.tsx'
+const ALERTA = 'app/_tablero/alerta.tsx'
 
 // ── Thresholds ───────────────────────────────────────────────────────────────
 
 test('thresholds as admin: limits, inherited and set durations, status of each subject, editors', async () => {
-  const html = await render('app/bob/thresholds/view.tsx', 'ThresholdsView', { a: 'technical', canEdit: true, read: SCREEN })
+  const html = await render(UMBRALES, 'Umbrales', { a: 'technical', canEdit: true, read: SCREEN })
   assert.match(html, /Enfriamiento 15 min/)
   assert.match(html, /Enfriamiento 15 min<\/span>/, 'an explicit cooldown is not marked as inherited')
   assert.match(html, /Escalamiento 2 h<span[^>]*> \(hereda del sistema\)/)
@@ -101,8 +104,8 @@ test('thresholds as admin: limits, inherited and set durations, status of each s
 })
 
 test('thresholds as a viewer: the same figures, no editor, no jargon', async () => {
-  const html = await render('app/bob/thresholds/view.tsx', 'ThresholdsView', { a: 'viewer', canEdit: false, read: SCREEN })
-  assert.doesNotMatch(body(html), /<form|<button|<input|<select/, 'a viewer edits nothing')
+  const html = await render(UMBRALES, 'Umbrales', { a: 'viewer', canEdit: false, read: SCREEN })
+  assert.doesNotMatch(html, /<form|<button|<input|<select/, 'a viewer edits nothing')
   assert.match(html, /Incumplido · crítico/)
   assert.match(html, /Cerca del límite \(≤10 %\)/)
   const seen = withoutHrefs(html)
@@ -115,7 +118,7 @@ test('thresholds as a viewer: the same figures, no editor, no jargon', async () 
 })
 
 test('a threshold with no response says it paints but writes no alert', async () => {
-  const html = await render('app/bob/thresholds/view.tsx', 'ThresholdsView', { a: 'technical', canEdit: false, read: SCREEN })
+  const html = await render(UMBRALES, 'Umbrales', { a: 'technical', canEdit: false, read: SCREEN })
   assert.match(html, /Sin respuestas: el umbral se pinta, pero no escribe alertas/)
 })
 
@@ -132,23 +135,6 @@ const A2 = item({ id: 'aaaaaaaa-5555-4555-8555-555555555552', alert_type: 'escal
 const A3 = item({ id: 'aaaaaaaa-5555-4555-8555-555555555553', alert_type: 'recovery', kind: 'recovered', severity: null, bucket_start: at(20) })
 const A4 = item({ id: 'aaaaaaaa-5555-4555-8555-555555555554', kind: 'suppressed', bucket_start: at(30), suppressed: ['rate_limit_per_hour'] })
 
-test('the alert list shows the four kinds, the bucket and links to each detail', async () => {
-  const html = await render('app/bob/alerts/view.tsx', 'AlertsListView', { a: 'technical', alerts: [A4, A3, A2, A1], truncated: false, cycle: EVALUATED })
-  for (const k of ['Disparada', 'Escalada', 'Recuperada', 'Suprimida']) assert.match(html, new RegExp(`>${k}<`), k)
-  assert.match(html, /2026-11-18 14:00Z → 2026-11-18 14:05Z/)
-  for (const al of [A1, A2, A3, A4]) assert.ok(html.includes(`href="/bob/alerts/${al.id}"`), al.id)
-  for (const k of ['fired', 'escalated', 'recovered', 'suppressed']) assert.ok(html.includes(`href="/bob/alerts?kind=${k}"`), k)
-  assert.doesNotMatch(body(html), /<form|<button|<input/, 'the list writes nothing')
-})
-
-test('the alert list for a viewer has the figures and no codes or identifiers', async () => {
-  const html = await render('app/bob/alerts/view.tsx', 'AlertsListView', { a: 'viewer', alerts: [A4, A1], truncated: true, cycle: EVALUATED })
-  const seen = withoutHrefs(html)
-  for (const re of [UUID, /subject/i, /alert_log/, /\d{4}-\d\d-\d\dT\d\d:/, /Z →/]) assert.doesNotMatch(seen, re, String(re))
-  assert.match(html, /Resueltos/)
-  assert.match(html, /hay más/)
-})
-
 const DETAIL = (al: AlertItem, over: Partial<AlertDetail> = {}): AlertDetail => ({
   alert: al, escalates: null, timeline: [A1, A2, A3], intentions: [],
   effective: { cooldown_seconds: 1800, escalation_after_seconds: 600, recovery_dwell_seconds: 300 },
@@ -156,7 +142,7 @@ const DETAIL = (al: AlertItem, over: Partial<AlertDetail> = {}): AlertDetail => 
 })
 
 test('the detail counts the cooldown on the bucket clock: from the end of the bucket that fired', async () => {
-  const html = await render('app/bob/alerts/view.tsx', 'AlertDetailView', { a: 'technical', d: DETAIL(A1) })
+  const html = await render(ALERTA, 'AlertDetailView', { consulta: 'centro=alertas', a: 'technical', d: DETAIL(A1) })
   // fired in the bucket 14:00-14:05; 1800 s from its end: the bucket ending 14:35
   assert.match(html, /desde el bucket que termina <span>2026-11-18 14:35Z<\/span>/)
   assert.match(html, /Reloj de bucket/)
@@ -166,21 +152,22 @@ test('the detail counts the cooldown on the bucket clock: from the end of the bu
 })
 
 test('an escalation names the alert it raises, and an intention the limits refused says why', async () => {
-  const esc = await render('app/bob/alerts/view.tsx', 'AlertDetailView', { a: 'technical', d: DETAIL(A2, { escalates: A1 }) })
+  const esc = await render(ALERTA, 'AlertDetailView', { consulta: 'centro=alertas', a: 'technical', d: DETAIL(A2, { escalates: A1 }) })
   assert.match(esc, /Escala la alerta/)
-  assert.ok(esc.includes(`href="/bob/alerts/${A1.id}"`))
-  const sup = await render('app/bob/alerts/view.tsx', 'AlertDetailView', {
+  // inside the board: only `alerta` changes, the centre under it stays open
+  assert.ok(esc.includes(`href="/?centro=alertas&amp;alerta=${A1.id}"`))
+  const sup = await render(ALERTA, 'AlertDetailView', { consulta: 'centro=alertas',
     a: 'technical', d: DETAIL(A4, { intentions: [{ id: 'i1', state: 'suppressed', suppressed_reason: 'rate_limit_per_hour', response_rule_id: R1, created_at: at(31) }] }),
   })
   assert.match(sup, /Superó el límite de intenciones por hora/)
 })
 
 test('the detail is read only, and the viewer\'s carries no identifier or code', async () => {
-  const html = await render('app/bob/alerts/view.tsx', 'AlertDetailView', {
+  const html = await render(ALERTA, 'AlertDetailView', { consulta: 'centro=alertas',
     a: 'viewer', d: DETAIL(A4, { intentions: [{ id: 'i1', state: 'suppressed', suppressed_reason: 'rate_limit_per_hour', response_rule_id: R1, created_at: at(31) }],
       state: { breached_since: at(0), last_fired_at: at(5), escalated_alert_id: null, inside_since: null, last_bucket_evaluated: at(30) } }),
   })
-  assert.doesNotMatch(body(html), /<form|<button|<input|<select/)
+  assert.doesNotMatch(html, /<form|<button|<input|<select/)
   const seen = withoutHrefs(html)
   for (const re of [UUID, /subject/i, /alert_log/, /rate_limit_per_hour/, /\d{4}-\d\d-\d\dT\d\d:/, /Escrita/, /Último bucket evaluado/]) {
     assert.doesNotMatch(seen, re, String(re))
@@ -188,35 +175,26 @@ test('the detail is read only, and the viewer\'s carries no identifier or code',
   assert.match(html, /Superó el límite de intenciones por hora/)
 })
 
-// Absent is not zero: with no timer nobody evaluates and both screens are empty.
-test('alerts: the last cycle is stated, and a list with alerts carries no warning', async () => {
-  const html = await render('app/bob/alerts/view.tsx', 'AlertsListView', { a: 'viewer', alerts: [A1], truncated: false, cycle: EVALUATED })
-  assert.match(html, /Último ciclo de evaluación: hace 15 min/)
-  assert.doesNotMatch(html, /Nadie ha evaluado/)
-})
-
-test('alerts: never evaluated says nunca and does not claim there are no alerts', async () => {
-  for (const a of ['technical', 'viewer']) {
-    const html = await render('app/bob/alerts/view.tsx', 'AlertsListView', { a, alerts: [], truncated: false, cycle: NEVER })
-    assert.match(html, /Último ciclo de evaluación: nunca/, a)
-    assert.match(html, /no significa que todo esté en orden/, a)
-    assert.doesNotMatch(html, /No hay alertas/, a)
-  }
-})
-
-test('alerts: evaluated and empty still says there are none', async () => {
-  const html = await render('app/bob/alerts/view.tsx', 'AlertsListView', { a: 'viewer', alerts: [], truncated: false, cycle: EVALUATED })
-  assert.match(html, /No hay alertas/)
-  assert.match(html, /hace 15 min/)
-})
-
 test('thresholds: the last cycle is stated; never says nunca and that the statuses are not a verdict', async () => {
-  const ok = await render('app/bob/thresholds/view.tsx', 'ThresholdsView', { a: 'viewer', canEdit: false, read: SCREEN })
+  const ok = await render(UMBRALES, 'Umbrales', { a: 'viewer', canEdit: false, read: SCREEN })
   assert.match(ok, /Último ciclo de evaluación: hace 15 min/)
   assert.doesNotMatch(ok, /Nadie ha evaluado/)
   for (const a of ['technical', 'viewer']) {
-    const never = await render('app/bob/thresholds/view.tsx', 'ThresholdsView', { a, canEdit: false, read: { ...SCREEN, cycle: NEVER } })
+    const never = await render(UMBRALES, 'Umbrales', { a, canEdit: false, read: { ...SCREEN, cycle: NEVER } })
     assert.match(never, /Último ciclo de evaluación: nunca/, a)
     assert.match(never, /no significa que todo esté en orden/, a)
   }
+})
+
+// Absent is not zero: with no timer nobody evaluates and the list is empty. The
+// alerts centre states the cycle and does not say «none» then.
+test('the alerts centre states the last cycle and says no «none» when nobody evaluated', () => {
+  const src = readFileSync('app/_tablero/centros.tsx', 'utf8')
+  assert.match(src, /<CycleLine cycle=\{r\.cycle\} \/>/)
+  assert.match(src, /vacio=\{nunca \? '' : 'No hay alertas en este periodo\.'\}/)
+})
+
+test('Umbrales says what cooldown, escalation and recovery mean', async () => {
+  const html = await render(UMBRALES, 'Umbrales', { a: 'viewer', canEdit: false, read: SCREEN })
+  for (const w of ['Enfriamiento:', 'Escalamiento:', 'Recuperación:']) assert.ok(html.includes(w), w)
 })

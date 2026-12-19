@@ -11,14 +11,14 @@
 //   without a session, a page with a link and no second trip; /login goes to
 //   the portal too. The API answers 401;
 // - no row in bob.users: a viewer seat on the first visit (Henry,
-//   2026-11-26, «Alta sola, como viewer»); an inactive row: 403 on /bob/*,
+//   2026-11-26, «Alta sola, como viewer»); an inactive row: 403 on `/`,
 //   /api/bob/* and /api/config/* (Henry, 2026-11-21);
 // - a write from another origin: 403; with a body that is not JSON: 415
 //   (request-guard.ts).
 import { NextResponse, type NextRequest } from 'next/server.js'
 import { boxAccess } from './surface.ts'
 import { refuseWrite } from './request-guard.ts'
-import { boxOrgId, gotrueUrl, homePath, portalUrl } from './runtime.ts'
+import { boxOrgId, gotrueUrl, HOME_PATH, portalUrl } from './runtime.ts'
 import { PORTAL_COOKIE, portalLoginUrl, portalMark } from './portal.ts'
 import { resolveSession, type CookieJar, type CookieOptions, type SessionState } from './session.ts'
 import { logSecurity } from './security-log.ts'
@@ -41,7 +41,7 @@ export type BoxProxyDeps = {
 
 // Per account, on the routes that reach the database (ASVS 4.0.3 V11.1.4).
 // The live dashboard asks for three figures a minute; an editor saving rules
-// adds a few writes. 120 a minute leaves room for both. The /bob screens read
+// adds a few writes. 120 a minute leaves room for both. The dashboard reads
 // the same projections, one page at a time: 60 a minute. A refusal is logged
 // once per account and minute, not on every request.
 export const API_BUDGET = new Attempts(120, 60_000)
@@ -60,7 +60,7 @@ const DEFAULT_DEPS: BoxProxyDeps = {
 
 // The routes that read or write bob for the account need a role (`/`, the
 // dashboard, among them); signing in and out, refreshing and /auth/me do not.
-const NEEDS_ROLE = ['/bob/', '/api/bob/', '/api/config/']
+const NEEDS_ROLE = ['/api/bob/', '/api/config/']
 export const needsRole = (path: string) =>
   path === '/' || NEEDS_ROLE.some((p) => path === p.slice(0, -1) || path.startsWith(p))
 
@@ -133,7 +133,7 @@ async function decide(request: NextRequest, deps: BoxProxyDeps): Promise<NextRes
     logSecurity('access.write_refused', { status: refused.status, method: request.method, path })
     return NextResponse.json({ ok: false, error: refused.error }, { status: refused.status })
   }
-  if (path === '/login') return toPortal(request, deps, homePath())
+  if (path === '/login') return toPortal(request, deps, HOME_PATH)
   if (access === 'public') return NextResponse.next({ request })
 
   let base: string

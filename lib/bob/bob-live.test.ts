@@ -141,11 +141,6 @@ test('start() wires the screen links only after bob answers', () => {
   assert.match(live, /enableSignOut\(\)\s*\n\s*enableScreenLinks\(\)/)
 })
 
-test('the screens link back to the main page', () => {
-  const parts = readFileSync('app/bob/screen-parts.tsx', 'utf8')
-  assert.match(parts, /export function ScreenNav[\s\S]*<Link href="\/"[^>]*>[^<]+<\/Link>[\s\S]*<SignOut \/>/)
-})
-
 test('Disponibles in the demo: a figure, a declared zero, or a dash, never a made-up 0', async () => {
   const { buildMatrix } = await import('./matrix.ts')
   const m = buildMatrix([], [], [], null, null, [

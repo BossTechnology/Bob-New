@@ -1,15 +1,16 @@
 // /entrar's side of the portal handover, in the browser (lib/bob/portal.ts has
 // the whole story). Nothing here may import server code: the client
 // component bundles this file.
-const HOME = '/bob/performance'
+const HOME = '/'
 
-// One of BOb's own paths, or the screens. Never another origin, never the
-// handover itself or /login (each would go straight back to the portal).
-// `home` is where the box lands by default (runtime.ts, homePath).
+// One of BOb's own paths, or the dashboard. Never another origin, never the
+// handover itself or /login (each would go straight back to the portal), never
+// one of the old /bob/* screens (gone in BOB-50: a saved link lands on the
+// dashboard instead of a 404). `home` is where the box lands (runtime.ts, HOME_PATH).
 export function safeNext(ir: unknown, home: string = HOME): string {
   if (typeof ir !== 'string' || !/^\/(?![/\\])[\x21-\x7e]*$/.test(ir) || /%0[ad]/i.test(ir)) return home
   const path = ir.split(/[?#]/)[0].replace(/\/+$/, '')
-  if (path === '/entrar' || path === '/login') return home
+  if (path === '/entrar' || path === '/login' || path === '/bob' || path.startsWith('/bob/')) return home
   return ir
 }
 

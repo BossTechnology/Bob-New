@@ -8,7 +8,7 @@
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { TIPOS_DE_RESPUESTA, type PadreDeRespuesta, type RespuestaFila } from '@/lib/bob/tablero-ajustes.ts'
-import { LevelEditor } from '../bob/thresholds/threshold-editor'
+import { LevelEditor } from './threshold-editor'
 import { escribir } from './escribir'
 import { Quitar } from './quitar'
 import styles from './tablero.module.css'

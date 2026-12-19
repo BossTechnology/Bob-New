@@ -1,6 +1,8 @@
-// The thresholds screen (Slice 5): each threshold with its limits, its three
-// durations (set or inherited), its peak windows, the status of every subject it
-// reaches and the level of each response. Painting only: "is it breaching" is
+// Umbrales, the section the menu opens on top of the board (?ajustes=umbrales;
+// before BOB-50 it was the /bob/thresholds screen): each threshold with its
+// limits, its three durations (cooldown, escalation, recovery; set or
+// inherited), its peak windows, the status of every subject it reaches and the
+// level of each response. Painting only: "is it breaching" is
 // bob_threshold_status, the floors and the sides are the base's.
 import { ACTOR_LABEL, type Channel } from '@/lib/bob/matrix.ts'
 import {
@@ -8,12 +10,11 @@ import {
 } from '@/lib/bob/thresholds.ts'
 import type { ResponseLevelRow, ThresholdRow, ThresholdsScreen } from '@/lib/bob/thresholds-db.ts'
 import type { Audience } from '@/lib/bob/screen-copy.ts'
-import { ChannelPicker, NoteLine, ScreenNav, windowQs } from '../screen-parts'
-import { BucketClock } from '../bucket-clock'
-import { CycleLine } from '../cycle-line'
+import { BucketClock } from './bucket-clock'
+import { CycleLine } from './cycle-line'
 import { LevelEditor, NewThreshold, ThresholdEditor } from './threshold-editor'
-import matrix from '../performance/matrix.module.css'
-import styles from '../umbrales.module.css'
+import tablero from './tablero.module.css'
+import styles from './ajustes.module.css'
 
 const TONE: Record<StatusTone, string> = {
   critical: styles.critical, warning: styles.warning, near: styles.near, ok: styles.ok, notEvaluated: styles.notEvaluated,
@@ -36,7 +37,7 @@ function StatusTable({ rows, channels, a, min }: { rows: StatusRow[]; channels: 
   }
   const tech = a === 'technical'
   return (
-    <table className={matrix.table}>
+    <table className={tablero.tabla}>
       <thead><tr><th>Canal</th><th>Actor</th><th>Estado</th><th>Valor / límite</th><th>Último bucket evaluado</th></tr></thead>
       <tbody>
         {subjects.map((s) => {
@@ -76,9 +77,8 @@ function ResponseLine({ r, canEdit, min }: { r: ResponseLevelRow; canEdit: boole
   )
 }
 
-// One threshold: its limits, durations, status and responses. Also the panel
-// of the dashboard at `/`.
-export function ThresholdCard({ t, a, canEdit, read, compacto = false }: { t: ThresholdRow; a: Audience; canEdit: boolean; read: ThresholdsScreen; compacto?: boolean }) {
+// One threshold: its limits, durations, status and responses.
+export function ThresholdCard({ t, a, canEdit, read }: { t: ThresholdRow; a: Audience; canEdit: boolean; read: ThresholdsScreen }) {
   const tech = a === 'technical'
   const min = read.durations?.includes(t.metric_id) === true
   const rows = read.status.filter((r) => r.threshold_id === t.id)
@@ -90,23 +90,21 @@ export function ThresholdCard({ t, a, canEdit, read, compacto = false }: { t: Th
                 <span className={styles.dim}>{alcanceTexto(t, read.channels, a)}</span>
               </div>
               {!t.in_catalog
-                ? <NoteLine note={{ tone: 'notConfigured', text: tech
+                ? <p className={styles.warn}>{tech
                   ? `La métrica «${t.metric_id}» no está en el catálogo: la base evalúa por el nombre del catálogo, así que nada evalúa este umbral.`
-                  : 'Este umbral no se evalúa.' }} />
+                  : 'Este umbral no se evalúa.'}</p>
                 : null}
-              <p className={matrix.meta}>
+              <p className={tablero.nota}>
                 Límite superior {cifraLimite(t.upper_bound, min)} · inferior {cifraLimite(t.lower_bound, min)}{min ? ' (promedio)' : ''}
                 {' · '}<Duration label="Enfriamiento" set={t.cooldown_seconds} effective={t.effective.cooldown_seconds} a={a} />
                 {' · '}<Duration label="Escalamiento" set={t.escalation_after_seconds} effective={t.effective.escalation_after_seconds} a={a} />
                 {' · '}<Duration label="Recuperación" set={t.recovery_dwell_seconds} effective={t.effective.recovery_dwell_seconds} a={a} />
               </p>
-              <p className={matrix.meta}>
+              <p className={tablero.nota}>
                 Horas pico: {t.peak_mode === 'off' ? 'sin ventanas' : t.peak_mode === 'observed' ? 'observado (todavía no soportado: no se evalúa)'
                   : t.peak_windows.length === 0 ? 'manual, sin ventanas' : `manual · ${t.peak_windows.map((w) => `${w.start}–${w.end}`).join(', ')} UTC`}
               </p>
-              {compacto
-                ? <details><summary>Estado por canal y actor</summary><StatusTable rows={rows} channels={read.channels} a={a} min={min} /></details>
-                : <StatusTable rows={rows} channels={read.channels} a={a} min={min} />}
+              <details><summary>Estado por canal y actor</summary><StatusTable rows={rows} channels={read.channels} a={a} min={min} /></details>
               {responses.length > 0
                 ? <ul className={styles.list}>{responses.map((r) => <ResponseLine key={r.id} r={r} canEdit={canEdit} min={min} />)}</ul>
                 : <p className={styles.dim}>Sin respuestas: el umbral se pinta, pero no escribe alertas.</p>}
@@ -124,29 +122,19 @@ export function ThresholdCard({ t, a, canEdit, read, compacto = false }: { t: Th
   )
 }
 
-export type ThresholdsViewProps = {
-  a: Audience
-  canEdit: boolean
-  read: ThresholdsScreen
-  currentChannel?: string
-}
-
-export function ThresholdsView({ a, canEdit, read, currentChannel }: ThresholdsViewProps) {
+export function Umbrales({ a, canEdit, read }: { a: Audience; canEdit: boolean; read: ThresholdsScreen }) {
   const tech = a === 'technical'
   const { from, to } = read.window
   const catalog = read.metrics.map((id) => ({ id, label: metricLabel(id, a), duration: read.durations?.includes(id) }))
   return (
-    <main className={matrix.page}>
-      <ScreenNav current="thresholds" />
-      <div className={matrix.sectionLabel}>{tech ? 'Umbrales · estado y configuración' : 'Umbrales'}</div>
-      <p className={matrix.meta}>
+    <div className={styles.seccion}>
+      <p className={tablero.nota}>
         Estado en la última hora sellada: <BucketClock start={from.getTime()} end={to.getTime()} technical={tech} />
       </p>
       <CycleLine cycle={read.cycle} />
-      <ChannelPicker channels={read.channels} current={currentChannel} qs={windowQs(from, to)} />
 
       {read.thresholds.length === 0
-        ? <p className={matrix.legend}>No hay umbrales configurados.{canEdit ? ' Crea el primero abajo.' : ''}</p>
+        ? <p className={tablero.nota}>No hay umbrales configurados.{canEdit ? ' Crea el primero abajo.' : ''}</p>
         : read.thresholds.map((t) => <ThresholdCard key={t.id} t={t} a={a} canEdit={canEdit} read={read} />)}
 
       {canEdit ? (
@@ -156,12 +144,13 @@ export function ThresholdsView({ a, canEdit, read, currentChannel }: ThresholdsV
         </section>
       ) : null}
 
-      <p className={matrix.legend}>
-        Cerca del límite: dentro del 20 % y del 10 % del límite, solo se pinta aquí, no genera alerta.
+      <p className={tablero.nota}>
+        Enfriamiento: cuánto espera un umbral antes de volver a avisar. Escalamiento: cuánto incumplimiento sostenido sube el aviso un paso. Recuperación: cuánto tiempo dentro del límite cierra el incumplimiento.
+        {' · '}Cerca del límite: dentro del 20 % y del 10 % del límite, solo se pinta aquí, no genera alerta.
         {' · '}Una ventana pico se evalúa, pero no escribe alertas.
         {' · '}Un bucket sin dato no es un cero: no cuenta como incumplimiento ni como recuperación.
         {tech ? ' · Los mínimos de 300 s y las reglas de las ventanas y del nivel los valida la base: su mensaje es el que se muestra.' : ''}
       </p>
-    </main>
+    </div>
   )
 }

@@ -6,7 +6,7 @@
 import { useState } from 'react'
 import { aCampo, deCampo, durationLabel, type PeakWindow } from '@/lib/bob/thresholds.ts'
 import type { Durations } from '@/lib/bob/thresholds-db.ts'
-import styles from '../umbrales.module.css'
+import styles from './ajustes.module.css'
 
 type Saved = { kind: 'idle' } | { kind: 'busy' } | { kind: 'saved' } | { kind: 'refused'; text: string }
 
