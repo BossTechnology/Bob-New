@@ -23,7 +23,9 @@
 .windowRow { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-end }
 .windowRow .field { flex: 1 1 110px; min-width: 0 }
 .windowRow .field input { width: 100%; box-sizing: border-box }
-.desborde { overflow-x: auto }
+.formTop { align-items: start; margin-top: 8px }
+.formTop .field input, .formTop .field select { width: 100%; box-sizing: border-box }
+.card details > summary { cursor: pointer; font-size: 12px; font-weight: 600 }
 .actions { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; flex-wrap: wrap }
 .button { font: inherit; font-weight: 600; padding: 4px 12px; border-radius: 6px; border: 1px solid var(--black); background: var(--black); color: var(--white); cursor: pointer }
 .button.quiet { background: var(--white); color: var(--black); border-color: var(--gray-border) }

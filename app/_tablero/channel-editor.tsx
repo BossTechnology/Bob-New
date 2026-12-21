@@ -69,7 +69,7 @@ export function ChannelEditor({ c }: { c: ChannelSourceRow }) {
     ? 'Este canal ya recibe datos con esta clave: cambiarla separaría su historia, así que se cambia con una migración, no desde aquí.'
     : keyWarn && key === original ? 'Esta clave no tiene la forma de una fuente de la caja; se puede dejar, pero no cambiar a otra igual.' : KEY_HINT
   return (
-    <form className={styles.form} onSubmit={submit}>
+    <form className={`${styles.form} ${styles.formTop}`} onSubmit={submit}>
       <label className={styles.field}>Clave de fuente
         <input value={key} onChange={(e) => setKey(e.target.value)} placeholder="sin clave" autoComplete="off" spellCheck={false} disabled={c.key_locked} />
         <span className={styles.hint}>{hint}</span>
@@ -107,8 +107,7 @@ export function NewChannel({ types, adapters }: { types: [string, string][]; ada
   }
 
   return (
-    <form className={styles.form} onSubmit={submit}>
-      <div className={styles.cardTitle}>Declarar un canal de origen</div>
+    <form className={`${styles.form} ${styles.formTop}`} onSubmit={submit}>
       <label className={styles.field}>Tipo
         <select value={type} onChange={(e) => setType(e.target.value)}>
           {types.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
