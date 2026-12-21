@@ -49,37 +49,43 @@ export function CanalesDeOrigen({ a, canEdit, read }: { a: Audience; canEdit: bo
       <Sr1Line read={read} tech={tech} />
       {read.channels.length === 0
         ? <p className={tablero.nota}>No hay canales declarados.{editable ? ' Declara el primero abajo.' : ''}</p>
-        : (
-          <div className={styles.desborde}><table className={tablero.tabla}>
-            <thead>
-              {tech
-                ? <tr><th>Canal</th><th>Tipo</th><th>source_key</th><th>lag_seconds</th><th>adapter_kind</th>{editable ? <th>Editar</th> : null}</tr>
-                : <tr><th>Canal</th><th>Tipo</th><th>Estado</th><th>Retraso</th></tr>}
-            </thead>
-            <tbody>
-              {read.channels.map((c) => (
-                <tr key={c.id}>
-                  <td>{c.display_name}{c.active ? null : <span className={styles.dim}> (inactivo)</span>}</td>
-                  <td>{TYPE[c.channel_type] ?? c.channel_type}</td>
-                  {tech ? (
-                    <>
-                      <td>{c.key_unset ? <span className={styles.dim}>sin clave de fuente: configurado, todavía no emite</span> : <code>{c.source_key}</code>}</td>
-                      <td>{lagText(c.lag_seconds, true)}</td>
-                      <td>{c.adapter_kind ? `${c.adapter_kind} · ${ADAPTER[c.adapter_kind]}` : <span className={styles.dim}>no declarado</span>}</td>
-                      {editable ? <td><ChannelEditor c={c} /></td> : null}
-                    </>
-                  ) : (
-                    <>
-                      <td>{viewerState(c)}</td>
-                      <td>{lagText(c.lag_seconds, false)}</td>
-                    </>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table></div>
-        )}
-      {editable ? <NewChannel types={Object.entries(TYPE)} adapters={Object.entries(ADAPTER)} /> : null}
+        : read.channels.map((c) => (
+          <section className={styles.card} key={c.id}>
+            <div className={styles.cardHead}>
+              <span className={styles.cardTitle}>{c.display_name}{c.active ? null : <span className={styles.dim}> (inactivo)</span>}</span>
+              <span className={styles.dim}>{TYPE[c.channel_type] ?? c.channel_type}</span>
+            </div>
+            {tech ? (
+              <dl className={styles.clock}>
+                <dt>source_key</dt>
+                <dd>{c.key_unset ? <span className={styles.dim}>sin clave de fuente: configurado, todavía no emite</span> : <code>{c.source_key}</code>}</dd>
+                <dt>lag_seconds</dt>
+                <dd>{lagText(c.lag_seconds, true)}</dd>
+                <dt>adapter_kind</dt>
+                <dd>{c.adapter_kind ? `${c.adapter_kind} · ${ADAPTER[c.adapter_kind]}` : <span className={styles.dim}>no declarado</span>}</dd>
+              </dl>
+            ) : (
+              <dl className={styles.clock}>
+                <dt>Estado</dt>
+                <dd>{viewerState(c)}</dd>
+                <dt>Retraso</dt>
+                <dd>{lagText(c.lag_seconds, false)}</dd>
+              </dl>
+            )}
+            {tech && editable ? (
+              <details>
+                <summary>Editar canal</summary>
+                <ChannelEditor c={c} />
+              </details>
+            ) : null}
+          </section>
+        ))}
+      {editable ? (
+        <section className={styles.card}>
+          <div className={styles.cardTitle}>Declarar un canal de origen</div>
+          <NewChannel types={Object.entries(TYPE)} adapters={Object.entries(ADAPTER)} />
+        </section>
+      ) : null}
     </div>
   )
 }
